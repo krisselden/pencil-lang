@@ -1328,8 +1328,29 @@ pub fn prepare_with(
         });
     }
 
+    // Some seconds before, for whether a new term's place is moving. Nothing comes before 0.
+    let earlier = |ago: f64| -> Option<Env> {
+        let time = inputs.time - ago;
+        if time < 0.0 || !ago.is_finite() {
+            return None;
+        }
+        let then = Inputs {
+            time,
+            params: inputs.params.clone(),
+        };
+        let mut env = eval::frame_env(figure, &then).ok()?;
+        set_units(&mut env, pixel, dpr, em);
+        Some(env)
+    };
     labels.extend(terms::labels(
-        figure, &env, view, width, height, dpr, &shown,
+        figure,
+        &env,
+        view,
+        width,
+        height,
+        dpr,
+        &shown,
+        &mut terms::Before::new(&earlier),
     )?);
 
     let mut prepared = Prepared {

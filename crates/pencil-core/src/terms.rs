@@ -104,20 +104,25 @@ impl Scope<'_> {
     }
 
     fn size(&self, key: &str) -> Result<f64, Error> {
+        self.size_in(key, self.env)
+    }
+
+    fn size_in(&self, key: &str, env: &Env) -> Result<f64, Error> {
         let style = self.marks.get(key).map(|&i| &self.figure.styles.marks[i]);
-        frame::length_or_em(
-            &style.and_then(|s| s.size.clone()),
-            DEFAULT_LABEL_SIZE,
-            self.env,
-        )
+        frame::length_or_em(&style.and_then(|s| s.size.clone()), DEFAULT_LABEL_SIZE, env)
     }
 
     fn layout(&self, pieces: &[Piece]) -> Result<HashMap<String, Laid>, Error> {
+        self.layout_in(pieces, self.env)
+    }
+
+    /// A state laid out with `env`'s values, which may be another moment's than this frame's.
+    fn layout_in(&self, pieces: &[Piece], env: &Env) -> Result<HashMap<String, Laid>, Error> {
         let mut laid = HashMap::new();
         for piece in pieces {
             let spot = &self.figure.scene.spots[piece.spot];
             // What sits at a point that doesn't exist isn't anywhere.
-            let at = |e: &crate::ir::Expr| match eval::real(e, self.env) {
+            let at = |e: &crate::ir::Expr| match eval::real(e, env) {
                 Ok(v) => Ok(Some(v)),
                 Err(e) if e.absent => Ok(None),
                 Err(e) => Err(e),
@@ -133,7 +138,7 @@ impl Scope<'_> {
             let (dx, dy) = frame::device(x, y, self.view, self.width, self.height);
             let mut advances = Vec::with_capacity(piece.keys.len());
             for key in &piece.keys {
-                let size = self.size(key)?;
+                let size = self.size_in(key, env)?;
                 let text = self.text(key);
                 let pad = if OPERATORS.contains(&text) {
                     OPERATOR_PAD * size
@@ -195,6 +200,12 @@ fn arrived(moved: f64) -> f64 {
 /// Less travel than this, in device pixels, is a term that stays where it is.
 const STILL: f64 = 1e-6;
 
+/// How far back, in seconds, a frame looks to see how fast its steps are going.
+pub const LOOK_BACK: f64 = 1e-3;
+
+/// A place that has gone less than this since its step began, in CSS pixels, is standing still.
+const MOVES: f64 = 1.0;
+
 /// Where each term is between two states, `s` of the way: `(key, position, strength)`. `new`
 /// is the strength of a term the second state adds beside a neighbor that travels. With nothing
 /// to ride it's a fade and nothing else, and it takes the step's `s`, as a term that goes does.
@@ -203,6 +214,7 @@ fn between(
     now: &HashMap<String, Laid>,
     s: f64,
     new: f64,
+    moving: &[String],
 ) -> HashMap<String, ([f64; 2], f64)> {
     let lerp = |a: [f64; 2], b: [f64; 2]| [a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s];
     let source = |key: &str| {
@@ -234,7 +246,9 @@ fn between(
                 let (o, t) = (source(other)?, now.get(other)?);
                 Some([o.at[0] - t.at[0], o.at[1] - t.at[1]])
             });
-            let rides = behind[0].hypot(behind[1]) > STILL;
+            // A term rides a neighbor that travels within the expression, or its place, when
+            // the place itself is going somewhere, as a tip that turns with a copy does.
+            let rides = behind[0].hypot(behind[1]) > STILL || moving.contains(key);
             let at = [
                 to.at[0] + behind[0] * (1.0 - s),
                 to.at[1] + behind[1] * (1.0 - s),
@@ -273,6 +287,7 @@ pub fn labels(
     height: u32,
     dpr: f64,
     shown: &[bool],
+    before: &mut Before,
 ) -> Result<Vec<Label>, Error> {
     let mut out = Vec::new();
     for (index, expression) in figure.scene.expressions.iter().enumerate() {
@@ -297,7 +312,7 @@ pub fn labels(
             dpr,
             marks,
         };
-        let terms = frame_terms(&scope, expression)?;
+        let terms = frame_terms(&scope, expression, before)?;
         for (i, mark) in figure.scene.marks.iter().enumerate() {
             let Form::Term {
                 expression: e,
@@ -346,6 +361,7 @@ pub fn labels(
 fn frame_terms(
     scope: &Scope,
     expression: &Expression,
+    before: &mut Before,
 ) -> Result<HashMap<String, ([f64; 2], f64)>, Error> {
     let step = match eval::real(&expression.by, scope.env) {
         Ok(v) => v,
@@ -368,10 +384,98 @@ fn frame_terms(
     // start on what they copy, at full strength, so they'd be drawn over it for the whole hold.
     let moved = step - k as f64;
     if k == last || moved == 0.0 {
-        return Ok(between(&was, &was, 1.0, 1.0));
+        return Ok(between(&was, &was, 1.0, 1.0, &[]));
     }
     let now = scope.layout(state(k + 1))?;
-    Ok(between(&was, &now, snap(moved, None), arrived(moved)))
+    let moving = moving(scope, expression, &was, &now, step, state(k + 1), before);
+    Ok(between(
+        &was,
+        &now,
+        snap(moved, None),
+        arrived(moved),
+        &moving,
+    ))
+}
+
+/// The new terms whose places move as the step runs. Both states are laid out with this
+/// frame's values, so a place that moves takes both with it and nothing in the expression seems
+/// to travel. So the step's rate is read from a moment before, which says when the step began,
+/// and a new term whose spot has gone far enough since then is moving. That holds through the
+/// step, so a term doesn't flick between riding and fading as its place slows. A step a reader
+/// sets doesn't change with time, and its terms fade as they did. This only decides how a term
+/// arrives, so a moment that can't be worked out is one where nothing moves.
+fn moving(
+    scope: &Scope,
+    expression: &Expression,
+    was: &HashMap<String, Laid>,
+    now: &HashMap<String, Laid>,
+    step: f64,
+    next: &[Piece],
+    before: &mut Before,
+) -> Vec<String> {
+    // What has nothing to come from in the last state, as `between` decides.
+    let comes = |key: &str| was.contains_key(key) || (is_copy(key) && was.contains_key(base(key)));
+    let new: Vec<&String> = now.keys().filter(|key| !comes(key)).collect();
+    if new.is_empty() {
+        return Vec::new();
+    }
+    let last = expression.states.len() as f64;
+    let step_at = |env: &Env| {
+        eval::real(&expression.by, env)
+            .ok()
+            .map(|v| v.clamp(0.0, last))
+    };
+    let Some(earlier) = before.at(LOOK_BACK).and_then(step_at) else {
+        return Vec::new();
+    };
+    let rate = (step - earlier) / LOOK_BACK;
+    if rate <= 0.0 {
+        return Vec::new();
+    }
+    // When this step began, if it went on at the rate it's going.
+    let since = (step - step.floor()) / rate;
+    let Some(then) = before
+        .at(since)
+        .and_then(|env| scope.layout_in(next, env).ok())
+    else {
+        return Vec::new();
+    };
+    new.into_iter()
+        .filter(|key| {
+            then.get(*key).is_some_and(|t| {
+                let to = &now[*key];
+                (to.at[0] - t.at[0]).hypot(to.at[1] - t.at[1]) / scope.dpr > MOVES
+            })
+        })
+        .cloned()
+        .collect()
+}
+
+/// This frame's values some seconds before, worked out only if a term asks. Nothing comes
+/// before 0, and a moment whose values can't be worked out is `None`.
+pub struct Before<'a> {
+    make: &'a dyn Fn(f64) -> Option<Env>,
+    kept: Vec<(f64, Option<Env>)>,
+}
+
+impl<'a> Before<'a> {
+    pub fn new(make: &'a dyn Fn(f64) -> Option<Env>) -> Self {
+        Self {
+            make,
+            kept: Vec::new(),
+        }
+    }
+
+    fn at(&mut self, ago: f64) -> Option<&Env> {
+        let i = match self.kept.iter().position(|(a, _)| *a == ago) {
+            Some(i) => i,
+            None => {
+                self.kept.push((ago, (self.make)(ago)));
+                self.kept.len() - 1
+            }
+        };
+        self.kept[i].1.as_ref()
+    }
 }
 
 #[cfg(test)]
@@ -494,6 +598,108 @@ mod tests {
         assert!((find(&early, "e.z.1").opacity - solid).abs() < 1e-9);
         assert_eq!(find(&at(3.2), "e.z.1").opacity, 1.0);
         assert!(!has(&at(3.0), "e.z.1"));
+    }
+
+    /// A new term at a place that moves through the step rides the place, as the `i` that joins
+    /// `z.2 b` at the tip of a copy turning with it does. Nothing travels within the
+    /// expression, since the place takes both states with it.
+    #[test]
+    fn a_new_term_at_a_place_that_moves_is_solid_early() {
+        let doc = "viewport { x: 0..400, y: 0..400 } style figure { width: 400px }
+            let step = time
+            place still = (100, 100)
+            place going = (100 + 200·snap(clamp(step - 1, 0, 1)), 200)
+            expression e by step {
+              \"a\" at going
+              \"a b\" at going
+            }
+            expression f by step {
+              \"a\" at still
+              \"a b\" at still
+            }";
+        let f = build(doc, &["style term { size: 10px }"]).unwrap();
+        let labels = |time: f64| {
+            frame::prepare_with(
+                &f,
+                &Inputs::at(time),
+                400,
+                400,
+                1.0,
+                crate::ir::DEFAULT_EM,
+                &Ten,
+            )
+            .unwrap()
+            .labels
+        };
+        let early = labels(1.05);
+        let (s, solid) = (snap(0.05, None), arrived(0.05));
+        assert!(s < 0.23 && solid > 0.92, "{s} {solid}");
+        let (a, b) = (find(&early, "e.a"), find(&early, "e.b"));
+        assert!((b.opacity - solid).abs() < 1e-9, "{}", b.opacity);
+        // It's with its neighbor, wherever the place has got to.
+        let apart = (w("a", 10.0) + w("b", 10.0)) / 2.0;
+        assert!((b.x - a.x - apart).abs() < 1e-9 && a.x > 100.0 + 200.0 * s - 1.0);
+        // A place that stands still still fades its new term with the step.
+        assert!((find(&early, "f.b").opacity - s).abs() < 1e-9);
+        // Before the step it isn't there at all.
+        assert!(!has(&labels(1.0), "e.b"));
+    }
+
+    /// A place that stops halfway through its step leaves its term solid: it rode the place,
+    /// and doesn't go back to fading once the place is still.
+    #[test]
+    fn a_new_term_stays_solid_when_its_place_stops() {
+        let doc = "viewport { x: 0..400, y: 0..400 } style figure { width: 400px }
+            let step = time
+            place going = (100 + 200·snap(clamp(2·(step - 1), 0, 1)), 200)
+            expression e by step {
+              \"a\" at going
+              \"a b\" at going
+            }";
+        let f = build(doc, &["style term { size: 10px }"]).unwrap();
+        let strength = |time: f64| {
+            let labels = frame::prepare_with(
+                &f,
+                &Inputs::at(time),
+                400,
+                400,
+                1.0,
+                crate::ir::DEFAULT_EM,
+                &Ten,
+            )
+            .unwrap()
+            .labels;
+            find(&labels, "e.b").opacity
+        };
+        let mut last = 0.0;
+        for n in 1..60 {
+            let now = strength(1.0 + n as f64 / 60.0);
+            assert!(now >= last, "{now} after {last} at frame {n}");
+            last = now;
+        }
+        assert_eq!(strength(1.6), 1.0);
+    }
+
+    /// A step a reader sets doesn't change with time, so a new term at a place it moves fades in
+    /// with the step, as one that stands still does.
+    #[test]
+    fn a_step_a_reader_sets_fades_its_new_terms() {
+        let doc = "viewport { x: 0..400, y: 0..400 } style figure { width: 400px }
+            param step = 0 in 0..2
+            place going = (100 + 200·snap(clamp(step - 1, 0, 1)), 200)
+            expression e by step {
+              \"a\" at going
+              \"a b\" at going
+            }";
+        let f = build(doc, &["style term { size: 10px }"]).unwrap();
+        let inputs = Inputs {
+            time: 5.0,
+            params: vec![("step".to_string(), 1.05)],
+        };
+        let labels = frame::prepare_with(&f, &inputs, 400, 400, 1.0, crate::ir::DEFAULT_EM, &Ten)
+            .unwrap()
+            .labels;
+        assert!((find(&labels, "e.b").opacity - snap(0.05, None)).abs() < 1e-9);
     }
 
     /// A term fading in travels with the rest, not ahead of it at its final spot.
