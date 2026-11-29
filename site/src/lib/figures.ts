@@ -344,6 +344,26 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'floor-cell',
+    tier: 'supporting',
+    number: '019',
+    title: 'Finding your cell with floor',
+    about:
+      'On a line, floor(x) gives the gap x is in, and only its two ends can be nearest. On the triangular grid, flooring the point’s coefficients a and b gives a slanted cell, and the sign of a cross product with its diagonal 1 + ω picks the half, so three corners are the only candidates. The nearest is filled. Drag either point.',
+    label:
+      'A number line with dots at whole numbers, where floor of the dragged x picks the gap and its two candidate dots; under it the triangular grid, where flooring the dragged point’s coefficients picks a parallelogram, and its diagonal picks the triangle with three candidate corners.',
+    folder: 'corpus/019-floor-cell',
+    looks: [
+      {
+        pen: 'corpus/019-floor-cell/floor-cell.pen',
+        sheets: [THEME, 'corpus/019-floor-cell/plain.style'],
+        dark: [DARK],
+        playground: 'floor-cell',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

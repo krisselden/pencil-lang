@@ -57,10 +57,11 @@ below can ship when it's done.
    2. A color per instance in `curves` and `dots`: `ArmColors`, which the period post places too. **Built 2026-11-24:** a
       collection's `stroke` and a `dots` fill read its variables and `with` names (`language.md`, `decisions.md`), and
       `ArmColors` is `017-arm-colors`.
-   3. Dragging a point in two dimensions (see below for its shape): `FloorCell`, as two figures. **Built 2026-11-18:**
+   3. Dragging a point in two dimensions (see below for its shape): `FloorCell`. **Built 2026-11-18:**
       `handle z sets a = pointer.x, b = pointer.y`, one handle setting two params (`language.md`, `decisions.md`). It
-      unblocks `FloorCell`'s free point, and `CircumcircleDemo`'s and `CircumNormals`' corners, which are ports now; none
-      is ported yet.
+      unblocks `FloorCell`'s free point, and `CircumcircleDemo`'s and `CircumNormals`' corners, which are ports now.
+      **Done 2026-11-29:** `FloorCell` is `019-floor-cell`, one figure rather than the two planned here: its two plots sit
+      in one plane, the line over the grid, so it needed no panels of different sizes (below).
    4. Panels of different sizes, which with the drag ports `FollowPixel` and `PowerViews`.
    5. `ZoomLoop`, which needs design: a clock that doesn't loop, and a chart whose axis rescales. Its spiral half is a port.
 3. **`doyle-spiral-period`.** `LatticeMapping` and `RollTube` are done, and `ArmColors` comes from step 2. That leaves one port,
@@ -117,7 +118,7 @@ construction isn't ported.
 
 | Figure, point | Region | Handle |
 |---|---|---|
-| `FloorCell`, the free point | A rectangle in the plane (not a box in the lattice's coefficients) | `handle P sets px = pointer.x, py = pointer.y`, the rectangle as the two ranges |
+| `FloorCell`, the free point | A rectangle in the plane (not a box in the lattice's coefficients) | `handle P sets px = pointer.x, py = pointer.y`, the rectangle as the two ranges. Done in `019-floor-cell`, a shorter rectangle (below) |
 | `FollowPixel`, w | A rectangle on the grid | The same |
 | `FollowPixel`, z | The rectangle's image in the spiral | `handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))`, with `fn to_grid` the log and the linear map back; the ranges keep w in the rectangle |
 | `PowerViews`, z (in two panels) | A rectangle with two disks taken out, about 0 (radius 0.25) and 1 (radius 0.1), pushed out along the radius | `fn out(p, c, r) = c + (p - c)·max(1, r/max(abs(p - c), 1e-12))`, and `zx = real(out(out(pointer, 0, 0.25), 1, 0.1))`, `zy` its `imag`; the rectangle as the ranges |
@@ -128,7 +129,7 @@ construction isn't ported.
 | `MedianConstruction`, z | An arc whose ends follow C: \|β\| ≤ 2φ − 1.5° | `handle z sets beta = atan2(pointer.y, pointer.x)`, with `param beta in -(2·phi - 1.5·π/180)..2·phi - 1.5·π/180` |
 | `LimaconConstruction`, z₁ and each panel's driver | A circle about a point the construction finds (x₁, x₂, the hub) | `handle z1 sets t = atan2(pointer.y - x1.y, pointer.x - x1.x)`; several handles set t |
 | `BoundsConstruction`, P; `LogNearest`, x | An arc; a segment | Done, in `004-bounds` and `015-log-nearest`. `LogNearest`'s lower end differs (below) |
-| `TriangleLayers`, eˢ; `FloorCell`, x | A segment of a line | `handle E sets es = pointer.x` |
+| `TriangleLayers`, eˢ; `FloorCell`, x | A segment of a line | `handle E sets es = pointer.x`. `FloorCell`'s is done in `019-floor-cell`, `x = pointer.x + 3` |
 
 What doesn't carry over, none of it a region:
 
@@ -203,7 +204,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `PowerViews` | doyle-spiral-shader | primary | Related: `010-mobius` | Panels of different sizes (two-dimensional drag built 2026-11-18) | Feature |
 | `UnwrapMorph` | doyle-spiral-shader | primary | Same: `016-unwrap` | Nothing | Done |
 | `LogNearest` | doyle-spiral-shader | supporting | Same: `015-log-nearest` | Nothing | Done |
-| `FloorCell` | doyle-spiral-shader | supporting | None | Dragging a point in two dimensions (built 2026-11-18) | Port |
+| `FloorCell` | doyle-spiral-shader | supporting | Same: `019-floor-cell` | Nothing | Done |
 | `ArmColors` | doyle-spiral-shader, doyle-spiral-period | primary | Same: `017-arm-colors` | Nothing | Done |
 | `ZoomLoop` | doyle-spiral-shader | primary | None | A clock that doesn't loop, and a chart | Design |
 | `LatticeMapping` | doyle-spiral-period | primary | Same: `007-lattice` | Nothing | Done |
@@ -608,12 +609,39 @@ replaced that.
   differ (`crates/pencil-core/tests/corpus.rs`). `pencil check` agrees with the oracle at six x across the range, and under the
   dark sheet.
 
-**`FloorCell`** (supporting): two plots stacked, 560 × 90 and 560 × 380.
+**`FloorCell`** (supporting): done as `019-floor-cell`, one figure, 560 × 436.
 
-- **Draws:** a number line with ⌊x⌋ highlighted, and the Eisenstein lattice with a point's cell, its triangle half, the steps +1, +ω
-  and +1 + ω, and the nearest corner.
+- **Draws:** a number line with ⌊x⌋'s gap highlighted, its two ends as candidates and the nearer filled, and under it the
+  Eisenstein lattice with a point's cell, its triangle half, the steps +1, +ω and +1 + ω, and the nearest corner filled.
 - **Reader:** drags x on the line, and drags a free point on the lattice, with keys. Readout of the floors.
-- **Lacks:** nothing since two-dimensional drag was built on 2026-11-18. The two sizes can be two figures.
+- **One figure, not two.** The site's two plots are one `<Figure>` with one caption and one readout, and the point is the
+  analogy: the same floor on a line and on a slanted grid. So they stay one figure, without panels: the line is drawn in the
+  same plane above the grid, `on_line(v) = (v − 3, 2.76)`, as `015-log-nearest` puts two lines in one plane. A step along 1 is
+  as long on both, which the site's two plots didn't quite have (78 and 87.5 px). Two figures would also have made the
+  line's keys slow: the element moves a handle a hundredth of the figure's shorter side, which for a 90 px strip is its 2 px
+  floor, under three hundredths of a step.
+- **Pencil:** segments, regions, arrows, dots, a `dots` collection whose row's range reads its column, two handles, one of
+  them setting two params, and two readouts. The cell is `floor(a) + floor(b)·ω` for a = x + y/√3, b = 2y/√3; the half is
+  the sign of the cross product `imag(conj(P − cell)·(1 + ω))`, as the shader's `eisenstein_tri` has it; and the nearest of
+  the three corners is picked by `floor` steps, the first of any that tie, as the site's `reduce` does. The candidates are
+  dots of their own, hollow (paper fill, accent stroke) under a filled one.
+- **Differs from the site:** the free point's y stays within ±1.6 rather than ±1.87, so the cell, ⌊b⌋ + 1 rows up at most,
+  never reaches the line above it; the site's grid plot clipped the cell at its edges instead. Its x keeps the site's ±2.6, so
+  at the far right and left a corner and its label can still leave the frame, as on the site, for under a quarter of a
+  percent of the rectangle. The line's numbers are tinted by `n` in the
+  sheet, the readout is the figure's own (`floor(3.70) = 3` and `floor(0.52, 0.35) = (0, 0)`, the site's with a space), and
+  +1, +ω and +ω+1 are set as mathematics, with "floor" upright, as a function's name.
+- **Checked** (`crates/pencil-core/tests/corpus.rs`): across 2009 values of x, its ends and whole and half values
+  included, the gap's ends are ⌊x⌋ and ⌊x⌋ + 1, x is drawn inside it in the dots' scale, and the filled end is the nearest of
+  all seven whole numbers; every gap 0 to 5 is reached. Across a 63 × 43 sweep of the free point's rectangle, edges and corners
+  included, the cell is ⌊a⌋ + ⌊b⌋ω solved for here, the parallelogram and the three steps are from it, the triangle is the half
+  that holds P, and the filled corner is P's nearest of the 49 grid points about its cell; both halves and all three corners
+  are chosen. The cell's corners and its "+ω+1" stay under the line's numbers, read from the
+  figure's own `top` and settled labels. Ties go to the first, as the site's `reduce`: x at a half fills ⌊x⌋, and on the
+  grid an edge, the diagonal (whose cross product is 0, the +1 half) and both centroids fill the cell's corner; on a grid
+  point, that point is filled. Both handles drag to their ranges' ends past every corner, and arrow keys move
+  the free point their own way, or do nothing at an edge they'd leave. `pencil check` agrees with the oracle at six settings
+  across the ranges, corners included, light and dark.
 
 **`ArmColors`** (primary, in two posts): done as `017-arm-colors`, two panels.
 
@@ -808,22 +836,22 @@ replaced that.
 
 **Coverage today, of 31 sources:**
 
-- **Done: 10.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
-  `UnwrapMorph`, `ArmColors` and `CameraLog`, which are corpus figures.
+- **Done: 11.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
+  `UnwrapMorph`, `ArmColors`, `CameraLog` and `FloorCell`, which are corpus figures.
 - **Port: 5.** Everything they need exists, and they aren't written yet: `circumcircle.glsl` (by extending `011`), `CircumCot`,
   `TriangleLayers`, `MedianConstruction` and `LimaconTangency`.
-- **One feature: 5.** `CircumcircleDemo`, `CircumNormals`, `FloorCell`, `NewtonLine` and `DoyleFlower`.
+- **One feature: 4.** `CircumcircleDemo`, `CircumNormals`, `NewtonLine` and `DoyleFlower`.
 - **Two features: 3.** `FollowPixel`, `PowerViews` and `DigitsChart`.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
   `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. The counts above
-  are as of the inventory.
+  are as of the inventory, but for what's been done since.
 - **Design: 5.** `LimaconConstruction`, `ZoomLoop`, `LevelCurve`, `NewtonDoyle` and `SkewSliders`. The hero and the logo
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 9 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
-`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`), 3 stay GLSL, 1 is a port
-(`LimaconTangency`), 3 need one feature (`FloorCell`, `DoyleFlower`, `NewtonLine`), 3 need two (`FollowPixel`, `PowerViews`,
+**In the Doyle series,** which goes first: 23 sources. 10 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`), 3 stay GLSL, 1 is a
+port (`LimaconTangency`), 2 need one feature (`DoyleFlower`, `NewtonLine`), 3 need two (`FollowPixel`, `PowerViews`,
 `DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`, `NewtonDoyle`).
 
 **Missing features, by how many figures need each.** The table counts the 31 sources plus the hero and logo. "Alone" means the figure
@@ -834,7 +862,7 @@ is ported once this exists and nothing else does.
 | Keys: handles a reader can tab to, arrows that move them and step beats | 12 (listed under Keyboard) | 0 to draw, and all 12 to ship: no figure is ported without them (see Order) | Element, plus a nudge through the handle's inverse |
 | Dragging a point in two dimensions | 5: `CircumcircleDemo`, `CircumNormals`, `FloorCell`, `FollowPixel`, `PowerViews` | 3 | Language: **built 2026-11-18**, a handle that sets two params, each by its own expression in the pointer (see Order) |
 | Newton's steps as values (or derivatives a figure can name) | 4: `DoyleFlower`, `DigitsChart`, `NewtonDoyle`, `SkewSliders` | 1 | Language |
-| Panels of different sizes and layouts (a wide strip over two) | 4: `FollowPixel`, `PowerViews`, `NewtonDoyle`, `FloorCell` (or two figures) | 0 | Sheet: a known limit |
+| Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: a known limit |
 | 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Design |
 | A fill that reads the pixel's position | 0, now that `gradient.glsl` and `circle-distance.glsl` stay GLSL | 0 | Style: not planned |
 | A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (maybe `ZoomLoop`, if its circles pass the cap) | 0 | Core and shader: not planned |

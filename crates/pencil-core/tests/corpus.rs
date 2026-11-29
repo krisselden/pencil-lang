@@ -4208,3 +4208,476 @@ fn the_camera_sees_one_circle_per_period() {
         assert_eq!((start.len(), seen.len()), (43, 43), "{case}");
     }
 }
+
+fn floor_cell_with(more: &[&str]) -> pencil_core::Composition {
+    let mut sheets = vec![
+        square_read("theme.style"),
+        square_read("019-floor-cell/plain.style"),
+    ];
+    sheets.extend(more.iter().map(|s| square_read(s)));
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(&square_read("019-floor-cell/floor-cell.pen"), &sheets).unwrap()
+}
+
+fn floor_cell() -> pencil_core::Figure {
+    floor_cell_with(&[]).panels.remove(0).figure
+}
+
+#[test]
+fn floor_cell_ir_matches_golden() {
+    let actual = golden_text(&floor_cell().scene.to_json());
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/019-floor-cell/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+fn floor_cell_inputs(x: f64, px: f64, py: f64) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: vec![
+            ("x".to_string(), x),
+            ("px".to_string(), px),
+            ("py".to_string(), py),
+        ],
+    }
+}
+
+/// Values across a range, its two ends included, and a few just inside them.
+fn across_range(lo: f64, hi: f64, n: usize) -> Vec<f64> {
+    let mut out: Vec<f64> = (0..=n)
+        .map(|j| lo + (hi - lo) * j as f64 / n as f64)
+        .collect();
+    out.extend([lo + 1e-9, hi - 1e-9]);
+    out
+}
+
+/// The grid's point a + bω, written here and not read from the figure.
+fn eisenstein(a: f64, b: f64) -> C {
+    [a - b / 2.0, b * 3f64.sqrt() / 2.0]
+}
+
+/// On the line, floor(x) is the gap x is in, its ends are the two highlighted dots, and the filled
+/// one is the nearest whole number of all seven, found here by trying each. x is drawn on the
+/// line at the same scale as its dots, which are whole numbers one step apart.
+#[test]
+fn the_line_marks_the_gap_x_is_in_and_its_nearest_end() {
+    use pencil_core::eval::frame_env;
+    let figure = floor_cell();
+    let mut gaps = std::collections::BTreeSet::new();
+    for x in across_range(0.05, 5.95, 2000)
+        .into_iter()
+        .chain([0.5, 1.0, 2.5, 3.0, 4.5, 5.0])
+    {
+        let env = frame_env(&figure, &floor_cell_inputs(x, 0.35, 0.3)).unwrap();
+        let whole = |k: f64| dots_instance_of(&figure, &env, "whole", "k", k);
+        let [lo, hi] = ["gap_lo", "gap_hi"].map(|id| dot_at(&figure, &env, id));
+        let n = x.floor();
+        gaps.insert(n as i64);
+        assert!(near(lo, whole(n), 1e-12), "x = {x}");
+        assert!(near(hi, whole(n + 1.0), 1e-12), "x = {x}");
+        // x is drawn in its gap, in the dots' own scale.
+        let at = dot_at(&figure, &env, "X");
+        let zero = whole(0.0);
+        let one = whole(1.0);
+        assert!(
+            near(at, [zero[0] + (one[0] - zero[0]) * x, zero[1]], 1e-12),
+            "x = {x}"
+        );
+        assert!(lo[0] <= at[0] && at[0] < hi[0], "x = {x}");
+        // The nearest whole number of all of them is one of the gap's ends, and it's filled.
+        let nearest = (0..=6)
+            .map(|k| k as f64)
+            .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
+            .unwrap();
+        let filled = dot_at(&figure, &env, "line_nearest");
+        assert!(
+            ((filled[0] - zero[0]) / (one[0] - zero[0]) - x).abs() <= (nearest - x).abs() + 1e-12,
+            "x = {x}: the filled dot isn't the nearest"
+        );
+        assert!(
+            near(filled, lo, 1e-12) || near(filled, hi, 1e-12),
+            "x = {x}"
+        );
+        assert_eq!(env.get("n").unwrap(), n, "x = {x}");
+    }
+    // Every gap is reached across x's range.
+    assert_eq!(gaps.into_iter().collect::<Vec<_>>(), [0, 1, 2, 3, 4, 5]);
+}
+
+fn dots_instance_of(
+    figure: &pencil_core::Figure,
+    env: &pencil_core::eval::Env,
+    id: &str,
+    var: &str,
+    value: f64,
+) -> [f64; 2] {
+    match instance_of(figure, env, id, &[(var, value)]).1 {
+        Some(pencil_core::stroke::Instance::Dot(p)) => p,
+        other => panic!("`{id}` {value} is {other:?}"),
+    }
+}
+
+/// Twice the signed area of a, b, c: above 0 when they turn counterclockwise.
+fn turn(a: C, b: C, c: C) -> f64 {
+    (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+}
+
+/// On the grid, at points across the free point's whole rectangle, its edges and corners included:
+/// the cell's corner is ⌊a⌋ + ⌊b⌋ω for P = a + bω, solved for here; the parallelogram and the
+/// steps +1, +ω and +1 + ω are from it; the triangle is one of the cell's two halves and holds P;
+/// and the filled corner is P's nearest point of the whole grid, found by trying every point near
+/// it. Both halves and every corner are chosen somewhere.
+#[test]
+fn the_grid_marks_the_cell_the_half_and_the_nearest_point() {
+    use pencil_core::{eval::frame_env, eval::real, ir::Form, ir::Part};
+    let figure = floor_cell();
+    let half = 1.6;
+    let (mut uppers, mut lowers) = (0, 0);
+    let mut nearest_corner = [0; 3];
+    for px in across_range(-2.6, 2.6, 60) {
+        for py in across_range(-half, half, 40) {
+            let env = frame_env(&figure, &floor_cell_inputs(3.7, px, py)).unwrap();
+            let p = dot_at(&figure, &env, "P");
+            assert!(near(p, [px, py], 1e-12));
+            // P = a + bω, solved for directly.
+            let b = 2.0 * py / 3f64.sqrt();
+            let a = px + b / 2.0;
+            let (fa, fb) = (a.floor(), b.floor());
+            let cell = eisenstein(fa, fb);
+            let at = |id: &str| dot_at(&figure, &env, id);
+            assert!(near(at("cell"), cell, 1e-12), "({px}, {py})");
+            let one = eisenstein(fa + 1.0, fb);
+            let omega = eisenstein(fa, fb + 1.0);
+            let across = eisenstein(fa + 1.0, fb + 1.0);
+            assert!(near(at("across"), across, 1e-12), "({px}, {py})");
+            let region = |id: &str| -> Vec<C> {
+                let Form::Region(parts) = mark_form(&figure, id) else {
+                    panic!("`{id}` is a region");
+                };
+                parts
+                    .iter()
+                    .map(|part| match part {
+                        Part::Point(q) => [real(&q[0], &env).unwrap(), real(&q[1], &env).unwrap()],
+                        Part::Arc(_) => panic!("only corners"),
+                    })
+                    .collect()
+            };
+            // The parallelogram's corners, in order.
+            let corners = region("parallelogram");
+            assert_eq!(corners.len(), 4);
+            for (got, want) in corners.iter().zip([cell, one, across, omega]) {
+                assert!(near(*got, want, 1e-12), "({px}, {py})");
+            }
+            // The steps, from the corner.
+            for (id, to) in [("add_1", one), ("add_omega", omega), ("add_across", across)] {
+                let Form::Arrow { from, to: tip } = mark_form(&figure, id) else {
+                    panic!("an arrow");
+                };
+                let ends =
+                    [from, tip].map(|q| [real(&q[0], &env).unwrap(), real(&q[1], &env).unwrap()]);
+                assert!(
+                    near(ends[0], cell, 1e-12) && near(ends[1], to, 1e-12),
+                    "{id}"
+                );
+            }
+            // The triangle: the cell, the third corner and the far one, a half of the cell that
+            // holds P. The diagonal splits the cell where the fractions of a and b are equal.
+            let third = at("third");
+            let upper = b - fb > a - fa;
+            assert!(
+                near(third, if upper { omega } else { one }, 1e-12),
+                "({px}, {py})"
+            );
+            let tri = [cell, third, across];
+            let drawn = region("triangle");
+            assert_eq!(drawn.len(), 3);
+            for (got, want) in drawn.iter().zip(tri) {
+                assert!(near(*got, want, 1e-12), "({px}, {py})");
+            }
+            let signs = [
+                turn(tri[0], tri[1], p),
+                turn(tri[1], tri[2], p),
+                turn(tri[2], tri[0], p),
+            ];
+            let orientation = turn(tri[0], tri[1], tri[2]);
+            assert!(
+                signs.iter().all(|s| s * orientation.signum() >= -1e-12),
+                "({px}, {py}): P outside its triangle"
+            );
+            if upper {
+                uppers += 1;
+            } else {
+                lowers += 1;
+            }
+            // The filled corner is P's nearest point of the grid, of every point within three rows
+            // and columns of its cell.
+            let best = (-3..=3)
+                .flat_map(|i| (-3..=3).map(move |j| eisenstein(fa + i as f64, fb + j as f64)))
+                .map(|q| (q[0] - p[0]).hypot(q[1] - p[1]))
+                .fold(f64::INFINITY, f64::min);
+            let filled = at("grid_nearest");
+            assert!(
+                ((filled[0] - p[0]).hypot(filled[1] - p[1]) - best).abs() < 1e-12,
+                "({px}, {py}): the filled corner isn't the nearest"
+            );
+            let which = tri.iter().position(|c| near(filled, *c, 1e-12));
+            nearest_corner[which.expect("the filled dot is a corner")] += 1;
+            // The readout's numbers.
+            assert_eq!(env.get("a").unwrap().floor(), fa);
+            assert_eq!(env.get("b").unwrap().floor(), fb);
+        }
+    }
+    assert!(uppers > 100 && lowers > 100, "{uppers} {lowers}");
+    assert!(nearest_corner.iter().all(|n| *n > 50), "{nearest_corner:?}");
+}
+
+/// The cell never reaches the line. Read from the figure, at every place the free point can go:
+/// the line sits at `top`, its numbers settle under it, and the cell's four corners and the
+/// "+ω+1" label, the highest things the cell draws, stay below the lowest of those numbers.
+#[test]
+fn the_cell_stays_under_the_line() {
+    use pencil_core::{
+        eval::frame_env, eval::real, frame::prepare, ir::Form, ir::Part, terms::Estimate,
+    };
+    let figure = floor_cell();
+    let (w, h) = (560, 436);
+    for px in across_range(-2.6, 2.6, 16) {
+        for py in across_range(-1.6, 1.6, 16) {
+            let inputs = floor_cell_inputs(3.7, px, py);
+            let env = frame_env(&figure, &inputs).unwrap();
+            let frame = prepare(&figure, &inputs, w, h, 1.0).unwrap();
+            let view = &frame.view;
+            let down = |y: f64| (view.y[1] - y) / (view.y[1] - view.y[0]) * h as f64;
+            let line = down(env.get("top").unwrap());
+            let label = |id: &str| {
+                let l = frame
+                    .labels
+                    .iter()
+                    .find(|l| l.id == id)
+                    .unwrap_or_else(|| panic!("no label `{id}`"));
+                let half = l.half(&Estimate)[1];
+                (l.y - half, l.y + half)
+            };
+            // The numbers are under the line, and the lowest of them is as low as the line reaches.
+            let mut numbers_bottom = f64::NEG_INFINITY;
+            for k in 0..=6 {
+                let (above, below) = label(&format!("name_{k}"));
+                assert!(above > line, "({px}, {py}): `name_{k}` over the line");
+                numbers_bottom = numbers_bottom.max(below);
+            }
+            let Form::Region(parts) = mark_form(&figure, "parallelogram") else {
+                panic!("a region");
+            };
+            for part in parts {
+                let Part::Point(q) = part else {
+                    panic!("only corners")
+                };
+                let y = down(real(&q[1], &env).unwrap());
+                assert!(
+                    y > numbers_bottom,
+                    "({px}, {py}): a corner reaches the numbers"
+                );
+            }
+            let (above, _) = label("name_add_across");
+            assert!(
+                above > numbers_bottom,
+                "({px}, {py}): +ω+1 reaches the numbers"
+            );
+        }
+    }
+}
+
+/// Where two candidates are as near, the filled one is the first in the order the figure lists
+/// them, as the site's `reduce` keeps the first: on the line the gap's start, and on the grid the
+/// cell's corner, then the third corner, then the far one. The third and the far one are as near
+/// only on the cell's edge between them, which is the next cell's, where they're its corner and
+/// another, so every tie inside a cell is the corner's. A point on the diagonal, where the cross
+/// product is 0, is in the +1 half, as the shader's `d < 0.0` test puts it. A point on a grid point
+/// fills that point.
+#[test]
+fn floor_cell_ties_go_to_the_first() {
+    use pencil_core::eval::frame_env;
+    let figure = floor_cell();
+    for x in [0.5, 2.5, 4.5] {
+        let env = frame_env(&figure, &floor_cell_inputs(x, 0.35, 0.3)).unwrap();
+        let n = dots_instance_of(&figure, &env, "whole", "k", x.floor());
+        assert!(
+            near(dot_at(&figure, &env, "line_nearest"), n, 1e-12),
+            "x = {x} fills n"
+        );
+    }
+    let s3 = 3f64.sqrt();
+    let one = [1.0, 0.0];
+    let across = [0.5, s3 / 2.0];
+    // (P, the third corner, the corner filled), all in the cell at 0.
+    let cases: [(&str, C, C, C); 5] = [
+        // On the edge from the cell's corner to +1: the corner.
+        ("edge 0 to 1", [0.5, 0.0], one, [0.0, 0.0]),
+        // On the edge from the cell's corner to +ω: the corner, over the third, +ω.
+        (
+            "edge 0 to ω",
+            [-0.25, s3 / 4.0],
+            [-0.5, s3 / 2.0],
+            [0.0, 0.0],
+        ),
+        // On the diagonal: the +1 half, and of the corner and the far one, the corner.
+        ("diagonal", [0.25, s3 / 4.0], one, [0.0, 0.0]),
+        // The centroids of both halves, as near all three: the corner.
+        ("centroid of the +1 half", [0.5, s3 / 6.0], one, [0.0, 0.0]),
+        (
+            "centroid of the +ω half",
+            [0.0, s3 / 3.0],
+            [-0.5, s3 / 2.0],
+            [0.0, 0.0],
+        ),
+    ];
+    for (what, p, third, filled) in cases {
+        let env = frame_env(&figure, &floor_cell_inputs(3.7, p[0], p[1])).unwrap();
+        assert!(
+            near(dot_at(&figure, &env, "cell"), [0.0, 0.0], 1e-12),
+            "{what}: cell"
+        );
+        assert!(
+            near(dot_at(&figure, &env, "across"), across, 1e-12),
+            "{what}: across"
+        );
+        assert!(
+            near(dot_at(&figure, &env, "third"), third, 1e-12),
+            "{what}: half"
+        );
+        assert!(
+            near(dot_at(&figure, &env, "grid_nearest"), filled, 1e-12),
+            "{what}: filled {:?}",
+            dot_at(&figure, &env, "grid_nearest")
+        );
+    }
+    let env = frame_env(&figure, &floor_cell_inputs(3.7, 0.25, s3 / 4.0)).unwrap();
+    assert_eq!(
+        env.get("side").unwrap(),
+        0.0,
+        "the diagonal's cross product"
+    );
+    // On a grid point: that point is filled, and it's a corner of the triangle drawn.
+    for (what, p) in [
+        ("0", [0.0, 0.0]),
+        ("1", one),
+        ("ω", [-0.5, s3 / 2.0]),
+        ("1 + ω", across),
+    ] {
+        let env = frame_env(&figure, &floor_cell_inputs(3.7, p[0], p[1])).unwrap();
+        let filled = dot_at(&figure, &env, "grid_nearest");
+        assert!(near(filled, p, 1e-12), "{what}: filled {filled:?}");
+        assert!(
+            ["cell", "third", "across"]
+                .iter()
+                .any(|id| near(dot_at(&figure, &env, id), p, 1e-12)),
+            "{what}: a corner"
+        );
+    }
+    for (what, p) in [("0", [0.0, 0.0]), ("1", one)] {
+        let env = frame_env(&figure, &floor_cell_inputs(3.7, p[0], p[1])).unwrap();
+        assert!(
+            near(dot_at(&figure, &env, "cell"), p, 1e-12),
+            "{what}: its own cell"
+        );
+    }
+}
+
+/// The two handles: x drags along the line and stops at its ends, and the free point drags
+/// anywhere in its rectangle and stops at its edges, each param at its own, past every corner.
+/// Arrow keys move each the way they point, and at an edge a key that would leave it does nothing.
+#[test]
+fn floor_cells_handles_drag_and_key_within_their_ranges() {
+    use pencil_core::frame::{drag_value, handle_places, nudge_value, view_for};
+    let figure = floor_cell();
+    let (w, h) = (560, 436);
+    let held = floor_cell_inputs(3.7, 0.35, 0.3);
+    let view = view_for(&figure, &held, w, h).unwrap();
+    let device = |x: f64, y: f64| {
+        (
+            (x - view.x[0]) / (view.x[1] - view.x[0]) * w as f64,
+            (view.y[1] - y) / (view.y[1] - view.y[0]) * h as f64,
+        )
+    };
+    let get = |set: &[(String, f64)], name: &str| set.iter().find(|(n, _)| n == name).unwrap().1;
+    // x, handle 0: the line's 0 is three steps left of the figure's.
+    for (pointer, want) in [(-3.2, 0.05), (-1.0, 2.0), (0.7, 3.7), (3.2, 5.95)] {
+        let (dx, dy) = device(pointer, 2.0);
+        let set = drag_value(&figure, &held, 0, w, h, dx, dy).unwrap();
+        assert!((get(&set, "x") - want).abs() < 1e-9, "{pointer}");
+    }
+    // The free point, handle 1, at and past each corner and edge of its rectangle.
+    for (x, y) in [
+        (-3.5, -2.1),
+        (3.5, -2.1),
+        (-3.5, 3.0),
+        (3.5, 3.0),
+        (0.0, 3.0),
+        (3.5, 0.2),
+        (1.25, -0.4),
+    ] {
+        let (dx, dy) = device(x, y);
+        let set = drag_value(&figure, &held, 1, w, h, dx, dy).unwrap();
+        assert!(
+            (get(&set, "px") - x.clamp(-2.6, 2.6)).abs() < 1e-9,
+            "({x}, {y})"
+        );
+        assert!(
+            (get(&set, "py") - y.clamp(-1.6, 1.6)).abs() < 1e-9,
+            "({x}, {y})"
+        );
+    }
+    // Keys: in the middle every arrow moves its way; at a corner the two that would leave do
+    // nothing, and the two that come back move.
+    let ways = [(-5.0, 0.0), (5.0, 0.0), (0.0, -5.0), (0.0, 5.0)];
+    let place = |inputs: &pencil_core::frame::Inputs| {
+        handle_places(&figure, inputs, w, h).unwrap()[1].unwrap()
+    };
+    for (px, py, stuck) in [
+        (0.35, 0.3, [false; 4]),
+        (2.6, 1.6, [false, true, true, false]),
+        (-2.6, -1.6, [true, false, false, true]),
+    ] {
+        let at = floor_cell_inputs(3.7, px, py);
+        let from = place(&at);
+        for ((dx, dy), stuck) in ways.into_iter().zip(stuck) {
+            let set = nudge_value(&figure, &at, 1, w, h, dx, dy).unwrap().unwrap();
+            if stuck {
+                assert!(set.is_empty(), "({px}, {py}) by ({dx}, {dy}): {set:?}");
+                continue;
+            }
+            let moved = floor_cell_inputs(3.7, get(&set, "px"), get(&set, "py"));
+            let to = place(&moved);
+            let along = ((to.0 - from.0) * dx + (to.1 - from.1) * dy) / 5.0;
+            assert!(along > 4.0, "({px}, {py}) by ({dx}, {dy}): {along}");
+        }
+    }
+    for (x, dx, moves) in [
+        (3.7, 5.0, true),
+        (3.7, -5.0, true),
+        (5.95, 5.0, false),
+        (0.05, -5.0, false),
+    ] {
+        let at = floor_cell_inputs(x, 0.35, 0.3);
+        let set = nudge_value(&figure, &at, 0, w, h, dx, 0.0)
+            .unwrap()
+            .unwrap();
+        let to = get(&set, "x");
+        assert_eq!((to - x).abs() > 1e-6, moves, "x = {x} by {dx}: {to}");
+    }
+}
+
+/// What the readout says: both floors, as the site's does.
+#[test]
+fn floor_cells_readout_says_both_floors() {
+    use pencil_core::terms::Estimate;
+    let composition = floor_cell_with(&[]);
+    let said = composition
+        .readouts(&floor_cell_inputs(3.7, 0.35, 0.3), &Estimate)
+        .unwrap();
+    let texts: Vec<&str> = said.iter().map(|r| r.text.as_str()).collect();
+    assert_eq!(texts, ["floor(3.70) = 3", "floor(0.52, 0.35) = (0, 0)"]);
+}

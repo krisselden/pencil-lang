@@ -1,0 +1,613 @@
+{
+  "beats": [],
+  "bindings": [
+    {
+      "expr": ["Divide",-1.0,2.0],
+      "id": "omega.x"
+    },
+    {
+      "expr": ["Divide",["Sqrt",3.0],2.0],
+      "id": "omega.y"
+    },
+    {
+      "expr": 3.7,
+      "id": "x"
+    },
+    {
+      "expr": 0.35,
+      "id": "px"
+    },
+    {
+      "expr": 0.3,
+      "id": "py"
+    },
+    {
+      "expr": 2.76,
+      "id": "top"
+    },
+    {
+      "expr": ["Floor","x"],
+      "id": "n"
+    },
+    {
+      "expr": ["Subtract",["Add","n",1.0],["Clamp",["Add",["Floor",["Subtract",["Add","n",0.5],"x"]],1.0],0.0,1.0]],
+      "id": "nearest_n"
+    },
+    {
+      "expr": ["Subtract","x",3.0],
+      "id": "X.x"
+    },
+    {
+      "expr": "top",
+      "id": "X.y"
+    },
+    {
+      "expr": ["Subtract","n",3.0],
+      "id": "gap_lo.x"
+    },
+    {
+      "expr": "top",
+      "id": "gap_lo.y"
+    },
+    {
+      "expr": ["Subtract",["Add","n",1.0],3.0],
+      "id": "gap_hi.x"
+    },
+    {
+      "expr": "top",
+      "id": "gap_hi.y"
+    },
+    {
+      "expr": ["Subtract","nearest_n",3.0],
+      "id": "line_nearest.x"
+    },
+    {
+      "expr": "top",
+      "id": "line_nearest.y"
+    },
+    {
+      "expr": "px",
+      "id": "P.x"
+    },
+    {
+      "expr": "py",
+      "id": "P.y"
+    },
+    {
+      "expr": ["Add","px",["Divide","py",["Sqrt",3.0]]],
+      "id": "a"
+    },
+    {
+      "expr": ["Divide",["Multiply",2.0,"py"],["Sqrt",3.0]],
+      "id": "b"
+    },
+    {
+      "expr": ["Add",["Multiply",["Floor","b"],"omega.x"],["Floor","a"]],
+      "id": "cell.x"
+    },
+    {
+      "expr": ["Multiply",["Floor","b"],"omega.y"],
+      "id": "cell.y"
+    },
+    {
+      "expr": ["Add","cell.x",1.0],
+      "id": "step_1.x"
+    },
+    {
+      "expr": "cell.y",
+      "id": "step_1.y"
+    },
+    {
+      "expr": ["Add","cell.x","omega.x"],
+      "id": "step_omega.x"
+    },
+    {
+      "expr": ["Add","cell.y","omega.y"],
+      "id": "step_omega.y"
+    },
+    {
+      "expr": ["Add",["Add","cell.x",1.0],"omega.x"],
+      "id": "across.x"
+    },
+    {
+      "expr": ["Add","cell.y","omega.y"],
+      "id": "across.y"
+    },
+    {
+      "expr": ["Add",["Multiply",["Subtract","P.x","cell.x"],"omega.y"],["Multiply",["Negate",["Subtract","P.y","cell.y"]],["Add","omega.x",1.0]]],
+      "id": "side"
+    },
+    {
+      "expr": ["Subtract",1.0,["Clamp",["Add",["Floor","side"],1.0],0.0,1.0]],
+      "id": "upper"
+    },
+    {
+      "expr": ["Add",["Add","cell.x",1.0],["Multiply","upper",["Subtract","omega.x",1.0]]],
+      "id": "third.x"
+    },
+    {
+      "expr": ["Add","cell.y",["Multiply","upper","omega.y"]],
+      "id": "third.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract","P.x","cell.x"],2.0],["Power",["Subtract","P.y","cell.y"],2.0]]],
+      "id": "to_cell"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract","P.x","third.x"],2.0],["Power",["Subtract","P.y","third.y"],2.0]]],
+      "id": "to_third"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract","P.x","across.x"],2.0],["Power",["Subtract","P.y","across.y"],2.0]]],
+      "id": "to_across"
+    },
+    {
+      "expr": ["Multiply",["Clamp",["Add",["Floor",["Subtract","to_third","to_cell"]],1.0],0.0,1.0],["Clamp",["Add",["Floor",["Subtract","to_across","to_cell"]],1.0],0.0,1.0]],
+      "id": "first"
+    },
+    {
+      "expr": ["Multiply",["Subtract",1.0,"first"],["Clamp",["Add",["Floor",["Subtract","to_across","to_third"]],1.0],0.0,1.0]],
+      "id": "second"
+    },
+    {
+      "expr": ["Add",["Add","cell.x",["Multiply","second",["Subtract","third.x","cell.x"]]],["Multiply",["Subtract",["Subtract",1.0,"first"],"second"],["Subtract","across.x","cell.x"]]],
+      "id": "grid_nearest.x"
+    },
+    {
+      "expr": ["Add",["Add","cell.y",["Multiply","second",["Subtract","third.y","cell.y"]]],["Multiply",["Subtract",["Subtract",1.0,"first"],"second"],["Subtract","across.y","cell.y"]]],
+      "id": "grid_nearest.y"
+    },
+    {
+      "expr": "a",
+      "id": "coefficients.x"
+    },
+    {
+      "expr": "b",
+      "id": "coefficients.y"
+    },
+    {
+      "expr": ["Floor","a"],
+      "id": "floors.x"
+    },
+    {
+      "expr": ["Floor","b"],
+      "id": "floors.y"
+    }
+  ],
+  "doc": "floor_cell",
+  "duration": null,
+  "expressions": [],
+  "handles": [
+    {
+      "mark": "X",
+      "sets": [
+        {
+          "inverse": ["Add","pointer.x",3.0],
+          "param": "x"
+        }
+      ]
+    },
+    {
+      "mark": "P",
+      "sets": [
+        {
+          "inverse": "pointer.x",
+          "param": "px"
+        },
+        {
+          "inverse": "pointer.y",
+          "param": "py"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["gap_lo.x","gap_lo.y"],["gap_hi.x","gap_hi.y"]]
+      },
+      "id": "gap",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [[["Subtract",-0.4,3.0],"top"],[["Subtract",6.4,3.0],"top"]]
+      },
+      "id": "number_line",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "dots": ["self.x","self.y"]
+        },
+        "vars": [
+          {
+            "range": [0.0,6.0],
+            "var": "k"
+          }
+        ],
+        "with": [
+          {
+            "expr": ["Subtract","k",3.0],
+            "id": "self.x"
+          },
+          {
+            "expr": "top",
+            "id": "self.y"
+          }
+        ]
+      },
+      "id": "whole",
+      "tags": ["dots"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["gap_lo.x","gap_lo.y"],
+        "kind": "dot"
+      },
+      "id": "gap_lo",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["gap_hi.x","gap_hi.y"],
+        "kind": "dot"
+      },
+      "id": "gap_hi",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["line_nearest.x","line_nearest.y"],
+        "kind": "dot"
+      },
+      "id": "line_nearest",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",0.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "0",
+        "values": []
+      },
+      "id": "name_0",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",1.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "1",
+        "values": []
+      },
+      "id": "name_1",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",2.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "2",
+        "values": []
+      },
+      "id": "name_2",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",3.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "3",
+        "values": []
+      },
+      "id": "name_3",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",4.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "4",
+        "values": []
+      },
+      "id": "name_4",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",5.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "5",
+        "values": []
+      },
+      "id": "name_5",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Subtract",6.0,3.0],"top"],
+        "away": [0.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "6",
+        "values": []
+      },
+      "id": "name_6",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["X.x","X.y"],
+        "kind": "dot"
+      },
+      "id": "X",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["X.x","X.y"],
+        "away": [1.0,1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "x",
+        "values": []
+      },
+      "id": "name_x",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "region",
+        "parts": [["cell.x","cell.y"],["step_1.x","step_1.y"],["across.x","across.y"],["step_omega.x","step_omega.y"]]
+      },
+      "id": "parallelogram",
+      "tags": ["region"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "region",
+        "parts": [["cell.x","cell.y"],["third.x","third.y"],["across.x","across.y"]]
+      },
+      "id": "triangle",
+      "tags": ["region"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "dots": ["self.x","self.y"]
+        },
+        "vars": [
+          {
+            "range": [-2.0,2.0],
+            "var": "j"
+          },
+          {
+            "range": [["Negate",["Floor",["Negate",["Subtract",["Divide","j",2.0],3.5]]]],["Floor",["Add",["Divide","j",2.0],3.5]]],
+            "var": "k"
+          }
+        ],
+        "with": [
+          {
+            "expr": ["Add",["Multiply","j","omega.x"],"k"],
+            "id": "self.x"
+          },
+          {
+            "expr": ["Multiply","j","omega.y"],
+            "id": "self.y"
+          }
+        ]
+      },
+      "id": "grid_points",
+      "tags": ["dots"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "from": ["cell.x","cell.y"],
+        "kind": "arrow",
+        "to": ["step_1.x","step_1.y"]
+      },
+      "id": "add_1",
+      "tags": ["arrow"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "from": ["cell.x","cell.y"],
+        "kind": "arrow",
+        "to": ["step_omega.x","step_omega.y"]
+      },
+      "id": "add_omega",
+      "tags": ["arrow"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "from": ["cell.x","cell.y"],
+        "kind": "arrow",
+        "to": ["across.x","across.y"]
+      },
+      "id": "add_across",
+      "tags": ["arrow"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["cell.x","cell.y"],
+        "kind": "dot"
+      },
+      "id": "cell",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["third.x","third.y"],
+        "kind": "dot"
+      },
+      "id": "third",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["across.x","across.y"],
+        "kind": "dot"
+      },
+      "id": "across",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["grid_nearest.x","grid_nearest.y"],
+        "kind": "dot"
+      },
+      "id": "grid_nearest",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["cell.x","cell.y"],
+        "away": [-1.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "floor",
+        "values": []
+      },
+      "id": "name_floor",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["step_1.x","step_1.y"],
+        "away": [0.3,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "+1",
+        "values": []
+      },
+      "id": "name_add_1",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["step_omega.x","step_omega.y"],
+        "away": [-1.0,0.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "+ω",
+        "values": []
+      },
+      "id": "name_add_omega",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["across.x","across.y"],
+        "away": [0.0,1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "+ω+1",
+        "values": []
+      },
+      "id": "name_add_across",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["P.x","P.y"],
+        "kind": "dot"
+      },
+      "id": "P",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "floor({}) = {}",
+        "values": ["x","n"]
+      },
+      "id": "floor_x",
+      "tags": ["label","readout"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "floor{} = {}",
+        "values": [["Tuple","coefficients.x","coefficients.y"],["Tuple","floors.x","floors.y"]]
+      },
+      "id": "floor_p",
+      "tags": ["label","readout"]
+    }
+  ],
+  "params": [
+    {
+      "id": "x",
+      "range": [0.05,5.95]
+    },
+    {
+      "id": "px",
+      "range": [-2.6,2.6]
+    },
+    {
+      "id": "py",
+      "range": [-1.6,1.6]
+    }
+  ],
+  "places": [],
+  "systems": [],
+  "viewport": {
+    "fit": 0,
+    "pad": 0.1,
+    "x": [-3.6,3.6],
+    "y": [-2.17,3.44]
+  }
+}

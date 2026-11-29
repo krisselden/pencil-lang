@@ -52,6 +52,7 @@ const FIGURES = [
     ['arm-colors', [THEME, 'corpus/017-arm-colors/plain.style']],
     ['arm-colors-period', [THEME, 'corpus/017-arm-colors/plain.style', 'corpus/017-arm-colors/period.style']]]],
   ['018 camera log', 'corpus/018-camera-log/camera-log.pen', [['camera-log', [THEME, 'corpus/018-camera-log/plain.style']]]],
+  ['019 floor cell', 'corpus/019-floor-cell/floor-cell.pen', [['floor-cell', [THEME, 'corpus/019-floor-cell/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {
