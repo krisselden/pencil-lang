@@ -12,7 +12,15 @@ compiles is only read by the WASM built from the same source.
 | `@pencil-lang/figure/astro` | The Astro integration (the default export), `build()` and `alternates()`. |
 | `@pencil-lang/figure/Figure.astro` | The Astro component. |
 
-It isn't published yet. From another project, install it from a checkout, after building the WASM into `pkg/` here:
+```bash
+npm install @pencil-lang/figure
+```
+
+A site that builds its figures, as the Astro component does, needs the `pencil` command built from the same source as
+the version it installed. [pencil-lang.dev/docs/element](https://pencil-lang.dev/docs/element/#same-build) says how to
+get it.
+
+To use a checkout's package from another project instead, build the WASM into `pkg/` here first:
 
 ```bash
 scripts/build-web.sh                        # in the Pencil repo

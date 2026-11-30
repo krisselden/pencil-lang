@@ -2,12 +2,20 @@
 import Docs from '../../layouts/Docs.astro';
 import { BLOB } from '../../lib/figures';
 ---
-<Docs title="Docs" path="/docs/" description="Pencil’s documentation: getting started and the language reference.">
+<Docs title="Docs" path="/docs/" description="Pencil’s documentation: a first figure, the pencil command, figures on a page, and the language reference.">
   <h1>Docs</h1>
   <ul class="paths">
     <li>
       <a href="/docs/getting-started/">Getting started</a>
-      <p>Build it from source, render a frame, compare the GPU with the CPU, export video, and draw figures in a browser.</p>
+      <p>Write a first figure in the playground: a curve, a param, a style sheet and a label.</p>
+    </li>
+    <li>
+      <a href="/docs/command/">The pencil command</a>
+      <p>Install it, and render a figure as an image, SVG or video.</p>
+    </li>
+    <li>
+      <a href="/docs/element/">Figures on a page</a>
+      <p>The <code>&lt;pencil-figure&gt;</code> element, and building figures with Astro.</p>
     </li>
     <li>
       <a href="/docs/language/">Language reference</a>

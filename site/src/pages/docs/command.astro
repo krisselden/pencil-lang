@@ -1,0 +1,168 @@
+---
+// The `pencil` command: installing it, and what each of its commands does. Working on Pencil
+// itself, from a checkout, is at the end.
+import Docs from '../../layouts/Docs.astro';
+import { REPO } from '../../lib/figures';
+
+const headings = [
+  { depth: 2, slug: 'install', text: 'Install it' },
+  { depth: 2, slug: 'commands', text: 'Its commands' },
+  { depth: 2, slug: 'render', text: 'Render a frame' },
+  { depth: 2, slug: 'svg', text: 'Write a frame as SVG' },
+  { depth: 2, slug: 'video', text: 'Export a video' },
+  { depth: 2, slug: 'gpu-against-cpu', text: 'Compare the GPU with the CPU' },
+  { depth: 2, slug: 'compile', text: 'Compile a figure for a page' },
+  { depth: 2, slug: 'latex', text: 'Bring formulas from LaTeX' },
+  { depth: 2, slug: 'working-on-pencil', text: 'Working on Pencil' },
+];
+---
+<Docs
+  title="The pencil command"
+  description="Install the pencil command, and use it to render a figure as an image, SVG or video, compare the GPU with the CPU, and compile figures for a page."
+  path="/docs/command/"
+  headings={headings}
+>
+  <h1>The pencil command</h1>
+  <p class="lede">
+    <code>pencil</code> draws a figure outside the browser: a frame as an image or as SVG, a video,
+    and the compiled figures a page loads. It’s built from source, and there are no releases yet.
+  </p>
+
+  <h2 id="install">Install it</h2>
+  <p>
+    It needs <a href="https://rustup.rs">Rust</a> to build, a GPU to draw,
+    and <code>ffmpeg</code> only for video.
+    Cargo builds it from the repository and puts it on your <code>PATH</code>:
+  </p>
+  <pre><code>cargo install --git {REPO} --locked pencil-cli</code></pre>
+  <p>
+    That’s the latest source. A site that loads its figures with the package needs
+    the <code>pencil</code> that matches the package’s version instead,
+    which <a href="/docs/element/#same-build">Figures on a page</a> says how to get.
+  </p>
+  <p>
+    The examples below draw the figure from <a href="/docs/getting-started/">Getting started</a>.
+    Save its two files from the playground, with each one’s Save button,
+    as <code>first.pen</code> and <code>first.style</code>. Every figure in the
+    repository’s <a href={`${REPO}/tree/main/corpus`}><code>corpus/</code></a> works the same way.
+  </p>
+
+  <h2 id="commands">Its commands</h2>
+  <pre><code>pencil render  DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] [--cpu] --out FRAME.png
+pencil svg     DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] --out FIGURE.svg
+pencil video   DOC.pen [--style FILE]... [--param NAME=VALUE]... [--size WIDTH] [--fps N] [--seconds S] [--font FILE] --out MOVIE.mp4
+pencil check   DOC.pen [--style FILE]... [--t SECONDS]... [--param NAME=VALUE]... [--size WIDTH] [--out DIR]
+pencil compile DOC.pen [--style FILE]... --out FIGURE.pfig
+pencil build   DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] [--card] --out DIR
+pencil ir      DOC.pen
+pencil wgsl    DOC.pen [--style FILE]...
+pencil latex   FILE.tex...
+pencil help
+pencil --version</code></pre>
+  <p>
+    A figure is a document drawn with its sheets, given with <code>--style</code>, in
+    order. <code>ir</code> prints a figure’s compiled form, and <code>wgsl</code> the shader it
+    becomes. <code>--version</code> says which build of Pencil’s core this is, which matters
+    for <a href="#compile">compiled figures</a>.
+  </p>
+
+  <h2 id="render">Render a frame</h2>
+  <p>
+    <code>--t</code> picks a moment in seconds, 0 if it isn’t given.
+  </p>
+  <pre><code>pencil render first.pen --style first.style --t 1 --out first.png</code></pre>
+  <p>
+    <code>--param NAME=VALUE</code> sets one of the figure’s params, in place
+    of <code>--t</code> for a param that follows time: the clock gives that param its value in every frame, so the two
+    can’t both set it, and the command says so. <code>--size</code> is the width in pixels,
+    and <code>--cpu</code> draws with the CPU in place of the GPU.
+  </p>
+  <pre><code>pencil render first.pen --style first.style --param a=5 --out a5.png</code></pre>
+
+  <h2 id="svg">Write a frame as SVG</h2>
+  <p>
+    <code>svg</code> writes one frame as vector graphics, for a paper or a drawing program:
+    strokes, flat fills, dots and arrowheads as shapes, and labels as text. A style that is worked
+    out per pixel, such as a fill that reads <code>self.dist</code>, has no vector form, so that
+    part is left out and a line names the mark.
+    The <a href="/docs/language/#a-figure-as-svg">language reference</a> lists what exports.
+  </p>
+  <pre><code>pencil svg first.pen --style first.style --t 1 --out first.svg</code></pre>
+
+  <h2 id="video">Export a video</h2>
+  <p>
+    Video is the same figure with time running, once through its <code>duration</code>, or
+   
+    for <code>--seconds</code>. <code>--size</code> is the width in pixels, and <code>--param</code> holds a param for the whole
+    video, as long as time doesn’t drive it.
+  </p>
+  <pre><code>pencil video first.pen --style first.style --param a=5 --size 1280 --out first.mp4</code></pre>
+
+  <h2 id="gpu-against-cpu">Compare the GPU with the CPU</h2>
+  <p>
+    Every figure has two renderers: shaders on the GPU, and a simple CPU interpreter that defines
+    what each pixel should be. <code>check</code> draws both at a few moments and fails if they
+    differ by more than a few levels in any channel.
+  </p>
+  <pre><code>pencil check first.pen --style first.style</code></pre>
+
+  <h2 id="compile">Compile a figure for a page</h2>
+  <p>
+    <code>compile</code> writes a figure and its sheets as one <code>.pfig</code> file, which a page
+    loads without parsing
+    anything. <code>render</code>, <code>svg</code>, <code>check</code>, <code>video</code>, <code>ir</code> and <code>wgsl</code> take one in place of the document, with
+    no <code>--style</code>, since its sheets are in it.
+  </p>
+  <pre><code>pencil compile first.pen --style first.style --out first.pfig</code></pre>
+  <p>
+    <code>build</code> writes what a page needs for one figure: the compiled figure, its poster at
+    its design size and at twice it, as PNG and WebP, and a <code>.json</code> of what the page
+    needs to know about it. <code>--card</code> adds a 1200×630 image for sharing. The package’s
+    Astro component runs it for each figure on a site (<a href="/docs/element/#astro">Figures on a
+    page</a>).
+  </p>
+  <p>
+    A compiled figure is read only by the build of Pencil that wrote it. Any change to the core’s
+    source makes a new build, and that build says the file was compiled by another and has to be
+    compiled again.
+  </p>
+
+  <h2 id="latex">Bring formulas from LaTeX</h2>
+  <p>
+    Formulas copied from Desmos or MathLive, one per line, come back as Pencil text:
+  </p>
+  <pre><code>pencil latex formulas.tex</code></pre>
+  <p>The playground does the same when LaTeX is pasted into it.</p>
+
+  <h2 id="working-on-pencil">Working on Pencil</h2>
+  <p>
+    From a checkout of the repository, <code>cargo run --release -p pencil-cli --</code> stands in
+    for <code>pencil</code>, and <code>cargo build --release -p pencil-cli</code> leaves it
+    at <code>target/release/pencil</code>.
+  </p>
+  <pre><code>git clone {REPO}.git
+cd pencil-lang
+cargo run --release -p pencil-cli -- render corpus/012-limacon/limacon.pen \
+  --style corpus/012-limacon/plain.style --t 1 --out out/limacon.png</code></pre>
+  <p>
+    The tests are Rust’s. Each figure in <code>corpus/</code> has its expected compiled form beside
+    it, and after a change that is meant to alter it, the second line writes the new ones:
+  </p>
+  <pre><code>cargo test --workspace
+UPDATE_GOLDENS=1 cargo test -p pencil-core --test corpus</code></pre>
+  <p>
+    The browser’s side is the core compiled to WebAssembly, in the package
+    at <code>packages/figure</code>. Building it needs the <code>wasm32-unknown-unknown</code> target, and
+    the first build installs a matching <code>wasm-bindgen</code>, which takes a few
+    minutes. <code>scripts/serve.py</code>, which needs Python 3, serves the repository on port 8741.
+  </p>
+  <pre><code>rustup target add wasm32-unknown-unknown
+pnpm install
+scripts/build-web.sh
+scripts/serve.py</code></pre>
+  <p>
+    Then open <code>http://localhost:8741/web/playground.html</code>. <code>web/</code> has a page
+    for most figures, each of which reloads as its files are saved, and adding <code>?gl</code> to a
+    page’s address draws with WebGL2.
+  </p>
+</Docs>
