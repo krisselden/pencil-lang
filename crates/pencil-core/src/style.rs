@@ -1095,7 +1095,12 @@ pub fn resolve_keeping(
                     }
                     continue;
                 }
-                if selector.target == "formula" && selector.tags.is_empty() {
+                if selector.target == "formula" {
+                    // `style formula.name` is one panel's, as `style panel.name` is.
+                    if !selector.tags.iter().all(|t| Some(t.as_str()) == panel) {
+                        unmatched.push(at(format!("no panel named `{}`", selector.tags.join("."))));
+                        continue;
+                    }
                     for (prop, value) in &decls {
                         if prop == "fill" && is_none(value) {
                             (styled.formula_fill, styled.no_formula_fill) = (None, true);
@@ -1138,7 +1143,12 @@ pub fn resolve_keeping(
                     }
                     continue;
                 }
-                if selector.target == "title" && selector.tags.is_empty() {
+                if selector.target == "title" {
+                    // `style title.name` is one panel's, as `style panel.name` is.
+                    if !selector.tags.iter().all(|t| Some(t.as_str()) == panel) {
+                        unmatched.push(at(format!("no panel named `{}`", selector.tags.join("."))));
+                        continue;
+                    }
                     for (prop, value) in &decls {
                         match prop.as_str() {
                             "fill" if is_none(value) => {

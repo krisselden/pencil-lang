@@ -294,6 +294,56 @@ fn text_with_fill_none_isnt_drawn() {
 }
 
 #[test]
+fn a_panels_name_picks_its_title_and_formula() {
+    let doc = "panel one \"One\" \"x^2\" { viewport { x: 0..1, y: 0..1 } }\n\
+               panel two \"Two\" \"y^2\" { viewport { x: 0..1, y: 0..1 } }";
+    // Each title and formula's id, color and size.
+    let labels = |sheet: &str| -> Vec<(String, [f64; 3], f64)> {
+        let composition = pencil_core::compose(doc, &[sheet]).unwrap();
+        let inputs = Inputs::at(0.0);
+        let frames = composition
+            .prepare(&inputs, 400, 200, 1.0, None, &pencil_core::terms::Estimate)
+            .unwrap();
+        composition
+            .labels(&frames, &inputs, &pencil_core::terms::Estimate)
+            .unwrap()
+            .into_iter()
+            .map(|l| (l.id, l.color, l.size))
+            .collect()
+    };
+    let red = [1.0, 0.0, 0.0];
+    let sheet = "style title { size: 10px }\n\
+                 style title.two { fill: rgb(255, 0, 0); size: 20px }\n\
+                 style formula.one { fill: rgb(255, 0, 0) }";
+    let styled = labels(sheet);
+    let find = |id: &str| styled.iter().find(|l| l.0 == id).cloned().unwrap();
+    // The named panel's, and only its.
+    let (one, two) = (find("one/title"), find("two/title"));
+    assert_eq!((one.1, two.1), ([0.0; 3], red));
+    assert!((two.2 - 2.0 * one.2).abs() < 1e-9, "{one:?} {two:?}");
+    assert_eq!(find("one/formula").1, red);
+    assert_eq!(find("two/formula").1, [0.0; 3]);
+    // `fill: none` by name leaves the other panel's.
+    let hidden = labels("style formula.two { fill: none }\nstyle title.one { fill: none }");
+    let ids: Vec<&str> = hidden.iter().map(|l| l.0.as_str()).collect();
+    assert_eq!(ids, ["one/formula", "two/title"]);
+    // A name that isn't a panel's is a mistake, as it is for `style panel.name`.
+    for rule in [
+        "style title.three { fill: rgb(255, 0, 0) }",
+        "style formula.three { fill: rgb(255, 0, 0) }",
+    ] {
+        let err = pencil_core::compose(doc, &[rule]).unwrap_err();
+        assert!(
+            err.message.contains("no panel named `three`"),
+            "{rule}: {err}"
+        );
+    }
+    // And so is any name, in a figure without panels.
+    let err = build(DOT, &["style title.one { fill: rgb(255, 0, 0) }"]).unwrap_err();
+    assert!(err.message.contains("no panel named `one`"), "{err}");
+}
+
+#[test]
 fn contrast_turns_at_equal_contrast() {
     let at = |l: f64| {
         let c = Expr::app(

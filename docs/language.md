@@ -397,14 +397,16 @@ panel log "Log space" "T(w) = 2πi·w / A" {
 with `{expr}` for values. A panel with no text for a label doesn't show it, since that space has no name for it. `text` for a
 label that doesn't exist is a mistake. `label n = "P" at P` still writes both at once.
 
-After a panel's title can come a formula, styled by `style formula { fill: muted }`.
+After a panel's title can come a formula, its second string, styled by `style formula { fill: muted }`. It's set in the math
+font, at the title's size, right after the title. It takes only a `fill`, and `fill: none` leaves it out.
 
 `outline o = detail` draws the rectangle another panel is looking at, to mark a close-up. `radius` keeps it big enough to read
 as a marker, even when what it marks is only a few pixels across.
 
 A mark carries its panel's name as a tag, so `style steps.whole { … }` styles it in that panel alone, and `style steps`
 styles it in all of them. A rule that names a mark has to find it in at least one panel. `style title { fill: ink; size: 14px }`
-styles panel titles. `fit` can name parametric curves and `curves` collections as well as points and circles.
+styles panel titles, and `style title.whole` and `style formula.whole` style one panel's, as `style panel.whole` does its
+frame. A name that isn't a panel's is a mistake. `fit` can name parametric curves and `curves` collections as well as points and circles.
 
 ### Expressions that move
 
