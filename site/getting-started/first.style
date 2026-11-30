@@ -1,0 +1,2 @@
+style figure { width: 480px; height: 480px }
+style c { stroke: rgb(40, 90, 200); width: 2px }

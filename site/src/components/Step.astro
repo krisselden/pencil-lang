@@ -1,0 +1,82 @@
+---
+// One step of the first figure on the Getting started page: the document as it stands at that
+// step, with the lines the step added marked, its sheet when the step is about it, what it draws,
+// and a link that opens the step's files in the playground. The files are in
+// `site/getting-started/`, a whole document for each step, so each one builds as it's shown.
+//
+// In the playground the files are called `first.pen` and `first.style`, as a reader would name
+// them, and the page shows them by those names.
+import { build } from '@pencil-lang/figure/astro';
+import { pack } from '@pencil-lang/figure/pack';
+import Source from './Source.astro';
+import { readRepo } from '../lib/repo';
+
+interface Props {
+  /** The document at this step, from the repo's root. */
+  pen: string;
+  /** The document at the step before, so the lines this one added are marked. */
+  since?: string;
+  /** The sheet, from the repo's root, once a step has written one. */
+  sheet?: string;
+  /** Whether this step shows the sheet, as the one that writes it does. */
+  showSheet?: boolean;
+  /** What the poster shows, in words. */
+  alt: string;
+}
+
+const { pen, since, sheet, showSheet = false, alt } = Astro.props;
+const DOC = 'first.pen';
+const SHEET = 'first.style';
+
+const sheets = sheet ? [sheet] : [];
+const files: Record<string, string> = { [DOC]: await readRepo(pen) };
+if (sheet) files[SHEET] = await readRepo(sheet);
+const link = `/playground/#pen=${await pack({ name: 'first', doc: DOC, sheets: sheet ? [SHEET] : [], files })}`;
+const { poster } = await build({ src: pen, sheets });
+// A step given a figure of its own, as the last one is, shows that, live, under its files.
+const live = Astro.slots.has('default');
+---
+<div class:list={['step', { live }]}>
+  <div class="files">
+    <Source path={pen} name={DOC} since={since} />
+    {showSheet && sheet && <Source path={sheet} name={SHEET} />}
+    <p class="open"><a href={link}>Open this step in the playground</a></p>
+  </div>
+  <div class="drawn">
+    {!live && poster ? (
+      <picture>
+        {poster.webp && <source type="image/webp" srcset={poster.webp} />}
+        <img src={poster.src} srcset={poster.srcset} width={poster.width} height={poster.height} alt={alt} loading="lazy" decoding="async" />
+      </picture>
+    ) : (
+      <slot />
+    )}
+  </div>
+</div>
+
+<style>
+  .step {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+    gap: 1rem 1.5rem;
+    align-items: start;
+    margin: 1.25rem 0 1.5rem;
+  }
+  .open {
+    margin: 0;
+    font: 0.9375rem/1.5 var(--font-ui);
+  }
+  .drawn img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    border-radius: 3px;
+  }
+  .step.live { grid-template-columns: minmax(0, 1fr); }
+  .step.live .drawn { max-width: 28rem; }
+  @media (max-width: 40rem) {
+    .step { grid-template-columns: minmax(0, 1fr); }
+    .drawn { max-width: 15rem; }
+  }
+</style>

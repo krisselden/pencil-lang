@@ -18,16 +18,20 @@ interface Props {
   headings?: Heading[];
   /** The repo file this page is rendered from, if any. */
   source?: string;
+  /** Whether the page draws figures (Base's `figures`). */
+  figures?: boolean;
 }
 
-const { title, description, path, headings = [], source } = Astro.props;
+const { title, description, path, headings = [], source, figures = false } = Astro.props;
 const pages = [
   { href: '/docs/getting-started/', label: 'Getting started' },
+  { href: '/docs/command/', label: 'The pencil command' },
+  { href: '/docs/element/', label: 'Figures on a page' },
   { href: '/docs/language/', label: 'Language reference' },
 ];
 const contents = headings.filter((h) => h.depth === 2 || h.depth === 3);
 ---
-<Base title={title} description={description} section="docs">
+<Base title={title} description={description} section="docs" figures={figures}>
   <div class="page docs">
     <aside aria-label="Documentation">
       <details open>

@@ -1,0 +1,12 @@
+doc first
+duration 2π
+viewport { x: -1.5..1.5, y: -1.5..1.5 }
+
+param a = 3 in 1..7 step 1
+param s = 0.4 in 0..2π
+bind s = time
+curve c = parametric (t): (cos(a t), sin(2t)) for t in 0..2π
+
+let P = (cos(a s), sin(2s))
+dot P
+label P at P away P

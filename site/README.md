@@ -52,6 +52,9 @@ The figures come through `@pencil-lang/figure`, the package in `packages/figure`
 Nothing from the rest of the repo is copied into `src/`:
 
 - `docs/language.md` is rendered at build, and the landing page's example is read from `corpus/`.
+- The first figure on the Getting started page is `getting-started/`, here: a whole document for each step and the
+  sheet, which `src/components/Step.astro` shows, draws and links into the playground. It's the site's own, so it lives
+  with the site and not in `corpus/`.
 - The playground is `web/playground.html` itself, in a frame (`src/pages/playground.astro`).
   `integrations/repo-files.mjs` serves it and what it loads (`corpus/`, `lab/explainer/`, the scripts in `web/`,
   `web/ast.html`, and the package's `src/` and `pkg/`) at their repo paths in dev, and copies them into `dist/` on build,

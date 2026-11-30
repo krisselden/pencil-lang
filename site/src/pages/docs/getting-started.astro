@@ -1,162 +1,134 @@
 ---
+// The language, from nothing: a first figure written in the playground, a step at a time. Each
+// step's files are in `site/getting-started/`, a whole document for each, and `Step` shows them,
+// marks what the step added, draws its poster and links it into the playground.
 import Docs from '../../layouts/Docs.astro';
-import { REPO } from '../../lib/figures';
+import Figure from '../../components/Figure.astro';
+import Step from '../../components/Step.astro';
 
+const DIR = 'site/getting-started';
 const headings = [
-  { depth: 2, slug: 'what-you-need', text: 'What you need' },
-  { depth: 2, slug: 'render-a-frame', text: 'Render a frame' },
-  { depth: 2, slug: 'gpu-against-cpu', text: 'Compare the GPU with the CPU' },
-  { depth: 2, slug: 'video', text: 'Export a video' },
-  { depth: 2, slug: 'browser', text: 'Figures in a browser' },
-  { depth: 2, slug: 'latex', text: 'Bring formulas from LaTeX' },
-  { depth: 2, slug: 'tests', text: 'Run the tests' },
-  { depth: 2, slug: 'pencil-command', text: 'The pencil command' },
+  { depth: 2, slug: 'playground', text: 'Open the playground' },
+  { depth: 2, slug: 'curve', text: 'Draw a curve' },
+  { depth: 2, slug: 'param', text: 'Add a param' },
+  { depth: 2, slug: 'style', text: 'Style it in a sheet' },
+  { depth: 2, slug: 'label', text: 'Label a point' },
+  { depth: 2, slug: 'move', text: 'Make it move' },
   { depth: 2, slug: 'next', text: 'Where next' },
 ];
 ---
 <Docs
   title="Getting started"
-  description="Build Pencil from source, render a frame, compare the GPU with the CPU, export a video and run figures in a browser."
+  description="Write a first Pencil figure in the playground: a curve, a param, a style sheet and a label, then make it move."
   path="/docs/getting-started/"
   headings={headings}
+  figures
 >
   <h1>Getting started</h1>
   <p class="lede">
-    Pencil is built from source for now: there are no releases, and its package isn’t published.
-    Everything below runs from a checkout of the repository.
-  </p>
-  <p>
-    To try it with nothing installed, open the <a href="/playground/">playground</a>, which runs in
-    the browser.
+    This page writes a first figure, a curve with a point on it, a step at a time, in the playground,
+    which runs in the browser. There’s nothing to install.
   </p>
   <p class="status">
-    The syntax and the compiled form change freely while the project is young, so a figure written
-    today may need edits later.
+    The syntax changes freely while the project is young, so a figure written today may need edits
+    later.
   </p>
 
-  <h2 id="what-you-need">What you need</h2>
-  <ul>
-    <li><a href="https://rustup.rs">Rust</a>, for everything.</li>
-    <li>The <code>wasm32-unknown-unknown</code> target, only to draw figures in a browser.</li>
-    <li><code>ffmpeg</code>, only for video.</li>
-    <li>Python 3, only for <code>scripts/serve.py</code>.</li>
-  </ul>
-  <pre><code>git clone {REPO}.git
-cd pencil-lang</code></pre>
-
-  <h2 id="render-a-frame">Render a frame</h2>
+  <h2 id="playground">Open the playground</h2>
   <p>
-    A figure is a <code>.pen</code> document, drawn with one or more <code>.style</code> sheets in
-    order. <code>--t</code> picks a moment in seconds.
-  </p>
-  <pre><code>cargo run --release -p pencil-cli -- render corpus/012-limacon/limacon.pen \
-  --style corpus/012-limacon/plain.style --t 1 --out out/limacon.png</code></pre>
-  <p>
-    The same document takes a different sheet without changing. The breathing circle, banded by
-    distance:
-  </p>
-  <pre><code>cargo run --release -p pencil-cli -- render corpus/001-circle/circle.pen \
-  --style corpus/001-circle/bands.style --t 1.25 --out out/frame.png</code></pre>
-
-  <h2 id="gpu-against-cpu">Compare the GPU with the CPU</h2>
-  <p>
-    Every figure has two renderers: shaders on the GPU, and a simple CPU interpreter that defines
-    what each pixel should be. <code>check</code> draws both and fails if they differ by more than a
-    few levels in any channel.
-  </p>
-  <pre><code>cargo run --release -p pencil-cli -- check corpus/012-limacon/limacon.pen \
-  --style corpus/012-limacon/plain.style</code></pre>
-
-  <h2 id="video">Export a video</h2>
-  <p>
-    Video is the same figure with time running. <code>--size</code> is the width in pixels.
-  </p>
-  <pre><code>cargo run --release -p pencil-cli -- video corpus/003-unroll/unroll.pen \
-  --style corpus/003-unroll/blog.style --size 1280 --out out/unroll.mp4</code></pre>
-  <p>
-    <code>--param NAME=VALUE</code> sets one of the figure’s params for the whole video. A param that
-    follows time can’t be set this way, because time gives it a value in every frame, and the command
-    says so. <code>render</code> and <code>svg</code> take one for a single frame, in place of
-    <code>--t</code>: time and <code>--param</code> can’t both set the same param.
-  </p>
-  <pre><code>cargo run --release -p pencil-cli -- video corpus/009-squaring/squaring.pen \
-  --style corpus/theme.style --style corpus/009-squaring/plain.style --param n=5 --out out/squaring.mp4</code></pre>
-
-  <h2 id="browser">Figures in a browser</h2>
-  <p>
-    The core compiles to WebAssembly, and <code>&lt;pencil-figure&gt;</code>, in the package at
-    <code>packages/figure</code>, draws a figure on a page with WebGPU, or WebGL2 where the
-    browser has no WebGPU. The first build installs a matching <code>wasm-bindgen</code> and takes a
-    few minutes.
-  </p>
-  <pre><code>rustup target add wasm32-unknown-unknown
-scripts/build-web.sh
-scripts/serve.py</code></pre>
-  <p>
-    Then open <code>http://localhost:8741/web/playground.html</code>. <code>web/</code> has a page
-    for most figures, and adding <code>?gl</code> to a page’s address uses WebGL2.
-  </p>
-  <p>On a page of your own, the element needs only the figure and its sheets:</p>
-  <pre><code>&lt;script type="module" src="packages/figure/src/element.js"&gt;&lt;/script&gt;
-&lt;pencil-figure src="corpus/012-limacon/limacon.pen"
-  sheets="corpus/012-limacon/plain.style"&gt;&lt;/pencil-figure&gt;</code></pre>
-  <p>
-    It starts the GPU only when the figure comes near the viewport, and lets it go when the figure
-    leaves the page. Its attributes, methods and events are described at the top of
-    <a href={`${REPO}/blob/main/packages/figure/src/element.js`}><code>packages/figure/src/element.js</code></a>.
+    Each step below has a link that opens its files in the <a href="/playground/">playground</a>. It
+    shows the figure, and its files in an editor, a tab for each, and draws the figure again as you
+    type. If what you typed doesn’t compile, it says which line and why. A param gets a control
+    under the figure, and on a phone the controls are a tab in the editor’s place.
+    The <code>+</code> beside the tabs adds a file, and Share copies a link that holds every open
+    file.
   </p>
   <p>
-    A site with a bundler imports the package, <code>@pencil-lang/figure</code>. It isn’t published
-    yet, so it is installed from a checkout. In Astro its <code>&lt;Figure&gt;</code> compiles each
-    figure at build and ships it with a poster, which shows until the figure's first frame and is
-    what a reader without JavaScript or a GPU sees. Its
-    <a href={`${REPO}/tree/main/packages/figure`}>README</a> has both.
+    A figure is a document, a <code>.pen</code> file that says what’s in the figure, and style
+    sheets, <code>.style</code> files that say how it looks.
   </p>
 
-  <h2 id="latex">Bring formulas from LaTeX</h2>
+  <h2 id="curve">Draw a curve</h2>
+  <Step pen={`${DIR}/curve.pen`} alt="A Lissajous curve, a thin black line on white." />
   <p>
-    Formulas copied from Desmos or MathLive, one per line, come back as Pencil text:
+    <code>doc</code> names the document. <code>viewport</code> is the part of the plane the figure
+    shows, here −1.5 to 1.5 both ways. The <code>curve</code> line draws the points
+    (cos 3<var>t</var>, sin 2<var>t</var>) for <var>t</var> from 0 to 2π, a Lissajous curve, and calls
+    it <code>c</code>. <code>3t</code> is 3 times <var>t</var>, as it’s written on paper,
+    and <code>3·t</code> and <code>3*t</code> are the same.
   </p>
-  <pre><code>cargo run --release -p pencil-cli -- latex formulas.tex</code></pre>
-  <p>The playground does the same when LaTeX is pasted into it.</p>
+  <p>
+    Nothing says yet how the curve looks, so it’s drawn as a thin line in black, on white.
+  </p>
 
-  <h2 id="tests">Run the tests</h2>
-  <pre><code>cargo test --workspace</code></pre>
+  <h2 id="param">Add a param</h2>
+  <Step pen={`${DIR}/param.pen`} since={`${DIR}/curve.pen`} alt="The same Lissajous curve." />
   <p>
-    Each figure in <code>corpus/</code> has its expected compiled form beside it. After a change that
-    is meant to alter it, write the new ones:
+    A <code>param</code> is a value a reader can set. This one, <code>a</code>, starts at 3, stays
+    between 1 and 7, and takes whole steps. The curve uses it in place of the 3, and the playground
+    gives it a slider. Each value draws a different curve: at 2 it’s the unit circle, gone
+    round twice.
   </p>
-  <pre><code>UPDATE_GOLDENS=1 cargo test -p pencil-core --test corpus</code></pre>
 
-  <h2 id="pencil-command">The pencil command</h2>
-  <pre><code>pencil compile DOC.pen [--style FILE]... --out FIGURE.pfig
-pencil build  DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] [--card] --out DIR
-pencil ir     DOC.pen
-pencil wgsl   DOC.pen [--style FILE]...
-pencil render DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] [--cpu] --out FRAME.png
-pencil svg    DOC.pen [--style FILE]... [--t SECONDS] [--param NAME=VALUE]... [--size WIDTH] --out FIGURE.svg
-pencil check  DOC.pen [--style FILE]... [--t SECONDS]... [--param NAME=VALUE]... [--size WIDTH] [--out DIR]
-pencil video  DOC.pen [--style FILE]... [--param NAME=VALUE]... [--size WIDTH] [--fps N] [--seconds S] [--font FILE] --out MOVIE.mp4
-pencil latex  FILE.tex...
-pencil help</code></pre>
+  <h2 id="style">Style it in a sheet</h2>
+  <Step
+    pen={`${DIR}/param.pen`}
+    sheet={`${DIR}/first.style`}
+    showSheet
+    alt="The curve as a thicker blue line, in a square figure."
+  />
   <p>
-    <code>cargo run --release -p pencil-cli --</code> stands in for <code>pencil</code> in a checkout.
-    <code>ir</code> prints a figure’s compiled form, and <code>wgsl</code> the shader it becomes.
-    <code>compile</code> writes a figure and its sheets as one file a page loads without parsing, and
-    <code>build</code> writes that with its poster, which is what the package runs for a site.
+    How the figure looks goes in a sheet, so the document holds no colors or sizes. In the playground,
+    add a file with <code>+</code> and call it <code>first.style</code>: a sheet added there is applied
+    after any others.
   </p>
   <p>
-    <code>svg</code> writes one frame as vector graphics, for a paper or a drawing program: strokes,
-    flat fills, dots and arrowheads as shapes, and labels as text. A style that is worked out per
-    pixel, such as a fill that reads <code>self.dist</code>, has no vector form, so that part is left
-    out and a line names the mark. The <a href="/docs/language/#a-figure-as-svg">language reference</a>
-    lists what exports.
+    <code>style figure</code> sets the figure’s size, in design pixels. <code>style c</code> reaches
+    the curve by its name, and makes it a blue line 2 pixels wide. A rule can name a kind of mark too,
+    such as <code>curve</code>, or a tag, and a later rule wins over an earlier one, across sheets.
+  </p>
+
+  <h2 id="label">Label a point</h2>
+  <Step
+    pen={`${DIR}/label.pen`}
+    since={`${DIR}/param.pen`}
+    sheet={`${DIR}/first.style`}
+    alt="A dot on the curve, labelled with its coordinates, (0.36, 0.72)."
+  />
+  <p>
+    A second param, <code>s</code>, is a place along the curve. <code>let P</code> names the point
+    there, <code>dot P</code> draws it, and <code>label P at P away P</code> writes a label beside
+    it, on the side away from the middle. A label named after a value says that value, so this one
+    shows <var>P</var>’s coordinates, and they change as you move <code>s</code> or <code>a</code>.
+  </p>
+
+  <h2 id="move">Make it move</h2>
+  <Step pen={`${DIR}/move.pen`} since={`${DIR}/label.pen`} sheet={`${DIR}/first.style`} alt="">
+    <Figure
+      id="first"
+      looks={[{ pen: `${DIR}/move.pen`, sheets: [`${DIR}/first.style`], playground: '' }]}
+      label="A dot going round a Lissajous curve, labelled with its coordinates."
+    />
+  </Step>
+  <p>
+    Time can set a param too. <code>bind s = time</code> lets the clock
+    drive <code>s</code>, and <code>duration 2π</code> says how long one pass takes, so the dot goes round
+    the curve once and starts again. Play and the time are among the controls. Moving the slider
+    for <code>s</code> takes it over from the clock, and pressing play gives it back.
   </p>
 
   <h2 id="next">Where next</h2>
   <ul>
-    <li>The <a href="/docs/language/">language reference</a>, for the statements, built-ins and styles.</li>
-    <li>The <a href="/demos/">demos</a>, for every figure in the corpus with its source.</li>
-    <li>The <a href="/playground/">playground</a>, to edit one and watch it recompile.</li>
+    <li>
+      The <a href="/docs/language/">language reference</a> has the rest: every statement
+      in <a href="/docs/language/#documents">Documents</a>, the kinds of curve
+      in <a href="/docs/language/#curve-forms">Curve forms</a>, every property
+      in <a href="/docs/language/#styles">Styles</a>, a figure’s story
+      in <a href="/docs/language/#beats">Beats</a>, and formulas
+      in <a href="/docs/language/#mathematics-in-labels">Mathematics in labels</a>.
+    </li>
+    <li>The <a href="/demos/">demos</a> show every figure in the corpus with its sources, and open each in the playground.</li>
+    <li><a href="/docs/command/">The pencil command</a> renders a figure as an image, SVG or video.</li>
+    <li><a href="/docs/element/">Figures on a page</a> puts one on a site of your own.</li>
   </ul>
 </Docs>

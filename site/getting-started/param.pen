@@ -1,0 +1,5 @@
+doc first
+viewport { x: -1.5..1.5, y: -1.5..1.5 }
+
+param a = 3 in 1..7 step 1
+curve c = parametric (t): (cos(a t), sin(2t)) for t in 0..2π
