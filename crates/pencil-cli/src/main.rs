@@ -13,9 +13,7 @@ use pencil_core::compiled;
 use pencil_core::frame::{self, Inputs};
 use pencil_core::ir::Form;
 use pencil_core::terms::{Estimate, TextWidths};
-use pencil_core::{
-    Composition, PanelFrame, Source, Sources, clock, eval::Frame, parse, place, wgsl,
-};
+use pencil_core::{Composition, PanelFrame, Source, Sources, clock, parse, place, wgsl};
 use pencil_render::{FigurePipeline, Offscreen};
 
 const USAGE: &str = "\
@@ -37,6 +35,10 @@ its sheets in it) in place of DOC.pen.
 build writes what a page needs for one figure under one set of sheets: the compiled figure, a
 poster at its design size and at twice it, and a .json that says what they are and what the figure
 is. The poster is the moment the document's `poster` names, unless --t or --param say another.
+
+What's around a figure's panels is clear, and so are a panel's corners outside its radius: a frame
+and a poster are transparent there, for the page behind them. A video and a --card have no page
+behind them, so they lay the figure on its paper.
 
 --param NAME=VALUE sets one of the figure's params, and a name that isn't one is an error. A param
 that follows time is set for a frame in place of a time, and not with one: with --t it's an error,
@@ -316,6 +318,7 @@ fn pipelines(
         .collect()
 }
 
+/// Writes a frame as PNG. A frame is premultiplied, as the GPU draws it, and a PNG is straight.
 fn write_png(path: &Path, rgba: &[u8], width: u32, height: u32) -> Result<(), Box<dyn Error>> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
@@ -324,7 +327,9 @@ fn write_png(path: &Path, rgba: &[u8], width: u32, height: u32) -> Result<(), Bo
     let mut encoder = png::Encoder::new(file, width, height);
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
-    encoder.write_header()?.write_image_data(rgba)?;
+    encoder
+        .write_header()?
+        .write_image_data(&frame::straight(rgba))?;
     Ok(())
 }
 
@@ -333,24 +338,27 @@ fn write_png(path: &Path, rgba: &[u8], width: u32, height: u32) -> Result<(), Bo
 const WEBP_QUALITY: f32 = 90.0;
 
 /// A frame as lossy WebP. Chroma is taken sharply, since a figure is thin colored lines on flat
-/// paper, which the usual halving of chroma smears.
+/// paper, which the usual halving of chroma smears. The frame is premultiplied, and the WebP
+/// straight, with its alpha kept exactly, as libwebp keeps it by default.
 fn webp(rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, Box<dyn Error>> {
     let mut config = webp::WebPConfig::new().map_err(|_| "libwebp wouldn't start")?;
     config.quality = WEBP_QUALITY;
     config.method = 6;
     config.use_sharp_yuv = 1;
-    let encoded = webp::Encoder::from_rgba(rgba, width, height)
+    let straight = frame::straight(rgba);
+    let encoded = webp::Encoder::from_rgba(&straight, width, height)
         .encode_advanced(&config)
         .map_err(|e| format!("libwebp couldn't encode a {width}×{height} frame: {e:?}"))?;
     Ok(encoded.to_vec())
 }
 
-/// What `still` draws: a frame's RGBA, its height in pixels, and its paper's color.
+/// What `still` draws: a frame's RGBA, premultiplied, its height in pixels, and its paper's color
+/// as its panels show it, through the paper's `tone`.
 type Still = (Vec<u8>, u32, [f64; 3]);
 
-/// One frame of a figure, as RGBA, with its labels drawn, and its paper's color. `dpr` is the
-/// device pixels to a CSS pixel, as on a screen: a figure with no design width draws its `px` that
-/// many pixels wide.
+/// One frame of a figure, as RGBA premultiplied and clear around its panels, with its labels
+/// drawn, and its paper's color as its panels show it. `dpr` is the device pixels to a CSS pixel, as on a screen: a
+/// figure with no design width draws its `px` that many pixels wide.
 fn still(
     composition: &Composition,
     inputs: &Inputs,
@@ -376,12 +384,7 @@ fn still(
         .collect();
     spring_all(composition, &mut frames, inputs, &mut caches)?;
     let mut rgba = match gpu {
-        None => {
-            if composition.panels.len() > 1 {
-                return Err("--cpu draws one figure, and this has panels".into());
-            }
-            Frame::new(&composition.panels[0].figure, inputs, width, height)?.rgba()?
-        }
+        None => composition.rgba(inputs, width, height)?,
         Some(gpu) => {
             let mut pipelines = pipelines(gpu, composition)?;
             gpu.render_panels(
@@ -404,7 +407,7 @@ fn still(
             fonts,
         );
     }
-    Ok((rgba, height, paper))
+    Ok((rgba, height, frames[0].prepared.ground))
 }
 
 fn render(args: &Args) -> Result<(), Box<dyn Error>> {
@@ -617,7 +620,10 @@ fn build(args: &Args) -> Result<(), Box<dyn Error>> {
         let shape = composition.size[1] / composition.size[0];
         let wide = (room.0.min(room.1 / shape).floor() as u32).max(2) / 2 * 2;
         let scale = wide as f64 / width as f64;
-        let (rgba, height, paper) = still(&composition, &inputs, wide, scale, args, Some(&gpu))?;
+        let (mut rgba, height, paper) =
+            still(&composition, &inputs, wide, scale, args, Some(&gpu))?;
+        // A card has no page behind it, so what's around the panels is the paper, as they show it.
+        frame::on_paper(&mut rgba, paper);
         let fill = paper.map(|c| (pencil_core::eval::srgb_encode(c) * 255.0).round() as u8);
         let mut card = [fill[0], fill[1], fill[2], 255].repeat((CARD.0 * CARD.1) as usize);
         let (left, top) = ((CARD.0 - wide) / 2, (CARD.1.saturating_sub(height)) / 2);
@@ -733,6 +739,8 @@ fn video(args: &Args) -> Result<(), Box<dyn Error>> {
             width,
             height,
         )?;
+        // A video has no page behind it, so what's around the panels is the paper, as they show it.
+        frame::on_paper(&mut rgba, panels[0].prepared.ground);
         text::draw_labels(
             &mut rgba,
             width,
@@ -809,8 +817,6 @@ fn compare(a: &[u8], b: &[u8], width: u32) -> Diff {
     diff
 }
 
-/// Compares the GPU with the CPU oracle. Labels are text, drawn by neither shader, so
-/// they aren't part of this.
 /// One panel's part of a canvas's RGBA8.
 fn crop(image: &[u8], canvas_width: u32, frame: &PanelFrame) -> Vec<u8> {
     let row = canvas_width as usize * 4;
@@ -823,7 +829,9 @@ fn crop(image: &[u8], canvas_width: u32, frame: &PanelFrame) -> Vec<u8> {
     out
 }
 
-/// The GPU's canvas against the oracle, a panel at a time, so where panels sit is tested too.
+/// The GPU's canvas against the oracle, a panel at a time, so where panels sit is tested too, alpha
+/// included, and around the panels, which both leave clear. Labels are text, drawn by neither
+/// shader, so they aren't part of this.
 fn check(args: &Args) -> Result<(), Box<dyn Error>> {
     let composition = load(args)?;
     let params = still_params(&composition, args)?;
@@ -850,8 +858,40 @@ fn check(args: &Args) -> Result<(), Box<dyn Error>> {
             width,
             height,
         )?;
+        let oracle = composition.rgba(&inputs, width, height)?;
+        // Around the panels, both leave the canvas clear.
+        let around = |image: &[u8]| -> Vec<u8> {
+            let mut out = Vec::new();
+            for (i, pixel) in image.chunks_exact(4).enumerate() {
+                let (x, y) = (i as u32 % width, i as u32 / width);
+                let inside = frames.iter().any(|f| {
+                    (f.origin[0]..f.origin[0] + f.width).contains(&x)
+                        && (f.origin[1]..f.origin[1] + f.height).contains(&y)
+                });
+                if !inside {
+                    out.extend_from_slice(pixel);
+                }
+            }
+            out
+        };
+        let (gpu_around, cpu_around) = (around(&canvas), around(&oracle));
+        if !gpu_around.is_empty() {
+            let said = |image: &[u8]| match image.iter().all(|&b| b == 0) {
+                true => "clear",
+                false => "NOT clear",
+            };
+            let ok = said(&gpu_around) == "clear" && said(&cpu_around) == "clear";
+            println!(
+                "around t={time:<6} {} px, gpu {}, cpu {}: {}",
+                gpu_around.len() / 4,
+                said(&gpu_around),
+                said(&cpu_around),
+                if ok { "ok" } else { "FAIL" },
+            );
+            failed |= !ok;
+        }
         for (panel, frame) in composition.panels.iter().zip(&frames) {
-            let cpu = Frame::new(&panel.figure, &inputs, frame.width, frame.height)?.rgba()?;
+            let cpu = crop(&oracle, width, frame);
             let image = crop(&canvas, width, frame);
             let diff = compare(&cpu, &image, frame.width);
             let ok = diff.max <= MAX_CHANNEL_DIFF && diff.mean <= MAX_MEAN_DIFF;

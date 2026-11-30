@@ -37,10 +37,20 @@ fn a_figure_of_strokes_dots_and_labels_exports_whole() {
         &["--param", "d=3"],
     );
     assert_eq!(String::from_utf8_lossy(&output.stderr), "");
+    // The theme frames it as one panel: its paper with round corners, which cut what runs past
+    // them, and its frame inside its edge, after its marks. Nothing is drawn around it.
     assert!(
         svg.starts_with(
             "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"400\" viewBox=\"0 0 640 400\">\n\
-             <rect width=\"640\" height=\"400\" fill=\"#f2f0eb\"/>\n"
+             <clipPath id=\"panel.frame\"><rect width=\"640\" height=\"400\" rx=\"6\"/></clipPath>\n\
+             <g clip-path=\"url(#panel.frame)\">\n\
+             <rect width=\"640\" height=\"400\" rx=\"6\" fill=\"#f2f0eb\"/>\n"
+        ),
+        "{svg}"
+    );
+    assert!(
+        svg.contains(
+            "<rect x=\"0.5\" y=\"0.5\" width=\"639\" height=\"399\" rx=\"5.5\" fill=\"none\" stroke=\"#d6d4cf\" stroke-width=\"1\"/>\n</g>\n"
         ),
         "{svg}"
     );

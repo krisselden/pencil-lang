@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use pencil_core::parse::FUNCTIONS;
-use pencil_core::style::PROPERTIES;
+use pencil_core::style::{PANEL_PROPERTIES, PROPERTIES};
 
 fn reference() -> String {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/language.md");
@@ -28,6 +28,27 @@ fn every_style_property_is_documented() {
         assert!(
             doc.contains(&format!("`{name}`")),
             "`{name}` isn't in docs/language.md"
+        );
+    }
+}
+
+/// What a panel takes is in the table of how panels are laid out, by name.
+#[test]
+fn every_panel_property_is_documented() {
+    let doc = reference();
+    let table = doc
+        .lines()
+        .find(|l| l.starts_with("| `style panel`"))
+        .expect("the panel's row in docs/language.md");
+    let rows: Vec<&str> = doc
+        .lines()
+        .skip_while(|l| *l != table)
+        .take_while(|l| l.starts_with('|'))
+        .collect();
+    for name in PANEL_PROPERTIES {
+        assert!(
+            rows.iter().any(|row| row.contains(&format!("`{name}`"))),
+            "`style panel`'s `{name}` isn't in its rows in docs/language.md"
         );
     }
 }

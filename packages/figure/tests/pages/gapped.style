@@ -1,0 +1,4 @@
+// The two panels side by side, with a gap between them and a band above each for its title, so
+// what's around them shows: clear, for the page behind.
+style panels { columns: 2; gap: 20px; title: 30px }
+style panel { width: 200px; height: 200px }

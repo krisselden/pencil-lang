@@ -1,5 +1,5 @@
-// Builds the compiled tube once, and the controls' figure, if the release binary is there. The tests
-// that need them skip without it.
+// Builds the compiled tube once, the controls' figure and two framed panels, if the release binary
+// is there. The tests that need them skip without it.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -12,6 +12,9 @@ const BUILDS = [
   // What a build says of a figure with controls and readouts, for a page written as the Astro
   // component writes one (controls.spec.js).
   ['packages/figure/tests/pages/controls.pen', ['packages/figure/tests/pages/controls.style'], 'controls'],
+  // Two framed panels with a gap and title bands, and their poster, for what's clear around them
+  // (clear.spec.js).
+  ['packages/figure/tests/pages/panels.pen', ['corpus/theme.style', 'packages/figure/tests/pages/gapped.style'], 'gapped'],
 ];
 
 export default function globalSetup() {

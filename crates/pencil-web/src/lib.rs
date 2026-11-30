@@ -51,6 +51,13 @@ pub fn let_go(id: u32) {
 static PLAYERS: AtomicU32 = AtomicU32::new(0);
 
 #[wasm_bindgen]
+extern "C" {
+    /// The console's warning, for what a page should know and can still draw past.
+    #[wasm_bindgen(js_namespace = console, js_name = warn)]
+    fn console_warn(message: &str);
+}
+
+#[wasm_bindgen]
 pub struct Player {
     /// This player's number, for `ON_LOST`.
     id: u32,
@@ -266,6 +273,22 @@ impl Player {
             .copied()
             .find(|f| !f.has_srgb_suffix())
             .ok_or_else(|| js_error(format!("no non-sRGB surface format in {:?}", caps.formats)))?;
+        // What's around a figure's panels is clear, so the page shows through. WebGPU says when it
+        // can be, and a WebGL2 canvas is premultiplied from the start, though wgpu says only opaque.
+        let premultiplied = caps
+            .alpha_modes
+            .contains(&wgpu::CompositeAlphaMode::PreMultiplied);
+        let alpha_mode = match premultiplied {
+            true => wgpu::CompositeAlphaMode::PreMultiplied,
+            false => caps.alpha_modes[0],
+        };
+        if !premultiplied && info.backend == wgpu::Backend::BrowserWebGpu {
+            console_warn(&format!(
+                "pencil: this WebGPU canvas can't be transparent (its alpha modes are {:?}), so \
+                 what's around a figure's panels draws black, not the page",
+                caps.alpha_modes
+            ));
+        }
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format,
@@ -274,7 +297,7 @@ impl Player {
             color_space: Default::default(),
             present_mode: wgpu::PresentMode::Fifo,
             desired_maximum_frame_latency: 2,
-            alpha_mode: caps.alpha_modes[0],
+            alpha_mode,
             view_formats: vec![],
         };
         surface.configure(&device, &config);
@@ -779,7 +802,7 @@ impl Player {
                 &view,
                 uniforms,
                 &panel.prepared,
-                (i == 0).then_some(panel.prepared.paper),
+                i == 0,
             );
         }
         self.queue.submit([encoder.finish()]);

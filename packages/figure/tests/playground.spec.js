@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { pack } from '../src/pack.js';
+import { pack, unpack } from '../src/pack.js';
 import { handleOf } from './helpers.js';
 
 // The playground, web/playground.html, served from the repo root: its two menus, a figure in a
@@ -423,6 +423,102 @@ test.describe('the playground in a frame', () => {
     await expect.poll(() => freshInner()?.evaluate(() => !!window.pencil).catch(() => false), { timeout: 30_000 }).toBe(true);
     await expect(fresh.frameLocator('#playground').locator('#figure-pick')).toHaveValue('yours');
     expect(await freshInner().evaluate(() => Object.fromEntries(window.pencil.files().map((f) => [f.path, f.text])))).toEqual(shared);
+    await context.close();
+  });
+});
+
+// On a dark page a figure in the shared theme takes the theme's dark sheet as well, right after the
+// theme, and follows the page as it turns. It's the page's, so it has no tab, a link doesn't carry it,
+// and the status line says it's there.
+test.describe('the playground on a dark page', () => {
+  const DARK_PAPER = 'rgb(23 22 20)';
+  const LIGHT_PAPER = 'rgb(242 240 235)';
+  const withDark = 'with dark.style, for the dark page';
+  const paperColor = (page) => colors(page).then((c) => c.paper_color);
+
+  /** The color most of the figure is drawn in, its paper, from a screenshot: what's around its panels
+   * is the page, which is the paper's color here too. */
+  async function mostlyDrawnIn(page) {
+    const png = (await page.locator('#figure').screenshot()).toString('base64');
+    return page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))], { type: 'image/png' }));
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d');
+      context.drawImage(bitmap, 0, 0);
+      const counts = new Map();
+      for (let i = 0; i < 24; i++) {
+        for (let j = 0; j < 24; j++) {
+          const [r, g, b] = context.getImageData(Math.floor(((i + 0.5) / 24) * bitmap.width), Math.floor(((j + 0.5) / 24) * bitmap.height), 1, 1).data;
+          const key = `${r},${g},${b}`;
+          counts.set(key, (counts.get(key) ?? 0) + 1);
+        }
+      }
+      return [...counts].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    }, png);
+  }
+  const near = (rgb, css) => {
+    const want = css.match(/\d+/g).map(Number);
+    return rgb.every((v, i) => Math.abs(v - want[i]) <= 6);
+  };
+
+  test('a figure in the theme draws on its dark paper, with no tab for the dark sheet, and the status says so', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await openPlayground(page, 'figure=arm-colors');
+    await drawnHere(page);
+    await expect(page.locator('#status')).toContainText(withDark);
+    expect(await paperColor(page)).toBe(DARK_PAPER);
+    expect(await tabNames(page)).toEqual(['arm-colors.pen', 'theme.style', 'plain.style']);
+    await expect.poll(() => mostlyDrawnIn(page).then((rgb) => near(rgb, DARK_PAPER))).toBe(true);
+  });
+
+  test('the explainer, which names the dark sheet itself, has it once', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+    await openPlayground(page, 'figure=explainer');
+    await drawnHere(page);
+    await expect(page.locator('#status')).not.toContainText(withDark);
+    expect((await tabNames(page)).filter((name) => name === 'dark.style')).toHaveLength(1);
+    expect(await paperColor(page)).toBe(DARK_PAPER);
+  });
+
+  test('the page turning dark and light switches the paper as it does', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await openPlayground(page, 'figure=arm-colors');
+    await drawnHere(page);
+    expect(await paperColor(page)).toBe(LIGHT_PAPER);
+    await expect(page.locator('#status')).not.toContainText(withDark);
+
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect.poll(() => paperColor(page)).toBe(DARK_PAPER);
+    await expect(page.locator('#status')).toContainText(withDark);
+    await expect.poll(() => mostlyDrawnIn(page).then((rgb) => near(rgb, DARK_PAPER))).toBe(true);
+
+    await page.emulateMedia({ colorScheme: 'light' });
+    await expect.poll(() => paperColor(page)).toBe(LIGHT_PAPER);
+    await expect(page.locator('#status')).not.toContainText(withDark);
+    await expect.poll(() => mostlyDrawnIn(page).then((rgb) => near(rgb, LIGHT_PAPER))).toBe(true);
+    expect(await tabNames(page)).toEqual(['arm-colors.pen', 'theme.style', 'plain.style']);
+  });
+
+  test('a link made on a light page carries no dark sheet, and opened on a dark page draws dark', async ({ page, browser, browserName }, testInfo) => {
+    if (browserName === 'chromium') await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+    await openPlayground(page, 'figure=camera-log');
+    await drawnHere(page);
+    await press(page, 'share');
+    await expect.poll(() => new URL(page.url()).hash).toMatch(/^#pen=/);
+    const sources = await unpack(new URL(page.url()).hash.slice('#pen='.length));
+    expect(sources.sheets).toEqual(['corpus/theme.style', 'corpus/018-camera-log/plain.style']);
+    expect(Object.keys(sources.files)).not.toContain('corpus/dark.style');
+
+    const context = await browser.newContext({ ...testInfo.project.use, colorScheme: 'dark', reducedMotion: 'reduce' });
+    const dark = await context.newPage();
+    await dark.goto(page.url());
+    await settled(dark);
+    await expect(dark.locator('#figure-pick')).toHaveValue('yours');
+    await drawnHere(dark);
+    await expect(dark.locator('#status')).toContainText(withDark);
+    expect(await paperColor(dark)).toBe(DARK_PAPER);
+    expect(await tabNames(dark)).toEqual(['camera-log.pen', 'theme.style', 'plain.style']);
     await context.close();
   });
 });

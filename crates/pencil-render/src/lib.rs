@@ -1,7 +1,6 @@
 //! Draws a figure's emitted WGSL with wgpu. The pipeline is shared by the native
 //! offscreen path and the browser, so both run the same shader.
 
-use pencil_core::eval::srgb_encode;
 use pencil_core::frame::{
     GEOMETRY_VEC4S, INK_TEXTURE_WIDTH, Prepared, SIDE_TEXTURE_WIDTH, VALUE_VEC4S, side_rows,
 };
@@ -562,7 +561,9 @@ impl FigurePipeline {
     }
 
     /// Draws a frame from its CPU side, which comes from `frame::prepare`. It goes in its
-    /// panel's part of `target`. `clear` starts the canvas, for the first panel of a frame.
+    /// panel's part of `target`, premultiplied, and clear outside the panel's corners. `clear`
+    /// starts the canvas clear, for the first panel of a frame: what's around the panels is the
+    /// page's, or the paper a video lays the canvas on.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(
         &mut self,
@@ -572,7 +573,7 @@ impl FigurePipeline {
         target: &wgpu::TextureView,
         inputs: FrameInputs,
         prepared: &Prepared,
-        clear: Option<[f64; 3]>,
+        clear: bool,
     ) {
         queue.write_buffer(&self.uniforms, 0, &inputs.bytes(prepared));
         let geometry: Vec<u8> = prepared
@@ -747,14 +748,8 @@ impl FigurePipeline {
                 resolve_target: None,
                 ops: wgpu::Operations {
                     load: match clear {
-                        // The target isn't sRGB, and the shader encodes, so this has to as well.
-                        Some(c) => wgpu::LoadOp::Clear(wgpu::Color {
-                            r: srgb_encode(c[0]),
-                            g: srgb_encode(c[1]),
-                            b: srgb_encode(c[2]),
-                            a: 1.0,
-                        }),
-                        None => wgpu::LoadOp::Load,
+                        true => wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        false => wgpu::LoadOp::Load,
                     },
                     store: wgpu::StoreOp::Store,
                 },
@@ -764,6 +759,11 @@ impl FigurePipeline {
             occlusion_query_set: None,
             multiview_mask: None,
         });
+        // The viewport alone keeps the panel's triangle to its part of the canvas, with no scissor.
+        // wgpu-hal's WebGL2 present for a format that isn't sRGB (`gles/web.rs`, the branch that
+        // calls `blit_framebuffer`) leaves `GL_SCISSOR_TEST` on, as the sRGB branch doesn't, and a
+        // blit is scissored. So a frame whose last pass set a scissor was presented through it,
+        // flipped in y: every panel but one was lost, and that one cut short.
         let [x, y] = inputs.origin;
         pass.set_viewport(
             x as f32,
@@ -773,7 +773,6 @@ impl FigurePipeline {
             0.0,
             1.0,
         );
-        pass.set_scissor_rect(x, y, inputs.width, inputs.height);
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &coverage.bind_group, &[]);
         pass.draw(0..3, 0..1);
@@ -831,7 +830,7 @@ mod native {
                 .map_err(|e| RenderError(format!("invalid figure pipeline: {e}")))
         }
 
-        /// Renders one panel on its own to tightly packed RGBA8.
+        /// Renders one panel on its own to tightly packed RGBA8, premultiplied.
         pub fn render(
             &self,
             pipeline: &mut FigurePipeline,
@@ -849,8 +848,8 @@ mod native {
             )
         }
 
-        /// Renders panels to one canvas, as tightly packed RGBA8. Each is `prepared`, its
-        /// corner, and its size.
+        /// Renders panels to one canvas, as tightly packed RGBA8, premultiplied, and clear around
+        /// the panels. Each is `prepared`, its corner, and its size.
         pub fn render_panels(
             &self,
             pipelines: &mut [FigurePipeline],
@@ -903,7 +902,7 @@ mod native {
                     &view,
                     inputs,
                     prepared,
-                    (i == 0).then_some(prepared.paper),
+                    i == 0,
                 );
             }
             encoder.copy_texture_to_buffer(

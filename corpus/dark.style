@@ -12,3 +12,5 @@ let accent_soft = rgb(98, 84, 140)
 let blue_soft = rgb(74, 103, 133)
 let red_soft = rgb(135, 84, 77)
 let green_soft = rgb(75, 111, 74)
+// A panel's frame, as the blog's border shows on its dark paper.
+let rule = rgb(47, 46, 44)

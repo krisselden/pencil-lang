@@ -189,3 +189,31 @@ fn lines_of_their_own_color_cross_alike() {
         ));
     }
 }
+
+/// Each panel's frame and its round corners, at a size where the frame is no whole number of
+/// pixels wide, and what's around the panels, which both leave clear: `check` says so of every
+/// pixel there. A figure without panels too, framed on a dark paper that adds light.
+#[test]
+fn a_panels_frame_and_corners_and_whats_around_them_draw_alike() {
+    passes(check(
+        "framed-panels",
+        "let P = (0.8, 0.2)
+         panel left \"Left\" { viewport { x: 0..1, y: 0..1 } dot P\n segment s = (0, 0), (1, 1) }
+         panel right \"Right\" { viewport { x: 0..1, y: 0..1 } dot P }",
+        "style paper { fill: rgb(242, 240, 235) }
+         style panels { columns: 2; gap: 20px; title: 30px }
+         style panel { width: 100px; height: 100px; stroke: rgb(214, 212, 207); border: 1px; radius: 6px }
+         style panel.right { stroke: black; border: 2.5px; radius: 30px }
+         style P { fill: black; radius: 4px }
+         style s { stroke: rgb(0, 104, 181); width: 3px }",
+    ));
+    passes(check(
+        "framed-alone",
+        "viewport { x: -2..2, y: -2..2 }
+         curve c = circle((0, 0), (1.9, 0))",
+        "style paper { fill: black; tone: tanh }
+         style figure { width: 200px; height: 200px }
+         style panel { stroke: rgb(47, 46, 44); border: 1px; radius: 12px }
+         style c { stroke: rgb(255, 160, 40); width: 6px; blend: add }",
+    ));
+}

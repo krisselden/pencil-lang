@@ -67,6 +67,8 @@ pub const PROPERTIES: [&str; 28] = [
     "text",
     "kind",
 ];
+/// What `style panel` takes: a panel's size and pad, and its frame.
+pub const PANEL_PROPERTIES: [&str; 6] = ["width", "height", "pad", "stroke", "border", "radius"];
 pub const COLORS: [&str; 2] = ["white", "black"];
 /// The tags that say what kind of mark something is.
 const MARK_TYPES: [&str; 15] = [
@@ -364,7 +366,7 @@ pub struct Styled {
 
 /// How panels sit on the canvas, in design pixels: `style panels` for the whole, and
 /// `style panel` for each. A figure without panels takes its `width` and `height` from
-/// `style figure`.
+/// `style figure`, and is one panel for its ground and frame.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PanelStyle {
     pub columns: Option<Expr>,
@@ -375,6 +377,11 @@ pub struct PanelStyle {
     pub pad: Option<Expr>,
     /// The reader's text size where there's no page to say, as in a video, in design pixels.
     pub em: Option<Expr>,
+    /// The panel's frame: its color, how wide it is, inside the panel's edge as a CSS border is,
+    /// and how round the panel's corners are. Without a color and a width there's no frame.
+    pub stroke: Option<Expr>,
+    pub border: Option<Expr>,
+    pub radius: Option<Expr>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1030,16 +1037,61 @@ pub fn resolve_keeping(
                     }
                     for (prop, value) in &decls {
                         let slot = match prop.as_str() {
+                            // A figure without panels is one panel for its ground and frame, but
+                            // its size is the figure's.
+                            "width" | "height" if panel.is_none() => {
+                                return Err(at(format!(
+                                    "a figure without panels is sized by `style figure {{ {prop} }}`, not `style panel`"
+                                )));
+                            }
                             "width" => &mut styled.panels.width,
                             "height" => &mut styled.panels.height,
                             "pad" => &mut styled.panels.pad,
+                            "border" => &mut styled.panels.border,
+                            "radius" => &mut styled.panels.radius,
+                            // The frame's color. Like the rest of a panel's, it holds for the whole
+                            // figure, so it can't read a param.
+                            "stroke" => {
+                                styled.panels.stroke = match is_none(value) {
+                                    true => None,
+                                    false
+                                        if type_of(value, &[], false).map_err(&at)?
+                                            == Ty::Color =>
+                                    {
+                                        Some(value.clone())
+                                    }
+                                    false => {
+                                        return Err(at("a panel's `stroke` needs a Color".into()));
+                                    }
+                                };
+                                continue;
+                            }
                             other => {
+                                // A figure without panels takes no size here.
+                                let taken: Vec<String> = PANEL_PROPERTIES
+                                    .iter()
+                                    .filter(|p| {
+                                        panel.is_some() || !matches!(**p, "width" | "height")
+                                    })
+                                    .map(|p| format!("`{p}`"))
+                                    .collect();
+                                let (last, rest) = taken.split_last().expect("properties");
                                 return Err(at(format!(
-                                    "`panel` takes `width`, `height` and `pad`, not `{other}`"
+                                    "`panel` takes {} and {last}, not `{other}`",
+                                    rest.join(", ")
                                 )));
                             }
                         };
-                        set_layout(prop, value, prop != "pad", slot).map_err(&at)?;
+                        // `border: none` and `radius: none` take back what an earlier rule set.
+                        if matches!(prop.as_str(), "border" | "radius") && is_none(value) {
+                            *slot = None;
+                            continue;
+                        }
+                        // Nothing needs no unit: `border: 0` is no frame, and `radius: 0` square.
+                        let nothing = matches!(prop.as_str(), "border" | "radius")
+                            && matches!(value, Expr::Num(n) if *n == 0.0);
+                        let unit = prop != "pad" && !nothing;
+                        set_layout(prop, value, unit, slot).map_err(&at)?;
                     }
                     continue;
                 }

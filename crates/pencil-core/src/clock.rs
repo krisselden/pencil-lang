@@ -335,6 +335,9 @@ fn styled_exprs(styled: &Styled, f: &mut impl FnMut(&Expr)) {
         height,
         pad,
         em,
+        stroke,
+        border,
+        radius,
     } = panels;
     [
         paper,
@@ -348,6 +351,9 @@ fn styled_exprs(styled: &Styled, f: &mut impl FnMut(&Expr)) {
         height,
         pad,
         em,
+        stroke,
+        border,
+        radius,
     ]
     .into_iter()
     .flatten()

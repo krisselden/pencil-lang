@@ -295,7 +295,8 @@ fn dilate(bitmap: &Bitmap, radius: f64) -> Vec<f32> {
     out
 }
 
-/// Blends over RGBA8 sRGB bytes, so this is gamma-space blending, as SVG's text does.
+/// Blends over RGBA8 sRGB bytes, so this is gamma-space blending, as SVG's text does. The frame
+/// is premultiplied, so ink over what's clear around the panels covers as much as its coverage.
 fn blend(
     frame: &mut [u8],
     frame_width: u32,
@@ -317,12 +318,19 @@ fn blend(
                 continue;
             }
             let at = ((fy * frame_width as i64 + fx) * 4) as usize;
-            for (i, c) in color.iter().enumerate() {
-                let under = frame[at + i] as f64;
-                frame[at + i] = (under + (c - under) * a).round() as u8;
-            }
+            over(&mut frame[at..at + 4], color, a);
         }
     }
+}
+
+/// Lays `color`, in display values out of 255, over a premultiplied pixel with coverage `a`.
+fn over(pixel: &mut [u8], color: [f64; 3], a: f64) {
+    for (i, c) in color.iter().enumerate() {
+        let under = pixel[i] as f64;
+        pixel[i] = (under + (c - under) * a).round() as u8;
+    }
+    let under = pixel[3] as f64;
+    pixel[3] = (under + (255.0 - under) * a).round() as u8;
 }
 
 /// A label's leader, by the same exact coverage as every other line, in its text's color.
@@ -359,10 +367,7 @@ fn draw_leader(frame: &mut [u8], width: u32, height: u32, label: &Label, ends: [
                 continue;
             }
             let at = ((y * width + x) * 4) as usize;
-            for (i, v) in color.iter().enumerate() {
-                let under = frame[at + i] as f64;
-                frame[at + i] = (under + (v - under) * c).round() as u8;
-            }
+            over(&mut frame[at..at + 4], color, c);
         }
     }
 }

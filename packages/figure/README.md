@@ -141,8 +141,9 @@ set on the figure or anything around it:
 | `captions`, `caption` | The beats' captions, and each. |
 | `readout` | Each readout's box. |
 
-The canvas and the poster are the figure's `stage` part, so a page's background or focus ring for the figure goes there,
-`pencil-figure::part(stage)`, and not on the controls.
+The canvas and the poster are the figure's `stage` part, so a page's focus ring for the figure goes there,
+`pencil-figure::part(stage)`, and not on the controls. A figure frames its own panels, as its sheets say, and what's around them
+is clear, so the page shows through: a page draws no background or frame behind the stage, which would fill that space.
 
 **A page's own controls.** A page that wants its own puts them in the `controls` slot, marked with what each is for, and
 the element sets each one's range, step and value from the figure, follows them every frame, and holds a param when a

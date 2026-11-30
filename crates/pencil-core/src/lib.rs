@@ -753,6 +753,23 @@ impl Composition {
             .collect()
     }
 
+    /// The whole canvas from the CPU oracle, as RGBA8 premultiplied, as the GPU draws it: each
+    /// panel where it sits, and clear around them. Labels aren't included.
+    pub fn rgba(&self, inputs: &frame::Inputs, width: u32, height: u32) -> Result<Vec<u8>, Error> {
+        let mut canvas = vec![0u8; (width * height * 4) as usize];
+        for (i, panel) in self.panels.iter().enumerate() {
+            let [x, y, w, h] = self.rect_px(i, width, height);
+            let drawn = eval::Frame::new(&panel.figure, inputs, w, h)?.rgba()?;
+            for (row, line) in drawn.chunks_exact(w as usize * 4).enumerate() {
+                let at = ((y as usize + row) * width as usize + x as usize) * 4;
+                if let Some(to) = canvas.get_mut(at..at + line.len()) {
+                    to.copy_from_slice(line);
+                }
+            }
+        }
+        Ok(canvas)
+    }
+
     /// Every label on the canvas, in its device pixels, with each panel's title. A title sits
     /// at the panel's left, so it needs real text widths.
     pub fn labels(

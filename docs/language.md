@@ -161,7 +161,8 @@ the document says:
 smaller, as WebP, beside the compiled figure
 and a `.json` of what a page needs to know: the figure's shape, its duration, its params with their ranges, its beats and
 captions, its poster's moment with every param's value and range there, the colors its sheets name, and every file that
-went into it (`sources`), so a build knows when to make it again. `--card` adds a 1200×630 card for sharing, the figure on its own paper. The Astro component in
+went into it (`sources`), so a build knows when to make it again. The poster is clear around the figure's panels, as the canvas is
+(see Styles). `--card` adds a 1200×630 card for sharing, the figure on its own paper, which is opaque. The Astro component in
 `packages/figure` runs this for each figure on a site, and writes the page around what it made.
 
 ### Controls and readouts
@@ -789,7 +790,8 @@ it, but a rule by type or tag may match nothing, since a shared sheet can't know
 
 **Selectors** combine a name or type with tags: `c`, `circle`, `.aux`, `circle.blue`, and
 `c::inside` for a facet. `control` and `q.control` are params' controls (see Controls and readouts). A mark's type is one of its tags: `circle`, `line`, `ray`, `curve`,
-`segment`, `decoration`, `region`, `dot`, `label`, `arrow`, `term`, `dots`, `circles`, `curves`, `outline`. `paper` is the background.
+`segment`, `decoration`, `region`, `dot`, `label`, `arrow`, `term`, `dots`, `circles`, `curves`, `outline`. `paper` is the background
+of each panel, and what's around the panels is clear (see "Each panel is its own box on the page").
 
 **Facets** are the two sides of a mark. `::negative` and `::positive` are the field's sign. On a circle, `::inside` and
 `::outside` are its true disk and everything else, whichever way round it runs, and on a line, where there's no disk, they follow the sign. Where both name the same part of the plane,
@@ -910,6 +912,7 @@ so nothing is drawn as something it isn't.
 | `blend: add` | The mark is left out: SVG has no paint that adds light. |
 | `blend: linear` | Drawn, as `gamma`, which is how SVG blends. |
 | `tone` on `paper` | Not applied. Colors are as their styles give them, so what a `tanh` would have dimmed is brighter. |
+| `paper`, and `style panel`'s `stroke`, `border` and `radius` | Each panel's ground, a rect in its paper with the `radius` for its corners, and its frame, a rect inside its edge stroked as wide as its `border`. A panel with round corners cuts what runs past them. Around the panels nothing is drawn, so the SVG is clear there. |
 
 **A figure's size is a sheet's, and so is how panels are laid out.** These values hold for the whole figure, so they can't read a
 param, and a rule for a panel that doesn't exist is a mistake. All panels have to be one size, for now.
@@ -921,7 +924,25 @@ param, and a rule for a panel that doesn't exist is a mistake. All panels have t
 | `style panels` | `columns` | How many columns. Defaults to 1. |
 | | `gap` | In `px`, between panels. |
 | | `title` | In `px`, the band above each panel for its title. |
-| `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. |
+| `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. A figure without panels is sized by `style figure`, and these in its sheets are an error. |
+| | `pad` | How much room a `fit` leaves around what it fits, as a fraction of its size. Defaults to 0.1, and wins over the viewport's. |
+| | `stroke` | The color of the panel's frame, or `none` for no frame. |
+| | `border` | In `px`, how wide the frame is. It lies inside the panel's edge, as a CSS border does, so the panel keeps its size, and it's drawn over the marks. Without a `border`, or with `border: 0`, there's no frame, and the panel still draws its paper. `border: none` takes back an earlier rule's. A frame at least half as wide as the panel fills it. |
+| | `radius` | In `px`, how round the panel's corners are. Outside them is clear, and so are the marks that run there. `radius: 0` is square, and `radius: none` takes back an earlier rule's. |
+
+**Each panel is its own box on the page.** The `paper` fills each panel, and its frame, if its sheet gives it one, goes around
+it. Everything else on the canvas is clear: the gaps between panels, the bands their titles sit in, and a panel's corners outside
+its `radius`, so the page shows through, grain and all. A figure without panels is one panel for this: `style panel`'s
+`stroke`, `border` and `radius` frame its canvas. `corpus/theme.style` frames every figure, `style panel { stroke: rule; border:
+1px; radius: 6px }`, and `style panel.whole { stroke: none }` takes one panel's frame away.
+
+- **On a page,** the canvas is transparent there, with premultiplied alpha, on WebGPU and on WebGL2, and so is the poster's PNG
+  and WebP, so nothing changes as the figure takes over from its poster. `pencil render` writes a PNG the same way. The page draws
+  no frame of its own around a figure: only the figure knows where its panels are.
+- **A video and a card have no page behind them,** so `pencil video` and `pencil build --card` lay the figure on its paper:
+  what's clear is the paper there, and every pixel is opaque.
+- **A title's ink is still judged against the paper,** as is a label's, though a title sits on the page. A page whose ground is
+  far from its figures' paper sets the title's `fill`.
 
 **A beat's caption is drawn by one more rule,** and only when a sheet has it, centered along the bottom of the canvas. As a beat
 with a new caption starts to move, the old one fades out and then the new one fades in, each over a fifth of a second, or less if
@@ -932,4 +953,3 @@ the move is shorter.
 | `style caption` | `fill`, `size`, `halo` | As a label's. `size` defaults to 18 px. |
 | | `font` | `sans` (default) or `math`. |
 | | `distance` | From the bottom of the canvas to the caption's center. Defaults to 28 px. |
-| | `pad` | How much room a `fit` leaves around what it fits, as a fraction of its size. Defaults to 0.1. |

@@ -147,6 +147,11 @@ pub struct Prepared {
     pub nearest: Vec<f32>,
     pub labels: Vec<Label>,
     pub paper: [f64; 3],
+    /// The paper as the panel shows it, through its `tone`: what a video or a card lays the canvas
+    /// on, so what's around the panels is the panels' own ground.
+    pub ground: [f64; 3],
+    /// The panel's corners and frame. Its paper fills it, and what's outside it is clear.
+    pub edge: Edge,
     /// Device pixels per `px`, a design pixel.
     pub dpr: f64,
     /// Device pixels per `em`, the reader's text size.
@@ -198,6 +203,109 @@ pub fn set_units(env: &mut Env, pixel: f64, dpr: f64, em: f64) {
     env.set(eval::UNIT_DEVICE, pixel);
     env.set(eval::UNIT_PX, pixel * dpr);
     env.set(eval::UNIT_EM, pixel * em);
+}
+
+/// A panel's corners and its frame, in device pixels, as `style panel` gives them. A figure without
+/// panels is one panel for this.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Edge {
+    /// How round its corners are. Outside them is clear.
+    pub radius: f64,
+    /// How wide its frame is, inside its edge as a CSS border is: 0 for no frame.
+    pub border: f64,
+    /// The frame's linear color.
+    pub stroke: [f64; 3],
+}
+
+impl Edge {
+    /// The edge a panel's sheets give it, in an env with this frame's units. A frame needs both a
+    /// color and a width.
+    pub fn of(style: &crate::style::PanelStyle, env: &Env) -> Result<Self, Error> {
+        let radius = match &style.radius {
+            Some(r) => length(r, env)?.max(0.0),
+            None => 0.0,
+        };
+        let (border, stroke) = match (&style.stroke, &style.border) {
+            (Some(stroke), Some(border)) => {
+                (length(border, env)?.max(0.0), eval::color(stroke, env)?)
+            }
+            _ => (0.0, [0.0; 3]),
+        };
+        Ok(Self {
+            radius,
+            border,
+            stroke,
+        })
+    }
+
+    /// How much of the pixel at `px py` the panel covers, and how much is inside its frame, for a
+    /// panel `width` by `height`: a rounded box, measured as every other edge is, by the exact
+    /// box filter across its distance. The shader's `panel_edge` is the same.
+    pub fn coverage(&self, width: f64, height: f64, px: f64, py: f64) -> [f64; 2] {
+        let (hx, hy) = (width / 2.0, height / 2.0);
+        let r = self.radius.min(hx).min(hy);
+        let (qx, qy) = ((px - hx).abs() - hx + r, (py - hy).abs() - hy + r);
+        let (ox, oy) = (qx.max(0.0), qy.max(0.0));
+        let outside = ox.hypot(oy);
+        let d = outside + qx.max(qy).min(0.0) - r;
+        // Across a corner, toward its center, and along an axis anywhere else.
+        let n = if outside > 1e-6 && qx > 0.0 && qy > 0.0 {
+            (ox / outside, oy / outside)
+        } else if qx >= qy {
+            (1.0, 0.0)
+        } else {
+            (0.0, 1.0)
+        };
+        let panel = stroke::box_coverage(-d, n.0, n.1);
+        let inside = match self.border > 0.0 {
+            true => stroke::box_coverage(-d - self.border, n.0, n.1),
+            false => panel,
+        };
+        [panel, inside]
+    }
+
+    /// A pixel as it goes on the canvas: its color in display values, `shown`, inside the frame,
+    /// the frame's over the rest of the panel, and nothing outside it, premultiplied by how much
+    /// the panel covers. The shader ends the same way.
+    pub fn over(&self, shown: [f64; 3], [panel, inside]: [f64; 2]) -> [f64; 4] {
+        let rim = self.stroke.map(eval::srgb_encode);
+        let ring = panel - inside;
+        [
+            shown[0] * inside + rim[0] * ring,
+            shown[1] * inside + rim[1] * ring,
+            shown[2] * inside + rim[2] * ring,
+            panel,
+        ]
+    }
+}
+
+/// Lays a canvas of premultiplied RGBA8 on its paper, for what has no page behind it, as a video
+/// and a card don't: what's clear around the panels is the paper, and every pixel is opaque. The
+/// paper is given as the panels show it, `Prepared::ground`, so a toned one matches them.
+pub fn on_paper(rgba: &mut [u8], paper: [f64; 3]) {
+    let paper = paper.map(|c| eval::srgb_encode(c) * 255.0);
+    for pixel in rgba.chunks_exact_mut(4) {
+        let clear = 1.0 - f64::from(pixel[3]) / 255.0;
+        for (channel, under) in pixel.iter_mut().zip(paper) {
+            *channel = (f64::from(*channel) + under * clear).round().min(255.0) as u8;
+        }
+        pixel[3] = 255;
+    }
+}
+
+/// Premultiplied RGBA8, as a canvas holds it, as straight RGBA8, as a PNG or a WebP does.
+pub fn straight(rgba: &[u8]) -> Vec<u8> {
+    let mut out = rgba.to_vec();
+    for pixel in out.chunks_exact_mut(4) {
+        let alpha = f64::from(pixel[3]);
+        for channel in &mut pixel[..3] {
+            *channel = match alpha > 0.0 {
+                true => (f64::from(*channel) * 255.0 / alpha).round().min(255.0) as u8,
+                false => 0,
+            };
+        }
+    }
+    out
 }
 
 impl Prepared {
@@ -1256,6 +1364,8 @@ pub fn prepare_with(
         Some(paper) => eval::color(paper, &env)?,
         None => [1.0; 3],
     };
+    let ground = eval::toned(paper, &figure.styles.tone, &env)?;
+    let edge = Edge::of(&figure.styles.panels, &env)?;
 
     let mut labels = Vec::new();
     for (i, (mark, style)) in scene.marks.iter().zip(&figure.styles.marks).enumerate() {
@@ -1365,6 +1475,8 @@ pub fn prepare_with(
         nearest,
         labels,
         paper,
+        ground,
+        edge,
         dpr,
         em,
         pixel,

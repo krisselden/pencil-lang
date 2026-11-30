@@ -1281,12 +1281,13 @@ impl Composition {
     ) -> Result<Drawn, Error> {
         let mut writer = Writer::default();
         let paper = frames.first().map_or([1.0; 3], |f| f.prepared.paper);
+        // What's around the panels is left clear, for the page, as the canvas leaves it.
         let mut svg = format!(
-            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\">\n\
-             <rect width=\"{width}\" height=\"{height}\" fill=\"{}\"/>\n",
-            hex(paper)
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\">\n"
         );
-        let alone = self.panels.len() == 1;
+        // A figure without panel blocks is one panel, the whole canvas. A lone `panel` block sits
+        // where its layout puts it, under its title's band, as any panel does.
+        let alone = self.panels.len() == 1 && self.panels[0].id.is_empty();
         for (panel, frame) in self.panels.iter().zip(frames) {
             let prefix = match panel.id.is_empty() {
                 true => String::new(),
@@ -1303,28 +1304,73 @@ impl Composition {
                 frame.height,
                 &mut body,
             )?;
-            if alone {
+            let (w, h) = (frame.width, frame.height);
+            let edge = &frame.prepared.edge;
+            let radius = edge.radius.min(w as f64 / 2.0).min(h as f64 / 2.0);
+            let round = |r: f64| match r > 0.0 {
+                true => format!(" rx=\"{}\"", num(r)),
+                false => String::new(),
+            };
+            // Its paper is its ground, and its frame is a stroke inside its edge, as a CSS border is.
+            let ground = format!(
+                "<rect width=\"{w}\" height=\"{h}\"{} fill=\"{}\"/>\n",
+                round(radius),
+                hex(frame.prepared.paper)
+            );
+            let rim = if edge.border <= 0.0 {
+                String::new()
+            } else if 2.0 * edge.border >= w.min(h) as f64 {
+                // A frame half as wide as the panel leaves nothing inside it, and fills the panel,
+                // as it does on the canvas.
+                format!(
+                    "<rect width=\"{w}\" height=\"{h}\"{} fill=\"{}\"/>\n",
+                    round(radius),
+                    hex(edge.stroke)
+                )
+            } else {
+                format!(
+                    "<rect x=\"{half}\" y=\"{half}\" width=\"{}\" height=\"{}\"{} fill=\"none\" stroke=\"{}\" stroke-width=\"{}\"/>\n",
+                    num(w as f64 - edge.border),
+                    num(h as f64 - edge.border),
+                    round(radius - edge.border / 2.0),
+                    hex(edge.stroke),
+                    num(edge.border),
+                    half = num(edge.border / 2.0),
+                )
+            };
+            // A panel is a window: what runs past its edge, or its corners, is cut there. A figure
+            // alone is cut by its canvas, and needs it only at round corners.
+            if alone && radius <= 0.0 {
+                svg.push_str(&ground);
                 svg.push_str(&body);
+                svg.push_str(&rim);
                 continue;
             }
-            // A panel is a window: what runs past its edge is cut there.
-            let id = writer.id(&panel.id);
-            let clip = writer.id(&format!("{}.frame", panel.id));
-            let (w, h) = (frame.width, frame.height);
+            let clip = match alone {
+                true => writer.id("panel.frame"),
+                false => writer.id(&format!("{}.frame", panel.id)),
+            };
             let _ = writeln!(
                 svg,
-                "<clipPath id=\"{clip}\"><rect width=\"{w}\" height=\"{h}\"/></clipPath>\n\
-                 <g id=\"{id}\" transform=\"translate({} {})\" clip-path=\"url(#{clip})\">",
-                frame.origin[0], frame.origin[1],
+                "<clipPath id=\"{clip}\"><rect width=\"{w}\" height=\"{h}\"{}/></clipPath>",
+                round(radius),
             );
-            if frame.prepared.paper != paper {
-                let _ = writeln!(
-                    svg,
-                    "<rect width=\"{w}\" height=\"{h}\" fill=\"{}\"/>",
-                    hex(frame.prepared.paper)
-                );
+            match alone {
+                true => {
+                    let _ = writeln!(svg, "<g clip-path=\"url(#{clip})\">");
+                }
+                false => {
+                    let id = writer.id(&panel.id);
+                    let _ = writeln!(
+                        svg,
+                        "<g id=\"{id}\" transform=\"translate({} {})\" clip-path=\"url(#{clip})\">",
+                        frame.origin[0], frame.origin[1],
+                    );
+                }
             }
+            svg.push_str(&ground);
             svg.push_str(&body);
+            svg.push_str(&rim);
             svg.push_str("</g>\n");
         }
         // A panel's title and the formula beside it sit at its left edge, and a viewer's font
@@ -1623,6 +1669,144 @@ mod tests {
             );
             assert!(drawn.svg.contains(&disk), "{disk}\n{}", drawn.svg);
         }
+    }
+
+    /// Each panel's ground and frame are rects, and nothing is drawn around the panels.
+    #[test]
+    fn a_panel_is_its_paper_and_its_frame_and_around_it_is_clear() {
+        let composition = crate::compose(
+            "panel a \"Left\" { viewport { x: 0..1, y: 0..1 } segment s = (0, 0), (1, 1) }
+             panel b \"Right\" { viewport { x: 0..1, y: 0..1 } segment s = (0, 0), (1, 1) }",
+            &["style paper { fill: rgb(242, 240, 235) }
+               style panels { columns: 2; gap: 10px; title: 20px }
+               style panel { width: 100px; height: 100px; stroke: rgb(214, 212, 207); border: 2px; radius: 10px }
+               style panel.b { stroke: none }
+               style s { stroke: black }"],
+        )
+        .unwrap();
+        let inputs = Inputs::at(0.0);
+        let frames = composition
+            .prepare(&inputs, 210, 120, 1.0, None, &Estimate)
+            .unwrap();
+        let svg = composition
+            .svg(&frames, &inputs, 210, 120, &[], &Estimate)
+            .unwrap()
+            .svg;
+        assert!(!svg.contains("<rect width=\"210\""), "{svg}");
+        assert!(
+            svg.contains(
+                "<clipPath id=\"a.frame\"><rect width=\"100\" height=\"100\" rx=\"10\"/></clipPath>\n\
+                 <g id=\"a\" transform=\"translate(0 20)\" clip-path=\"url(#a.frame)\">\n\
+                 <rect width=\"100\" height=\"100\" rx=\"10\" fill=\"#f2f0eb\"/>\n"
+            ),
+            "{svg}"
+        );
+        // The frame, after the marks, a rect inside the edge as a border is.
+        let a = &svg[svg.find("<g id=\"a\"").unwrap()..svg.find("<clipPath id=\"b").unwrap()];
+        assert!(
+            a.ends_with(
+                "<rect x=\"1\" y=\"1\" width=\"98\" height=\"98\" rx=\"9\" fill=\"none\" stroke=\"#d6d4cf\" stroke-width=\"2\"/>\n</g>\n"
+            ),
+            "{a}"
+        );
+        // One panel can do without.
+        let b = &svg[svg.find("<g id=\"b\"").unwrap()..];
+        assert!(!b.contains("stroke=\"#d6d4cf\""), "{b}");
+        assert!(
+            b.contains("<rect width=\"100\" height=\"100\" rx=\"10\" fill=\"#f2f0eb\"/>"),
+            "{b}"
+        );
+    }
+
+    /// One `panel` block is a panel like any other: it sits under its title's band, where the
+    /// canvas draws it, and its clip is named for it.
+    #[test]
+    fn a_lone_panel_block_sits_under_its_title_as_the_canvas_draws_it() {
+        let composition = crate::compose(
+            "panel only \"Only\" { viewport { x: 0..1, y: 0..1 } segment s = (0, 0), (1, 1) }",
+            &["style paper { fill: rgb(242, 240, 235) }
+               style panels { title: 30px }
+               style panel { width: 100px; height: 100px; stroke: black; border: 1px; radius: 6px }
+               style s { stroke: black }"],
+        )
+        .unwrap();
+        assert_eq!(composition.size, [100.0, 130.0]);
+        let inputs = Inputs::at(0.0);
+        // Where the canvas draws it: the first row the panel covers, in its middle column.
+        let rgba = composition.rgba(&inputs, 100, 130).unwrap();
+        let top = (0..130)
+            .find(|y| rgba[((y * 100 + 50) * 4 + 3) as usize] > 0)
+            .unwrap();
+        let bottom = (0..130)
+            .rfind(|y| rgba[((y * 100 + 50) * 4 + 3) as usize] > 0)
+            .unwrap();
+        assert_eq!((top, bottom), (30, 129));
+        let frames = composition
+            .prepare(&inputs, 100, 130, 1.0, None, &Estimate)
+            .unwrap();
+        let svg = composition
+            .svg(&frames, &inputs, 100, 130, &[], &Estimate)
+            .unwrap()
+            .svg;
+        assert!(
+            svg.contains(&format!(
+                "<clipPath id=\"only.frame\"><rect width=\"100\" height=\"100\" rx=\"6\"/></clipPath>\n\
+                 <g id=\"only\" transform=\"translate(0 {top})\" clip-path=\"url(#only.frame)\">\n"
+            )),
+            "{svg}"
+        );
+    }
+
+    /// A frame at least half as wide as its panel fills it, on the canvas and here.
+    #[test]
+    fn a_frame_as_wide_as_half_the_panel_fills_it() {
+        let drawn = draw(
+            "dot P\nlet P = (2, 2)",
+            "style paper { fill: white } style panel { stroke: rgb(214, 212, 207); border: 100px; radius: 8px }",
+        );
+        assert!(
+            drawn
+                .svg
+                .contains("<rect width=\"200\" height=\"200\" rx=\"8\" fill=\"#d6d4cf\"/>\n</g>\n"),
+            "{}",
+            drawn.svg
+        );
+        let composition = crate::compose(
+            "viewport { x: 0..4, y: 0..4 }\nlet P = (2, 2)\ndot P",
+            &["style paper { fill: white } style panel { stroke: rgb(214, 212, 207); border: 100px; radius: 8px }"],
+        )
+        .unwrap();
+        let rgba = composition.rgba(&Inputs::at(0.0), 200, 200).unwrap();
+        let at = |x: usize, y: usize| &rgba[(y * 200 + x) * 4..(y * 200 + x) * 4 + 4];
+        assert_eq!(
+            at(100, 100),
+            [214, 212, 207, 255],
+            "its middle is the frame"
+        );
+    }
+
+    /// A figure without panels is one panel: its corners cut what runs past them.
+    #[test]
+    fn a_figure_alone_is_cut_at_its_round_corners() {
+        let drawn = draw(
+            "segment s = (0, 0), (4, 4)",
+            "style paper { fill: rgb(242, 240, 235) }
+             style panel { stroke: black; border: 1px; radius: 8px }
+             style s { stroke: black }",
+        );
+        let svg = &drawn.svg;
+        assert!(
+            svg.contains(
+                "<clipPath id=\"panel.frame\"><rect width=\"200\" height=\"200\" rx=\"8\"/></clipPath>\n\
+                 <g clip-path=\"url(#panel.frame)\">\n\
+                 <rect width=\"200\" height=\"200\" rx=\"8\" fill=\"#f2f0eb\"/>\n"
+            ),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("<rect x=\"0.5\" y=\"0.5\" width=\"199\" height=\"199\" rx=\"7.5\" fill=\"none\" stroke=\"#000000\" stroke-width=\"1\"/>\n</g>\n"),
+            "{svg}"
+        );
     }
 
     #[test]

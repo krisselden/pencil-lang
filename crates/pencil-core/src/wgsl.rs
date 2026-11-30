@@ -162,6 +162,24 @@ const BOX_COVERAGE: &str = r#"fn box_coverage(t: f32, n: vec2<f32>) -> f32 {
 
 "#;
 
+/// `frame::Edge::coverage`: how much of a pixel a panel `size` across covers, as a box with corners
+/// of `radius`, and how much is inside its frame, `border` wide.
+const PANEL_EDGE: &str = r#"fn panel_edge(p: vec2<f32>, size: vec2<f32>, radius: f32, border: f32) -> vec2<f32> {
+    let half = size / 2.0;
+    let r = min(radius, min(half.x, half.y));
+    let q = abs(p - half) - half + r;
+    let o = max(q, vec2<f32>(0.0));
+    let outside = length(o);
+    let d = outside + min(max(q.x, q.y), 0.0) - r;
+    var n = select(vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), q.x >= q.y);
+    if outside > 1e-6 && q.x > 0.0 && q.y > 0.0 { n = o / outside; }
+    let panel = box_coverage(-d, n);
+    let inside = select(panel, box_coverage(-d - border, n), border > 0.0);
+    return vec2<f32>(panel, inside);
+}
+
+"#;
+
 /// Draws stroke segments into a coverage layer, implementing
 /// `stroke::segment_coverage`. Blending by maximum combines overlapping segments.
 ///
@@ -437,6 +455,7 @@ pub fn emit(figure: &Figure) -> String {
     ));
     out.push_str(PRELUDE);
     out.push_str(BOX_COVERAGE);
+    out.push_str(PANEL_EDGE);
     out.push_str(
         "@fragment\nfn fs(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {\n",
     );
@@ -758,17 +777,31 @@ pub fn emit(figure: &Figure) -> String {
     }
     match &figure.styles.tone {
         Tone::Tanh => out.push_str(
-            "    return vec4<f32>(tanh(limited(lift(color.r))), tanh(limited(lift(color.g))), tanh(limited(lift(color.b))), 1.0);\n}\n",
+            "    let shown = vec3<f32>(tanh(limited(lift(color.r))), tanh(limited(lift(color.g))), tanh(limited(lift(color.b))));\n",
         ),
-        Tone::Clip => out.push_str(
-            "    return vec4<f32>(encode(color.r), encode(color.g), encode(color.b), 1.0);\n}\n",
-        ),
+        Tone::Clip => out.push_str("    let shown = encode3(color);\n"),
         // `eval::Frame::shade`: clipped and rolled off in display values, mixed.
         Tone::Mix(k) => out.push_str(&format!(
-            "    let tone = clamp({}, 0.0, 1.0);\n    return vec4<f32>(mix(encode(color.r), tanh(limited(lift(color.r))), tone), mix(encode(color.g), tanh(limited(lift(color.g))), tone), mix(encode(color.b), tanh(limited(lift(color.b))), tone), 1.0);\n}}\n",
+            "    let tone = clamp({}, 0.0, 1.0);\n    let shown = vec3<f32>(mix(encode(color.r), tanh(limited(lift(color.r))), tone), mix(encode(color.g), tanh(limited(lift(color.g))), tone), mix(encode(color.b), tanh(limited(lift(color.b))), tone));\n",
             emit_expr(k)
         )),
     }
+    // `eval::Frame::pixel`: the panel's frame over its edge, and clear outside its corners,
+    // premultiplied. Its lengths are in device pixels, as `frame::Edge::of` works them out.
+    let panel = &figure.styles.panels;
+    let length = |e: &Option<Expr>| match e {
+        Some(e) => format!("max({} / pixel, 0.0)", emit_expr(e)),
+        None => "0.0".to_string(),
+    };
+    let (border, rim) = match (&panel.stroke, &panel.border) {
+        (Some(stroke), Some(_)) => (length(&panel.border), emit_expr(stroke)),
+        _ => ("0.0".to_string(), "vec3<f32>(0.0)".to_string()),
+    };
+    out.push_str(&format!(
+        "    let edge = panel_edge(local, vec2<f32>(u.width, u.height), {}, {border});\n\
+         \x20   return vec4<f32>(shown * edge.y + encode3({rim}) * (edge.x - edge.y), edge.x);\n}}\n",
+        length(&panel.radius),
+    ));
     out
 }
 
@@ -819,6 +852,23 @@ mod tests {
             style P          { fill: black; radius: 4px; stroke: white; width: 1px }";
         let figure = build(doc, &[sheet]).unwrap();
         validate(&emit(&figure));
+    }
+
+    /// A panel's frame and corners, under each tone, and with none.
+    #[test]
+    fn a_panels_edge_is_valid_wgsl() {
+        let doc = "param a in 0..1\nlet P = (a, 0)\ndot P";
+        for sheet in [
+            "style panel { stroke: rgb(214, 212, 207); border: 1px; radius: 6px }",
+            "style panel { stroke: white; border: 0.5px + 1px; radius: 0 }
+             style paper { fill: black; tone: tanh }",
+            "style panel { radius: 4px } style paper { tone: a }",
+            "",
+        ] {
+            let shader = emit(&build(doc, &[sheet]).unwrap());
+            validate(&shader);
+            assert!(shader.contains("let edge = panel_edge("), "{shader}");
+        }
     }
 
     #[test]

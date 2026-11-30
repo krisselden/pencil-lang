@@ -63,6 +63,13 @@ const FIGURES = [
   return doc;
 });
 const LOOKS = FIGURES.flatMap((doc) => doc.looks);
+// On a dark page, a figure in the shared theme takes the theme's dark sheet too, as the site and the
+// figures' own pages do, and follows the page as it turns. It goes right after the theme, as the
+// explainer has it, so the figure's own sheets still have the last word. It's the page's and not the
+// figure's: it isn't one of the figure's tabs, and a shared link doesn't carry it, so the link looks
+// right in either theme. A figure that names it itself, as the explainer does, keeps its own.
+const DARK = 'corpus/dark.style';
+const darkPage = matchMedia('(prefers-color-scheme: dark)');
 // What the Figure menu calls the reader's own figure, and what `?figure=` names it by.
 const YOURS = 'yours';
 
@@ -86,6 +93,8 @@ const fetchText = async (path) => {
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response.text();
 };
+// Fetched from the start, and waited for before the first figure is compiled.
+const darkFetched = fetchText(DARK).catch(() => null);
 
 // ---- Sources and the editor ----
 
@@ -493,6 +502,7 @@ const stylePick = $('style-pick');
 
 let lastGood = null; // the sources that last drew, to go back to when an edit compiles but can't draw
 let onScreen = null; // the sources the figure last showed, which its next fresh draw is of
+let darkShown = false; // whether those had the dark sheet, which the status says, having no tab
 let compiles = 0;
 let compiled = "doesn't compile yet";
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -502,11 +512,29 @@ const info = () => figure.info;
 const timed = () => (info()?.beatLengths?.length ?? 0) > 0;
 
 const roots = () => files.filter((f) => f.root);
-/** What `figure.load` takes: the document, its sheets, and the files they use, by path. */
+/** The dark sheet as it's on disk, once it's fetched, or null if it couldn't be. */
+let darkDisk = null;
+/** Where the dark sheet goes among the sheets `figure.load` takes, just after the theme, or -1 when
+ * the page is light, the figure isn't in the theme, or it names the dark sheet itself. */
+function darkAt() {
+  const paths = roots().slice(1).map((f) => f.path);
+  if (!darkPage.matches || darkDisk === null || paths.includes(DARK)) return -1;
+  const theme = paths.indexOf(THEME);
+  return theme < 0 ? -1 : theme + 1;
+}
+/** What `figure.load` takes: the document, its sheets, and the files they use, by path. On a dark
+ * page, the dark sheet as well, with an example's edits to it, as a shared sheet's are. */
 const sources = () => {
   const [doc, ...sheets] = roots();
   const used = Object.fromEntries(files.filter((f) => !f.root).map((f) => [f.path, f.text]));
-  return [doc.text, sheets.map((f) => f.text), { names: roots().map((f) => f.path), files: used }];
+  const texts = sheets.map((f) => f.text);
+  const names = roots().map((f) => f.path);
+  const at = darkAt();
+  if (at >= 0) {
+    texts.splice(at, 0, stored(DARK) ?? darkDisk);
+    names.splice(at + 1, 0, DARK);
+  }
+  return [doc.text, texts, { names, files: used }];
 };
 
 /** Opens a tab for each file the sources `use`, after the file that uses it, and closes the tab
@@ -570,13 +598,17 @@ function compile() {
   follow().then((changed) => changed && compile());
   const started = performance.now();
   // What's compiled now, which the editor may have moved on from by the time it's shown.
+  const dark = darkAt();
   const asked = sources();
   let shown;
   try {
     shown = figure.load(...asked);
   } catch (e) {
-    // In a used file, by its name. Otherwise in a sheet, by its place, or in the document.
-    const root = roots()[e.sheet === null || e.sheet === undefined ? 0 : e.sheet + 1];
+    // In a used file, by its name. Otherwise in a sheet, by its place, or in the document. The
+    // dark sheet has no tab, so what's after it is a place back, and its own is the theme's.
+    let sheet = e.sheet ?? null;
+    if (sheet !== null && dark >= 0 && sheet >= dark) sheet = sheet === dark ? dark - 1 : sheet - 1;
+    const root = roots()[sheet === null ? 0 : sheet + 1];
     const file = Math.max(0, files.indexOf(files.find((f) => !f.root && f.path === e.file) ?? root));
     failure = { file, line: e.line ?? 0, col: e.col ?? 0, message: e.text ?? e.message };
     paintErrors();
@@ -594,6 +626,7 @@ function compile() {
   shown.then((drawn) => {
     if (!drawn) return;
     onScreen = asked;
+    darkShown = dark >= 0;
     if (compiled === said) compiled += `, ready to draw after ${(performance.now() - started).toFixed(0)} ms`;
   });
   paintErrors();
@@ -812,7 +845,8 @@ figure.addEventListener('pause', paintPlay);
 figure.addEventListener('draw', (e) => {
   if (e.detail.fresh && onScreen) lastGood = onScreen;
   readControls();
-  $('status').textContent = `${figure.backend} · ${viewing(figure)} · ${compiled}`;
+  const dark = darkShown ? ' · with dark.style, for the dark page' : '';
+  $('status').textContent = `${figure.backend} · ${viewing(figure)}${dark} · ${compiled}`;
 });
 // A figure that lost its GPU, said so, and then drew again: the warning is gone with it.
 figure.addEventListener('recover', () => {
@@ -1507,6 +1541,10 @@ async function hashChanged() {
 }
 window.addEventListener('hashchange', hashChanged);
 outerWindow()?.addEventListener('hashchange', hashChanged);
+
+// The page turning dark or light compiles the figure again, with the dark sheet or without it.
+darkDisk = await darkFetched;
+darkPage.addEventListener('change', () => files.length && compile());
 
 yours = loadYours();
 const asked = query.get('figure');

@@ -533,6 +533,24 @@ fn over(under: [f64; 3], top: [f64; 3], coverage: f64) -> [f64; 3] {
     std::array::from_fn(|i| under[i] + (top[i] - under[i]) * coverage)
 }
 
+/// A finished linear color run through the paper's `tone`, as the shader ends: clipped, rolled off
+/// by `tanh` in display values, or mixed between the two.
+pub fn toned(c: [f64; 3], tone: &Tone, env: &Env) -> Result<[f64; 3], Error> {
+    let rolled = |c: f64, k: f64| {
+        let shown = srgb_lift(c);
+        let clipped = shown.min(1.0);
+        srgb_decode(clipped + (shown.tanh() - clipped) * k)
+    };
+    Ok(match tone {
+        Tone::Clip => c,
+        Tone::Tanh => c.map(|c| rolled(c, 1.0)),
+        Tone::Mix(k) => {
+            let k = real(k, env)?.clamp(0.0, 1.0);
+            c.map(|c| rolled(c, k))
+        }
+    })
+}
+
 /// One frame's evaluation: a pure function of the figure, its inputs and the size.
 pub struct Frame<'a> {
     figure: &'a Figure,
@@ -811,20 +829,7 @@ impl<'a> Frame<'a> {
             };
             out = from_blend(mixed, style.blend);
         }
-        let rolled = |c: f64, k: f64| {
-            let shown = srgb_lift(c);
-            let clipped = shown.min(1.0);
-            srgb_decode(clipped + (shown.tanh() - clipped) * k)
-        };
-        match &self.figure.styles.tone {
-            Tone::Clip => {}
-            Tone::Tanh => out = out.map(|c| rolled(c, 1.0)),
-            Tone::Mix(k) => {
-                let k = real(k, &self.env)?.clamp(0.0, 1.0);
-                out = out.map(|c| rolled(c, k));
-            }
-        }
-        Ok(out)
+        toned(out, &self.figure.styles.tone, &self.env)
     }
 
     fn fill(
@@ -874,16 +879,24 @@ impl<'a> Frame<'a> {
         Ok(from_blend(mixed, style.blend))
     }
 
-    /// Renders the frame to RGBA8, sRGB-encoded. Labels aren't included.
+    /// A pixel as it goes on the canvas, in display values, premultiplied: what `shade` gives
+    /// inside the panel's frame, the frame over the rest of the panel, and clear outside its
+    /// corners. The shader ends the same way.
+    pub fn pixel(&self, px: f64, py: f64) -> Result<[f64; 4], Error> {
+        let shown = self.shade(px, py)?.map(srgb_encode);
+        let edge = &self.prepared.edge;
+        let covered = edge.coverage(self.width as f64, self.height as f64, px, py);
+        Ok(edge.over(shown, covered))
+    }
+
+    /// Renders the frame to RGBA8, sRGB-encoded and premultiplied, as the GPU draws it. Labels
+    /// aren't included.
     pub fn rgba(&self) -> Result<Vec<u8>, Error> {
         let mut bytes = Vec::with_capacity((self.width * self.height * 4) as usize);
         for py in 0..self.height {
             for px in 0..self.width {
-                let c = self.shade(px as f64 + 0.5, py as f64 + 0.5)?;
-                for channel in c {
-                    bytes.push((srgb_encode(channel) * 255.0).round() as u8);
-                }
-                bytes.push(255);
+                let pixel = self.pixel(px as f64 + 0.5, py as f64 + 0.5)?;
+                bytes.extend(pixel.map(|channel| (channel * 255.0).round() as u8));
             }
         }
         Ok(bytes)

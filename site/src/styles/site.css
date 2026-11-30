@@ -7,7 +7,6 @@
   --paper: #fbfaf7;
   --muted: #6b675f;
   --rule: #d9d5cc;
-  --plate: rgb(242 240 235); /* the figures' own paper, from corpus/theme.style */
   --code: #f3f1ec;
   --link: rgb(0 84 150);
   --accent: rgb(96 66 166);
@@ -28,7 +27,6 @@
     --paper: #1a1917;
     --muted: #a29d93;
     --rule: #3c3a36;
-    --plate: rgb(23 22 20);
     --code: #23221f;
     --link: rgb(118 179 241);
     --accent: rgb(169 139 255);
@@ -156,8 +154,8 @@ pre code { font-size: inherit; }
 
 .live { min-width: 0; }
 pencil-figure { display: block; width: 100%; }
-/* The figure's own plate is its stage: the controls under it sit on the page. */
-pencil-figure::part(stage) { background: var(--plate); border-radius: 3px; }
+/* A figure frames its own panels, and what's around them is the page's, so its stage has no plate
+   or frame here. Only its focus ring is the page's. */
 pencil-figure:focus-visible { outline: none; }
 pencil-figure:focus-visible::part(stage) { outline: 2px solid var(--link); outline-offset: 2px; }
 @media (min-width: 60.01rem) { pencil-figure { max-width: var(--fit-width, none); } }

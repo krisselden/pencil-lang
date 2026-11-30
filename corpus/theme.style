@@ -12,8 +12,13 @@ let accent_soft = rgb(157, 144, 200)
 let blue_soft = rgb(124, 166, 208)
 let red_soft = rgb(209, 142, 131)
 let green_soft = rgb(130, 176, 127)
+// A panel's frame: the blog's 1px border, as it shows on its paper.
+let rule = rgb(214, 212, 207)
 
 style paper { fill: paper_color }
+// Each panel is its own box on the page, framed as the blog frames one. What's around the panels,
+// their titles and the gaps between them, is the page's. A figure without panels is one panel.
+style panel { stroke: rule; border: 1px; radius: 6px }
 
 // Text is sized in ems, the reader's text size, so it matches the page around the figure
 // whatever size the figure is drawn at. In a video, an em is 17 design pixels.
