@@ -6147,3 +6147,962 @@ fn power_views_readout_says_z_its_length_angle_and_slope() {
         );
     }
 }
+
+fn follow_pixel_with(more: &[&str]) -> pencil_core::Composition {
+    let mut sheets = vec![
+        square_read("theme.style"),
+        square_read("021-follow-pixel/plain.style"),
+    ];
+    sheets.extend(more.iter().map(|s| square_read(s)));
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(&square_read("021-follow-pixel/follow-pixel.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn follow_pixel_ir_matches_golden() {
+    let composition = follow_pixel_with(&[]);
+    let scenes: Vec<_> = composition
+        .panels
+        .iter()
+        .map(|p| p.figure.scene.to_json())
+        .collect();
+    let actual = golden_text(&serde_json::Value::Array(scenes));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/021-follow-pixel/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// Panels of different sizes: the spiral and the grid side by side, and the close-up under both,
+/// across the two columns and the gap, at the site's 2.5 to 1, under either sheet. Each place is
+/// `x y width height` in design pixels.
+#[test]
+fn follow_pixels_close_up_spans_both_panels_under_them() {
+    let places = |composition: &pencil_core::Composition| -> Vec<(String, [f64; 4])> {
+        let [w, h] = composition.size;
+        composition
+            .panels
+            .iter()
+            .map(|p| {
+                let [x, y, pw, ph] = p.rect;
+                let at = [x * w, y * h, pw * w, ph * h].map(|v| (v * 1e9).round() / 1e9);
+                (p.id.clone(), at)
+            })
+            .collect()
+    };
+    let wide = follow_pixel_with(&[]);
+    assert_eq!(wide.size, [812.0, 768.8]);
+    assert_eq!(
+        places(&wide),
+        [
+            ("spiral".to_string(), [0.0, 26.0, 400.0, 380.0]),
+            ("grid".to_string(), [412.0, 26.0, 400.0, 380.0]),
+            ("close".to_string(), [0.0, 444.0, 812.0, 324.8]),
+        ]
+    );
+    let narrow = follow_pixel_with(&["021-follow-pixel/narrow.style"]);
+    assert_eq!(narrow.size, [344.0, 345.6]);
+    assert_eq!(
+        places(&narrow),
+        [
+            ("spiral".to_string(), [0.0, 20.0, 168.0, 160.0]),
+            ("grid".to_string(), [176.0, 20.0, 168.0, 160.0]),
+            ("close".to_string(), [0.0, 208.0, 344.0, 137.6]),
+        ]
+    );
+}
+
+fn follow_inputs(w: C) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: vec![("wx".to_string(), w[0]), ("wy".to_string(), w[1])],
+    }
+}
+
+/// The window w moves in, the site's: half its width and half its height.
+const FOLLOW_WINDOW: C = [1.25, 1.1];
+
+/// Each panel's design size, at five times it, so the close-up keeps its 2.5 to 1 exactly.
+const FOLLOW_SCALE: f64 = 5.0;
+fn follow_size(composition: &pencil_core::Composition, id: &str) -> (u32, u32) {
+    let p = composition.panels.iter().find(|p| p.id == id).unwrap();
+    let [w, h] = composition.size;
+    (
+        (p.rect[2] * w * FOLLOW_SCALE).round() as u32,
+        (p.rect[3] * h * FOLLOW_SCALE).round() as u32,
+    )
+}
+
+/// The site's solver for the skew, `solveDoyleSkew` in its `doyle.ts`, ported: Newton's method on
+/// the two equations that say the neighbors along 1, ω and 1 + ω touch the circle at 1 alike, with
+/// its Jacobian by central differences, from no shear and near-correct growth.
+fn site_skew(p: f64, q: f64) -> (f64, f64, f64) {
+    use std::f64::consts::PI;
+    let s3 = 3f64.sqrt();
+    let n2 = p * p - p * q + q * q;
+    let re = move |x: f64, y: f64| ((p + q) * y + s3 * (q - p) * x) * PI / n2;
+    let im = move |x: f64, y: f64| -(s3 * (p - q) * y + (p + q) * x) * PI / n2;
+    let k2 = move |x: f64, y: f64, mu: f64, nu: f64| {
+        let r = re(x, y);
+        let s = 1.0 / (mu * mu + 1.0);
+        let rho = (nu * s * r).exp();
+        let theta = nu * mu * s * r + im(x, y);
+        (rho * rho - 2.0 * rho * theta.cos() + 1.0) / (rho + 1.0).powi(2)
+    };
+    let (w, w1) = ([-0.5, s3 / 2.0], [0.5, s3 / 2.0]);
+    let f = move |mu: f64, nu: f64| {
+        let kw1 = k2(w1[0], w1[1], mu, nu);
+        [k2(w[0], w[1], mu, nu) - kw1, k2(1.0, 0.0, mu, nu) - kw1]
+    };
+    let (mut mu, mut nu) = (0.0, (PI * PI / (6.0 * n2)).exp());
+    for _ in 0..30 {
+        let h = 1e-7 * nu.abs().max(1.0);
+        let [fv, gv] = f(mu, nu);
+        let ([fm1, gm1], [fm0, gm0]) = (f(mu + h, nu), f(mu - h, nu));
+        let ([fn1, gn1], [fn0, gn0]) = (f(mu, nu + h), f(mu, nu - h));
+        let (fx, fy) = ((fm1 - fm0) / (2.0 * h), (fn1 - fn0) / (2.0 * h));
+        let (gx, gy) = ((gm1 - gm0) / (2.0 * h), (gn1 - gn0) / (2.0 * h));
+        let det = fx * gy - fy * gx;
+        let next = (
+            mu - (fv * gy - fy * gv) / det,
+            nu - (fx * gv - fv * gx) / det,
+        );
+        if !(next.0.is_finite() && next.1.is_finite()) {
+            break;
+        }
+        let step = (next.0 - mu).hypot(next.1 - nu);
+        (mu, nu) = next;
+        if step < 1e-14 {
+            break;
+        }
+    }
+    (mu, nu, k2(w[0], w[1], mu, nu).sqrt())
+}
+
+/// FollowPixel's map, worked out here from the site's skew and not read from the figure: c(w) for a
+/// point w of the plane, the radius k|c(w)| of the circle there, and back from the spiral.
+struct FollowMap {
+    doyle: Doyle,
+    k: f64,
+}
+
+impl FollowMap {
+    fn new() -> Self {
+        let (mu, nu, k) = site_skew(4.0, 12.0);
+        FollowMap {
+            doyle: Doyle {
+                p: 4.0,
+                q: 12.0,
+                mu,
+                nu,
+            },
+            k,
+        }
+    }
+    fn center(&self, w: C) -> C {
+        self.doyle.center(w)
+    }
+    fn radius(&self, w: C) -> f64 {
+        let c = self.center(w);
+        self.k * c[0].hypot(c[1])
+    }
+    /// How far z is from the edge of the circle at c(w), below 0 inside it.
+    fn edge(&self, z: C, w: C) -> f64 {
+        let c = self.center(w);
+        (z[0] - c[0]).hypot(z[1] - c[1]) - self.radius(w)
+    }
+    /// Back from the spiral to the plane of the grid. log c(w) is linear in w, so this undoes
+    /// that linear map, as a 2 × 2 matrix, on log z with its angle between −π and π.
+    fn to_grid(&self, z: C) -> C {
+        let (a, b) = (self.doyle.log([1.0, 0.0]), self.doyle.log([0.0, 1.0]));
+        let u = [z[0].hypot(z[1]).ln(), z[1].atan2(z[0])];
+        let det = a[0] * b[1] - b[0] * a[1];
+        [
+            (u[0] * b[1] - b[0] * u[1]) / det,
+            (a[0] * u[1] - u[0] * a[1]) / det,
+        ]
+    }
+}
+
+/// The triangle of the grid that w is in, as the shader finds it: w's cell, from the floors of its
+/// coefficients along 1 and ω, then the half of the cell across its diagonal, 1 + ω, that holds
+/// w, the + 1 half on the diagonal. Its corners in the order the site lists them: the cell's, the
+/// third, the far one.
+fn follow_triangle(w: C) -> [C; 3] {
+    let (a, b) = (w[0] + w[1] / 3f64.sqrt(), 2.0 * w[1] / 3f64.sqrt());
+    let (fa, fb) = (a.floor(), b.floor());
+    let third = match b - fb > a - fa {
+        true => eisenstein(fa, fb + 1.0),
+        false => eisenstein(fa + 1.0, fb),
+    };
+    [eisenstein(fa, fb), third, eisenstein(fa + 1.0, fb + 1.0)]
+}
+
+/// Which of three is least, the first of any that tie, as the site's `reduce` keeps the first.
+fn least_of(m: [f64; 3]) -> usize {
+    (1..3).fold(0, |best, i| if m[i] < m[best] { i } else { best })
+}
+
+/// Whether two of three are as near the least as rounding can tell, so that either could be
+/// picked: a tie, which is checked for what it is rather than for which one won.
+fn near_tie(m: [f64; 3]) -> bool {
+    let i = least_of(m);
+    (0..3).any(|j| j != i && (m[j] - m[i]).abs() < 1e-9)
+}
+
+/// Where w is put: across the window, its edges and corners included, and places the method has
+/// to get right: the site's start, a cell's edges and its diagonal, grid points, w just off a
+/// circle's edge, and places where the grid's pick loses.
+fn follow_points() -> Vec<C> {
+    let s3 = 3f64.sqrt();
+    let [wx, wy] = FOLLOW_WINDOW;
+    let mut out = Vec::new();
+    for x in across_range(-wx, wx, 40) {
+        for y in across_range(-wy, wy, 36) {
+            out.push([x, y]);
+        }
+    }
+    out.extend([
+        [0.55, 0.42],
+        // A cell's edges, from its corner to + 1 and to + ω, and its diagonal.
+        [0.5, 0.0],
+        [-0.25, s3 / 4.0],
+        [0.25, s3 / 4.0],
+        // Grid points.
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [-0.5, s3 / 2.0],
+        [0.5, s3 / 2.0],
+        // Where the grid's pick loses, one of them by a hair off a circle's edge.
+        [-1.2, 0.45],
+        [-1.0, 0.7],
+        [-0.85, -0.5],
+        [-1.25, -0.5],
+    ]);
+    out
+}
+
+/// Whether a mark of a panel is drawn this frame, as a frame decides it.
+fn follow_shown(figure: &pencil_core::Figure, env: &pencil_core::eval::Env, id: &str) -> bool {
+    let mut env = env.clone();
+    pencil_core::frame::set_units(&mut env, 1.0, 1.0, 1.0);
+    let i = figure
+        .scene
+        .marks
+        .iter()
+        .position(|m| m.id == id)
+        .unwrap_or_else(|| panic!("no `{id}`"));
+    pencil_core::presence::present(&figure.scene.marks[i], &figure.styles.marks[i], &env).unwrap()
+}
+
+/// The skew is the site's, from its own Newton's method ported, and the map makes a Doyle spiral:
+/// every circle the spiral and the close-up draw touches its six neighbors, which says more than
+/// agreeing with the site does.
+#[test]
+fn follow_pixels_spiral_is_the_sites_and_its_circles_touch() {
+    use pencil_core::eval::frame_env;
+    let composition = follow_pixel_with(&[]);
+    let spiral = panel(&composition, "spiral");
+    let env = frame_env(spiral, &follow_inputs([0.55, 0.42])).unwrap();
+    let (mu, nu, k) = site_skew(4.0, 12.0);
+    for (name, want) in [("mu", mu), ("nu", nu), ("k", k)] {
+        let got = env.get(name).unwrap();
+        assert!((got - want).abs() < 1e-12, "{name}: {got} for {want}");
+    }
+    let map = FollowMap::new();
+    let mut checked = 0;
+    for b in -6..=6 {
+        for a in (b as f64 / 2.0 - 5.6).ceil() as i64..=(b as f64 / 2.0 + 5.6).floor() as i64 {
+            let (a, b) = (a as f64, b as f64);
+            let (_, made) = instance_of(spiral, &env, "spiral_circles", &[("m", a), ("n", b)]);
+            let Some(pencil_core::stroke::Instance::Circle(c, r)) = made else {
+                panic!("({a}, {b}) has no circle");
+            };
+            let w = eisenstein(a, b);
+            let size = map.radius(w);
+            assert!(near(c, map.center(w), 1e-12 * size / map.k), "({a}, {b})");
+            assert!((r - size).abs() < 1e-12 * size, "({a}, {b})");
+            for (da, db) in [
+                (1.0, 0.0),
+                (0.0, 1.0),
+                (1.0, 1.0),
+                (-1.0, 0.0),
+                (0.0, -1.0),
+                (-1.0, -1.0),
+            ] {
+                let n = eisenstein(a + da, b + db);
+                let apart = (c[0] - map.center(n)[0]).hypot(c[1] - map.center(n)[1]);
+                let gap = apart - (r + map.radius(n));
+                assert!(gap.abs() < 1e-12 * (r + map.radius(n)), "({a}, {b}): {gap}");
+                checked += 1;
+            }
+        }
+    }
+    // The site's 149 circles: rows −6 to 6, each out to 5.6 either side of the grid's middle.
+    assert_eq!(checked, 149 * 6);
+}
+
+/// At every w: w is where the grid draws it and z = c(w) where the spiral does; the triangle is
+/// the one the shader finds and holds w; the three candidates are the map's circles at its corners,
+/// which touch each other; the filled one is the least of the three by |z − c| − k|c|, the first
+/// of any that tie, and no circle about the cell has an edge nearer; the circle about z reaches
+/// just to it, touching it; the solid line toward its center is drawn exactly when z is outside
+/// it, and runs from z to its edge; and the red ring is drawn exactly when the grid's nearest
+/// corner isn't it, around that corner. Each case comes up.
+#[test]
+fn follow_pixel_measures_three_candidates_and_fills_the_nearest() {
+    use pencil_core::{eval::frame_env, ir::Form, stroke::Instance};
+    let composition = follow_pixel_with(&[]);
+    let (spiral, grid) = (panel(&composition, "spiral"), panel(&composition, "grid"));
+    let map = FollowMap::new();
+    let dist = |a: C, b: C| (a[0] - b[0]).hypot(a[1] - b[1]);
+    let circle = |figure: &pencil_core::Figure, env: &pencil_core::eval::Env, id: &str| {
+        let get = |part: &str| env.get(&format!("{id}.{part}")).unwrap();
+        let _ = mark_form(figure, id);
+        ([get("x"), get("y")], get("r"))
+    };
+    let (mut won, mut inside, mut outside, mut loses) = ([0; 3], 0, 0, 0);
+    let (mut ties, mut grid_ties) = (0, 0);
+    for w in follow_points() {
+        let case = format!("w = ({}, {})", w[0], w[1]);
+        let inputs = follow_inputs(w);
+        let env = frame_env(spiral, &inputs).unwrap();
+        let on_grid = frame_env(grid, &inputs).unwrap();
+        assert!(near(dot_at(grid, &on_grid, "w"), w, 1e-15), "{case}");
+        let z = map.center(w);
+        let size = z[0].hypot(z[1]);
+        let tolerance = 1e-12 * size;
+        assert!(near(dot_at(spiral, &env, "z"), z, tolerance), "{case}");
+
+        // The triangle, on the grid, and w in it.
+        let corners = follow_triangle(w);
+        for (id, want) in ["cell", "third", "across"].iter().zip(corners) {
+            assert!(
+                near(dot_at(grid, &on_grid, id), want, 1e-12),
+                "{case}: `{id}`"
+            );
+        }
+        let orientation = turn(corners[0], corners[1], corners[2]).signum();
+        for i in 0..3 {
+            let s = turn(corners[i], corners[(i + 1) % 3], w) * orientation;
+            assert!(s >= -1e-12, "{case}: w outside its triangle");
+        }
+
+        // The candidates are the map's circles at the corners, and touch each other.
+        let mut drawn = Vec::new();
+        for (j, corner) in corners.iter().enumerate() {
+            let (_, made) = instance_of(
+                spiral,
+                &env,
+                "candidate_circles",
+                &[("corner.index", j as f64)],
+            );
+            let Some(Instance::Circle(c, r)) = made else {
+                panic!("{case}: candidate {j}");
+            };
+            assert!(
+                near(c, map.center(*corner), tolerance),
+                "{case}: candidate {j}"
+            );
+            assert!(
+                (r - map.radius(*corner)).abs() < tolerance,
+                "{case}: candidate {j}"
+            );
+            let (_, center) = instance_of(
+                spiral,
+                &env,
+                "candidate_centers",
+                &[("corner.index", j as f64)],
+            );
+            assert!(
+                matches!(center, Some(Instance::Dot(at)) if near(at, c, tolerance)),
+                "{case}: center {j}"
+            );
+            drawn.push((c, r));
+        }
+        for (i, j) in [(0, 1), (1, 2), (0, 2)] {
+            let ((ci, ri), (cj, rj)) = (drawn[i], drawn[j]);
+            assert!(
+                (dist(ci, cj) - (ri + rj)).abs() < tolerance,
+                "{case}: {i} and {j} apart"
+            );
+        }
+
+        // The nearest, by the edge, and no nearer edge among the 49 circles about the cell.
+        let edges = corners.map(|c| map.edge(z, c));
+        let nearest = least_of(edges);
+        let tie = near_tie(edges);
+        ties += usize::from(tie);
+        let (fc, fr) = circle(spiral, &env, "nearest_circle");
+        let picked = drawn
+            .iter()
+            .position(|(c, _)| near(*c, fc, tolerance))
+            .expect("the filled circle is a candidate");
+        assert!((fr - drawn[picked].1).abs() < tolerance, "{case}");
+        match tie {
+            false => assert_eq!(picked, nearest, "{case}: {edges:?}"),
+            true => assert!((edges[picked] - edges[nearest]).abs() < 1e-9, "{case}"),
+        }
+        let d = edges[nearest];
+        assert!(
+            (env.get("nearest_distance").unwrap() - d).abs() < tolerance,
+            "{case}"
+        );
+        let cell = corners[0];
+        let b = (2.0 * cell[1] / 3f64.sqrt()).round();
+        let a = (cell[0] + b / 2.0).round();
+        for i in -3..=3 {
+            for j in -3..=3 {
+                let other = map.edge(z, eisenstein(a + i as f64, b + j as f64));
+                assert!(other >= d - 1e-12, "{case}: ({i}, {j}) is nearer");
+            }
+        }
+        won[nearest] += 1;
+        // On the grid, the nearest corner is filled.
+        assert!(
+            near(
+                dot_at(grid, &on_grid, "nearest_corner"),
+                corners[picked],
+                1e-12
+            ),
+            "{case}"
+        );
+
+        // The circle about z reaches just to the nearest's edge: it touches it, from inside it
+        // when z is inside, and from outside when it's out.
+        let (rc, rr) = circle(spiral, &env, "reach");
+        assert!(
+            near(rc, z, tolerance) && (rr - d.abs()).abs() < tolerance,
+            "{case}"
+        );
+        let (c, r) = (fc, fr);
+        let touch = match d < 0.0 {
+            true => dist(c, z) - (r - rr),
+            false => dist(c, z) - (r + rr),
+        };
+        assert!(touch.abs() < tolerance, "{case}: {touch}");
+
+        // The solid line: drawn exactly when z is outside, from z to the nearest's edge, toward
+        // its center, as long as the distance.
+        let gap_drawn = follow_shown(spiral, &env, "gap");
+        assert_eq!(gap_drawn, d > 0.0, "{case}: d = {d}");
+        if gap_drawn {
+            outside += 1;
+            let end = [
+                env.get("edge_point.x").unwrap(),
+                env.get("edge_point.y").unwrap(),
+            ];
+            assert!((dist(end, c) - r).abs() < tolerance, "{case}");
+            assert!((dist(end, z) - d).abs() < tolerance, "{case}");
+            assert!(
+                (dist(z, end) + dist(end, c) - dist(z, c)).abs() < tolerance,
+                "{case}"
+            );
+        } else {
+            inside += 1;
+        }
+        let Form::Polyline { points, .. } = mark_form(spiral, "toward") else {
+            panic!("a segment");
+        };
+        let ends = [0, 1].map(|i| {
+            [
+                pencil_core::eval::real(&points[i][0], &env).unwrap(),
+                pencil_core::eval::real(&points[i][1], &env).unwrap(),
+            ]
+        });
+        assert!(
+            near(ends[0], z, tolerance) && near(ends[1], c, tolerance),
+            "{case}"
+        );
+
+        // The red ring: around the corner nearest w on the flat grid, or one of two as near as
+        // rounding can tell, the first of them where they tie exactly, and drawn exactly when
+        // that corner isn't the filled one.
+        let to_w = corners.map(|c| dist(c, w));
+        let pick = least_of(to_w);
+        let (gc, gr) = circle(grid, &on_grid, "grid_pick");
+        assert!((gr - 0.22).abs() < 1e-12, "{case}");
+        let ringed = corners
+            .iter()
+            .position(|c| near(*c, gc, 1e-12))
+            .expect("the ring is around a corner");
+        assert!(to_w[ringed] - to_w[pick] < 1e-12, "{case}: {to_w:?}");
+        match near_tie(to_w) {
+            false => assert_eq!(ringed, pick, "{case}"),
+            true => grid_ties += 1,
+        }
+        let ring = follow_shown(grid, &on_grid, "grid_pick");
+        assert_eq!(
+            ring,
+            ringed != picked,
+            "{case}: the grid picks {ringed}, the spiral {picked}"
+        );
+        loses += usize::from(ring);
+    }
+    println!(
+        "won by corner {won:?}, inside {inside}, outside {outside}, the grid's pick loses {loses}, \
+         ties {ties}, on the grid {grid_ties}"
+    );
+    assert!(won.iter().all(|n| *n > 100), "{won:?}");
+    assert!(inside > 100 && outside > 100, "{inside} {outside}");
+    assert!(loses > 50, "{loses}");
+    assert!(grid_ties > 0, "{grid_ties}");
+    // Where the grid's corners tie exactly, the first is its pick, as the site's `reduce` keeps
+    // it: midway along the edge from the cell's corner to + 1, and on a grid point, that point.
+    for (w, at) in [([0.5, 0.0], [0.0, 0.0]), ([1.0, 0.0], [1.0, 0.0])] {
+        let on_grid = frame_env(grid, &follow_inputs(w)).unwrap();
+        let (gc, _) = circle(grid, &on_grid, "grid_pick");
+        assert!(near(gc, at, 1e-15), "{w:?}: around {gc:?}");
+    }
+}
+
+/// The cell and the triangle in the spiral are the grid's, carried through the map: every point
+/// each edge is drawn through goes back, by the inverse worked out here, to its edge on the grid,
+/// edge by edge in the grid's order, each from its corner's image to the next's, and a chord
+/// between two of them strays a small part of a pixel from the curve. The diagonal is the image of
+/// the grid's. On the grid they're its corners.
+#[test]
+fn follow_pixels_curved_cell_is_the_grid_cells_image() {
+    use pencil_core::{
+        eval::frame_env,
+        eval::real,
+        frame::view_for,
+        ir::{Form, Part},
+        stroke::sample_arc,
+    };
+    let composition = follow_pixel_with(&[]);
+    let map = FollowMap::new();
+    let mut worst_chord: f64 = 0.0;
+    let mut worst_back: f64 = 0.0;
+    let s3 = 3f64.sqrt();
+    let points = follow_points();
+    let some = points
+        .iter()
+        .step_by(37)
+        .chain(&points[points.len() - 12..])
+        .copied();
+    for w in some {
+        let case = format!("w = ({}, {})", w[0], w[1]);
+        let inputs = follow_inputs(w);
+        let [cell, third, across] = follow_triangle(w);
+        let one = [cell[0] + 1.0, cell[1]];
+        let omega = [cell[0] - 0.5, cell[1] + s3 / 2.0];
+        // On the grid, the corners themselves.
+        let grid = panel(&composition, "grid");
+        let env = frame_env(grid, &inputs).unwrap();
+        for (id, want) in [
+            ("cell_shape", vec![cell, one, across, omega]),
+            ("triangle", vec![cell, third, across]),
+        ] {
+            let Form::Region(parts) = mark_form(grid, id) else {
+                panic!("a region");
+            };
+            let got: Vec<C> = parts
+                .iter()
+                .map(|part| match part {
+                    Part::Point(q) => [real(&q[0], &env).unwrap(), real(&q[1], &env).unwrap()],
+                    Part::Arc(_) => panic!("corners on the grid"),
+                })
+                .collect();
+            assert_eq!(got.len(), want.len());
+            for (g, want) in got.iter().zip(&want) {
+                assert!(near(*g, *want, 1e-12), "{case}: `{id}`");
+            }
+        }
+        for id in ["spiral", "close"] {
+            let figure = panel(&composition, id);
+            let (width, height) = follow_size(&composition, id);
+            let env = frame_env(figure, &inputs).unwrap();
+            let view = view_for(figure, &inputs, width, height).unwrap();
+            let pixel = (view.x[1] - view.x[0]) / width as f64;
+            let mut shapes = vec![("cell_shape", vec![cell, one, across, omega])];
+            if id == "spiral" {
+                shapes.push(("triangle", vec![cell, third, across]));
+            }
+            for (shape, corners) in shapes {
+                let Form::Region(parts) = mark_form(figure, shape) else {
+                    panic!("a region");
+                };
+                assert_eq!(parts.len(), corners.len(), "{case}: `{shape}`");
+                for (k, part) in parts.iter().enumerate() {
+                    let Part::Arc(arc) = part else {
+                        panic!("`{shape}` is curved");
+                    };
+                    let (from, to) = (corners[k], corners[(k + 1) % corners.len()]);
+                    let sampled = sample_arc(arc, &env, &view, width, height).unwrap();
+                    assert!(sampled.complete && sampled.pieces.len() == 1, "{case}");
+                    let (line, params) = (&sampled.pieces[0], &sampled.params[0]);
+                    assert!(near(line[0], map.center(from), 1e-12 * 3.0), "{case}");
+                    assert!(
+                        near(line[line.len() - 1], map.center(to), 1e-12 * 3.0),
+                        "{case}"
+                    );
+                    for (p, t) in line.iter().zip(params) {
+                        // Back on the grid, on the edge from `from` to `to`, at t along it.
+                        let back = map.to_grid(*p);
+                        let on = [
+                            from[0] + (to[0] - from[0]) * t,
+                            from[1] + (to[1] - from[1]) * t,
+                        ];
+                        worst_back = worst_back.max(dist2(back, on));
+                        assert!(near(back, on, 1e-12), "{case}: `{shape}` edge {k} at {t}");
+                    }
+                    for (pair, ts) in line.windows(2).zip(params.windows(2)) {
+                        let mid = [
+                            (pair[0][0] + pair[1][0]) / 2.0,
+                            (pair[0][1] + pair[1][1]) / 2.0,
+                        ];
+                        let t = (ts[0] + ts[1]) / 2.0;
+                        let on = map.center([
+                            from[0] + (to[0] - from[0]) * t,
+                            from[1] + (to[1] - from[1]) * t,
+                        ]);
+                        worst_chord = worst_chord.max(dist2(mid, on) / pixel);
+                    }
+                }
+            }
+            if id == "spiral" {
+                for t in [0.0, 0.3, 0.5, 0.9, 1.0] {
+                    let p = arc_point(figure, &env, "diagonal", t);
+                    let on = [
+                        cell[0] + (across[0] - cell[0]) * t,
+                        cell[1] + (across[1] - cell[1]) * t,
+                    ];
+                    assert!(
+                        near(map.to_grid(p), on, 1e-12),
+                        "{case}: the diagonal at {t}"
+                    );
+                }
+            }
+        }
+    }
+    println!("back on the grid within {worst_back}, chords within {worst_chord} px");
+    assert!(worst_chord < 0.25, "a chord strays {worst_chord} px");
+}
+
+fn dist2(a: C, b: C) -> f64 {
+    (a[0] - b[0]).hypot(a[1] - b[1])
+}
+
+/// The two handles set w. On the grid, w goes where the pointer is, within the window. In the
+/// spiral, z sets w through the inverse map: a pointer at c(w) gives back w, and one outside the
+/// window's image gives the inverse kept within the window, a coordinate at a time, as the site's
+/// clamp does. Neither panel's view moves with w, and the close-up's follows z: centered on it,
+/// three distances from it up and down, held between 0.15 and 1.3 of k|z|, and the circle about z
+/// is always inside it.
+#[test]
+fn follow_pixels_handles_set_w_and_the_close_up_follows_z() {
+    use pencil_core::{eval::frame_env, frame::drag_value, frame::view_for};
+    let composition = follow_pixel_with(&[]);
+    let info = composition.info();
+    assert_eq!(
+        info["handles"],
+        serde_json::json!([
+            { "panel": 0, "mark": "z", "params": ["wx", "wy"] },
+            { "panel": 1, "mark": "w", "params": ["wx", "wy"] },
+        ])
+    );
+    let map = FollowMap::new();
+    let start = follow_inputs([0.55, 0.42]);
+    let get = |set: &[(String, f64)], name: &str| set.iter().find(|(n, _)| n == name).unwrap().1;
+    let clamp = |w: C| {
+        [
+            w[0].clamp(-FOLLOW_WINDOW[0], FOLLOW_WINDOW[0]),
+            w[1].clamp(-FOLLOW_WINDOW[1], FOLLOW_WINDOW[1]),
+        ]
+    };
+    let views: Vec<_> = ["spiral", "grid", "close"]
+        .iter()
+        .map(|id| {
+            let (w, h) = follow_size(&composition, id);
+            (
+                panel(&composition, id),
+                w,
+                h,
+                view_for(panel(&composition, id), &start, w, h).unwrap(),
+            )
+        })
+        .collect();
+    let device = |view: &pencil_core::ir::Viewport, w: u32, h: u32, p: C| {
+        (
+            (p[0] - view.x[0]) / (view.x[1] - view.x[0]) * w as f64,
+            (view.y[1] - p[1]) / (view.y[1] - view.y[0]) * h as f64,
+        )
+    };
+
+    // w on the grid, at and past every edge and corner of the window.
+    let (grid, gw, gh, gview) = &views[1];
+    for pointer in [
+        [0.1, -0.3],
+        [-2.0, 0.5],
+        [2.0, 0.5],
+        [0.3, -2.0],
+        [0.3, 2.0],
+        [-2.4, -2.2],
+        [2.4, 2.2],
+    ] {
+        let (dx, dy) = device(gview, *gw, *gh, pointer);
+        let set = drag_value(grid, &start, 0, *gw, *gh, dx, dy).unwrap();
+        let want = clamp(pointer);
+        assert!((get(&set, "wx") - want[0]).abs() < 1e-9, "{pointer:?}");
+        assert!((get(&set, "wy") - want[1]).abs() < 1e-9, "{pointer:?}");
+    }
+
+    // z in the spiral: back through the inverse.
+    let (spiral, sw, sh, sview) = &views[0];
+    let mut worst: f64 = 0.0;
+    for w in follow_points().into_iter().step_by(11) {
+        let (dx, dy) = device(sview, *sw, *sh, map.center(w));
+        let set = drag_value(spiral, &start, 0, *sw, *sh, dx, dy).unwrap();
+        let got = [get(&set, "wx"), get(&set, "wy")];
+        worst = worst.max(dist2(got, w));
+        assert!(near(got, w, 1e-9), "{w:?}: {got:?}");
+    }
+    println!("a drag at c(w) gives back w within {worst}");
+    // Past the window's image, at the panel's corners and edges: the inverse, kept in the window.
+    for pointer in [
+        [sview.x[0], sview.y[0]],
+        [sview.x[1], sview.y[1]],
+        [sview.x[0], sview.y[1]],
+        [sview.x[1], sview.y[0]],
+        [(sview.x[0] + sview.x[1]) / 2.0, sview.y[1]],
+        [sview.x[1], 0.0],
+        [0.3, 0.0],
+    ] {
+        let (dx, dy) = device(sview, *sw, *sh, pointer);
+        let set = drag_value(spiral, &start, 0, *sw, *sh, dx, dy).unwrap();
+        let want = clamp(map.to_grid(pointer));
+        let got = [get(&set, "wx"), get(&set, "wy")];
+        assert!(near(got, want, 1e-9), "{pointer:?}: {got:?} for {want:?}");
+    }
+
+    // The views as w moves.
+    let mut tightest: f64 = f64::INFINITY;
+    for w in follow_points().into_iter().step_by(7) {
+        let case = format!("w = ({}, {})", w[0], w[1]);
+        let inputs = follow_inputs(w);
+        for (figure, width, height, view) in &views[..2] {
+            let now = view_for(figure, &inputs, *width, *height).unwrap();
+            assert_eq!((now.x, now.y), (view.x, view.y), "{case}");
+        }
+        let (close, cw, ch, _) = &views[2];
+        let view = view_for(close, &inputs, *cw, *ch).unwrap();
+        let z = map.center(w);
+        let r = map.k * z[0].hypot(z[1]);
+        let edges = follow_triangle(w).map(|c| map.edge(z, c));
+        let d = edges[least_of(edges)];
+        let half = (3.0 * d.abs()).clamp(0.15 * r, 1.3 * r);
+        let tolerance = 1e-12 * z[0].hypot(z[1]);
+        assert!(
+            ((view.x[0] + view.x[1]) / 2.0 - z[0]).abs() < tolerance,
+            "{case}"
+        );
+        assert!(
+            ((view.y[0] + view.y[1]) / 2.0 - z[1]).abs() < tolerance,
+            "{case}"
+        );
+        assert!(
+            ((view.y[1] - view.y[0]) / 2.0 - half).abs() < tolerance,
+            "{case}"
+        );
+        assert!(
+            ((view.x[1] - view.x[0]) / (view.y[1] - view.y[0]) - 2.5).abs() < 1e-12,
+            "{case}"
+        );
+        // The circle about z, inside, with this much of the view's height to spare.
+        let spare = (half - d.abs()) / (2.0 * half);
+        tightest = tightest.min(spare);
+        assert!(spare > 0.0, "{case}: {half} for {d}");
+        let env = frame_env(close, &inputs).unwrap();
+        assert!(near(dot_at(close, &env, "z"), z, tolerance), "{case}");
+    }
+    println!("the circle about z leaves {tightest} of the close-up's height at least");
+
+    // The spiral's view: the window's image, 2000 points to a side, with 4% of its size around it,
+    // at the panel's shape, as the site's `fitView` frames it from 61 points to a side.
+    let (_, sw, sh, sview) = &views[0];
+    let [mx, my] = FOLLOW_WINDOW;
+    let edge = |n: usize| -> Vec<C> {
+        (0..=n)
+            .flat_map(|i| {
+                let t = -1.0 + 2.0 * i as f64 / n as f64;
+                [[t * mx, -my], [t * mx, my], [-mx, t * my], [mx, t * my]]
+            })
+            .map(|w| map.center(w))
+            .collect()
+    };
+    let bounds = |points: &[C]| {
+        points.iter().fold(
+            [
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+            ],
+            |b, p| {
+                [
+                    b[0].min(p[0]),
+                    b[1].max(p[0]),
+                    b[2].min(p[1]),
+                    b[3].max(p[1]),
+                ]
+            },
+        )
+    };
+    let fit = |b: [f64; 4]| {
+        let (wide, tall) = ((b[1] - b[0]) * 1.08, (b[3] - b[2]) * 1.08);
+        let aspect = *sh as f64 / *sw as f64;
+        let (vw, vh) = if tall / wide > aspect {
+            (tall / aspect, tall)
+        } else {
+            (wide, wide * aspect)
+        };
+        let (cx, cy) = ((b[0] + b[1]) / 2.0, (b[2] + b[3]) / 2.0);
+        [cx - vw / 2.0, cx + vw / 2.0, cy - vh / 2.0, cy + vh / 2.0]
+    };
+    let whole = bounds(&edge(2000));
+    let got = [sview.x[0], sview.x[1], sview.y[0], sview.y[1]];
+    assert!(
+        whole[0] > got[0] && whole[1] < got[1] && whole[2] > got[2] && whole[3] < got[3],
+        "{got:?} cuts off {whole:?}"
+    );
+    let width = got[1] - got[0];
+    let off = |want: [f64; 4]| {
+        got.iter()
+            .zip(want)
+            .map(|(g, w)| (g - w).abs() / width)
+            .fold(0.0, f64::max)
+    };
+    let (to_whole, to_site) = (off(fit(whole)), off(fit(bounds(&edge(60)))));
+    println!(
+        "the spiral's view is off by {to_whole} of its width from the whole image's, {to_site} from the site's"
+    );
+    assert!(to_whole < 1e-3 && to_site < 1e-3, "{to_whole} {to_site}");
+}
+
+/// Arrow keys move both handles the way they point, on the page: w on the grid by its two params,
+/// and z in the spiral through the inverse. At a corner of the window, a key that would take w out
+/// of it does nothing: on the grid the two that point out, and in the spiral, where the corner's
+/// image is turned, one or two. The rest move w within the window.
+#[test]
+fn follow_pixels_keys_move_both_handles() {
+    use pencil_core::frame::{handle_places, nudge_value};
+    let composition = follow_pixel_with(&[]);
+    let step = 4.0;
+    let ways = [(-step, 0.0), (step, 0.0), (0.0, -step), (0.0, step)];
+    let get = |set: &[(String, f64)], name: &str| set.iter().find(|(n, _)| n == name).unwrap().1;
+    let [mx, my] = FOLLOW_WINDOW;
+    for id in ["spiral", "grid"] {
+        let figure = panel(&composition, id);
+        let (width, height) = follow_size(&composition, id);
+        let (width, height) = (width / 5, height / 5);
+        let place =
+            |w: C| handle_places(figure, &follow_inputs(w), width, height).unwrap()[0].unwrap();
+        for w in [[0.55, 0.42], [-0.9, -0.3], [0.2, 0.9], [-1.0, 0.7]] {
+            let from = place(w);
+            for (dx, dy) in ways {
+                let set = nudge_value(figure, &follow_inputs(w), 0, width, height, dx, dy)
+                    .unwrap()
+                    .unwrap();
+                let to = place([get(&set, "wx"), get(&set, "wy")]);
+                let (mx_, my_) = (to.0 - from.0, to.1 - from.1);
+                let along = (mx_ * dx + my_ * dy) / step;
+                assert!(
+                    along > 0.5 * step && along > mx_.hypot(my_) * std::f64::consts::FRAC_1_SQRT_2,
+                    "{id}, w = {w:?} by ({dx}, {dy}): moved ({mx_}, {my_})"
+                );
+            }
+        }
+        // At the window's corners, a key that would take w out of it does nothing, and the rest
+        // move w within the window, the way they point. On the grid the two that point out do
+        // nothing. In the spiral the corner's image is turned and its edges curve, so one or two
+        // do, and the keys that move take z within 45° of their way.
+        for (corner, out) in [
+            ([mx, my], [false, true, true, false]),
+            ([-mx, -my], [true, false, false, true]),
+            ([mx, -my], [false, true, false, true]),
+            ([-mx, my], [true, false, true, false]),
+        ] {
+            let from = place(corner);
+            let mut stuck = [false; 4];
+            for (k, (dx, dy)) in ways.into_iter().enumerate() {
+                let set = nudge_value(figure, &follow_inputs(corner), 0, width, height, dx, dy)
+                    .unwrap()
+                    .unwrap();
+                if set.is_empty() {
+                    stuck[k] = true;
+                    continue;
+                }
+                let w = [get(&set, "wx"), get(&set, "wy")];
+                assert!(w[0].abs() <= mx && w[1].abs() <= my, "{id}: {w:?}");
+                let to = place(w);
+                let (mx_, my_) = (to.0 - from.0, to.1 - from.1);
+                let along = (mx_ * dx + my_ * dy) / step;
+                assert!(
+                    along > 1e-6 && along > mx_.hypot(my_) * std::f64::consts::FRAC_1_SQRT_2,
+                    "{id}, {corner:?} by ({dx}, {dy}): moved ({mx_}, {my_})"
+                );
+            }
+            let count = stuck.iter().filter(|s| **s).count();
+            println!("{id}, at {corner:?}: left, right, up, down stuck {stuck:?}");
+            match id {
+                "grid" => assert_eq!(stuck, out, "{id}, {corner:?}"),
+                _ => assert!((1..=2).contains(&count), "{id}, {corner:?}: {stuck:?}"),
+            }
+        }
+    }
+}
+
+/// What the readout says: the three distances from z to the candidates' edges, least first, and
+/// the distance of the corner nearest w on the flat grid, to two places, which is the least
+/// exactly when the grid's pick wins.
+#[test]
+fn follow_pixels_readout_says_the_three_distances() {
+    use pencil_core::terms::Estimate;
+    let composition = follow_pixel_with(&[]);
+    let map = FollowMap::new();
+    let written = |v: f64| {
+        let s = format!("{v:.2}");
+        let s = if s
+            .trim_start_matches('-')
+            .chars()
+            .all(|c| c == '0' || c == '.')
+        {
+            s.trim_start_matches('-').to_string()
+        } else {
+            s
+        };
+        s.replace('-', "−")
+    };
+    for w in follow_points().into_iter().step_by(5) {
+        let z = map.center(w);
+        let corners = follow_triangle(w);
+        let mut edges = corners.map(|c| map.edge(z, c));
+        let to_w = corners.map(|c| dist2(c, w));
+        let pick = edges[least_of(to_w)];
+        if near_tie(to_w) {
+            continue;
+        }
+        edges.sort_by(f64::total_cmp);
+        let said = composition.readouts(&follow_inputs(w), &Estimate).unwrap();
+        assert_eq!(said.len(), 1);
+        assert_eq!(
+            said[0].text,
+            format!(
+                "${}, {}, {}$ · grid’s pick ${}$",
+                written(edges[0]),
+                written(edges[1]),
+                written(edges[2]),
+                written(pick)
+            ),
+            "w = {w:?}"
+        );
+    }
+    let start = composition
+        .readouts(&follow_inputs([0.55, 0.42]), &Estimate)
+        .unwrap();
+    // The site's, `−0.09 (in), 0.11, 0.22 · grid’s pick wins`, in numbers.
+    assert_eq!(start[0].text, "$−0.09, 0.11, 0.22$ · grid’s pick $−0.09$");
+}

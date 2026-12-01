@@ -1,0 +1,172 @@
+// Follow one pixel through the Doyle spiral of p = 4, q = 12, as the shader does. Which circle of
+// infinitely many is nearest a pixel z? Unwrap z onto the flat triangular grid, where floor and
+// one cross product with the cell's diagonal pick the triangle w is in. Only its three corners'
+// circles can hold z, so they go back out to the spiral, and the real distance from z to each
+// one's edge, |z − c| − k|c|, picks the nearest. The corner nearest w on the flat grid isn't
+// always it: the map bends the cell, so the grid narrows the choice and only the spiral can
+// measure.
+//   grid      w, a point of the plane, and the points a + bω
+//   spiral    z = c(w) = exp(S(T(w))), T(w) = 2πi·w / A, A = −p + (q − p)ω
+//   back      w = A·S⁻¹(ln z) / 2πi
+// Each circle's radius is k|c|, with the skew S and k from `solve`, as in 007-lattice.
+doc follow_pixel
+
+let p = 4
+let q = 12
+let omega = -1 / 2 + sqrt(3) / 2·i
+fn grid(a, b) = a + b·omega
+let A = grid(-p, q - p)
+
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(t, m, n) = n·real(t) / (1 - i·m) + i·imag(t)
+fn center(w, m, n) = exp(skewed(to_turn(w), m, n))
+// How a circle at c(w) stands to the circle at 1. They touch when this is k².
+fn tangency(w, m, n) = abs(center(w, m, n) - 1)² / (abs(center(w, m, n)) + 1)²
+solve (mu, nu) from 0, exp(pi² / (6·abs(A)²)):
+  tangency(omega, mu, nu) = tangency(1 + omega, mu, nu),
+  tangency(1, mu, nu) = tangency(1 + omega, mu, nu)
+let k = sqrt(tangency(omega, mu, nu))
+
+// The map, and back. S scales the real part by ν/(1 + μ²) and adds μ times that to the
+// imaginary part, so undoing it divides the real part by the scale and takes μ times the real
+// part from the imaginary one. ln reads z's angle between −π and π, which the window's image
+// stays well inside.
+fn spiral(w) = center(w, mu, nu)
+fn unskewed(u) = real(u)·(1 + mu²) / nu + i·(imag(u) - mu·real(u))
+fn to_grid(z) = A·unskewed(ln(z)) / (2·π·i)
+
+// The grid's view, about 0, which the spiral sends to 1, and the window in it that w moves in, the
+// site's. Sizes in the spiral grow exponentially across the grid, so the spiral shows only the
+// window's image.
+let grid_x = 2.6
+let grid_y = 2.47
+let window_x = 1.25
+let window_y = 1.1
+param wx = 0.55 in -window_x..window_x
+param wy = 0.42 in -window_y..window_y
+let w = wx + wy·i
+let z = spiral(w)
+
+// The cell: floor w's coefficients along 1 and ω. The cross product of w − cell with the diagonal,
+// 1 + ω, says which half w is in, leaving three corners, as in 019-floor-cell and the shader's
+// eisenstein_tri. Below 0 is the half with + ω.
+fn step(v) = clamp(floor(v) + 1, 0, 1)
+let a = wx + wy / sqrt(3)
+let b = 2·wy / sqrt(3)
+let cell = grid(floor(a), floor(b))
+let step_1 = cell + 1
+let step_omega = cell + omega
+let across = cell + 1 + omega
+let side = imag(conj(w - cell)·(1 + omega))
+let third = cell + 1 + (omega - 1)·(1 - step(side))
+
+// Of the three corners, the one whose measure is least, m_1 being the cell's, m_2 the third's and
+// m_3 the far one's, and the first of any that tie, as the site's `reduce` keeps the first.
+fn least(m_1, m_2, m_3) = step(m_2 - m_1)·step(m_3 - m_1)
+fn pick(m_1, m_2, m_3) = cell + (third - cell)·(1 - least(m_1, m_2, m_3))·step(m_3 - m_2) + (across - cell)·(1 - least(m_1, m_2, m_3))·(1 - step(m_3 - m_2))
+
+// In the spiral: how far z is from each corner's circle's edge, below 0 inside, and the nearest.
+fn to_edge(corner) = abs(z - spiral(corner)) - k·abs(spiral(corner))
+let d_cell = to_edge(cell)
+let d_third = to_edge(third)
+let d_across = to_edge(across)
+let nearest_corner = pick(d_cell, d_third, d_across)
+let nearest_center = spiral(nearest_corner)
+let nearest_distance = to_edge(nearest_corner)
+
+// On the flat grid: the corner nearest w, and how far its circle's edge is from z. When it isn't
+// the nearest circle, it's marked.
+let grid_nearest = pick(abs(w - cell), abs(w - third), abs(w - across))
+let grid_distance = to_edge(grid_nearest)
+// 1 when the grid's pick isn't the nearest circle, 0 when it is. Corners are a step apart.
+let pick_loses = round(abs(grid_nearest - nearest_corner))
+
+// Said beside the figure: the three distances, least first, and the grid's pick's, which is the
+// least when it wins. The numbers are set as mathematics, upright.
+let d_low = min(d_cell, min(d_third, d_across))
+let d_high = max(d_cell, max(d_third, d_across))
+let d_middle = d_cell + d_third + d_across - d_low - d_high
+label edges = "${d_low}, {d_middle}, {d_high}$ · grid’s pick ${grid_distance}$"
+
+// The close-up follows z: three distances of room above it and below, kept between 0.15 and 1.3
+// of a circle's radius at z, k|z|, so the gap fills it but an edge never zooms in without end.
+let close_half = min(1.3·k·abs(z), max(0.15·k·abs(z), 3·abs(nearest_distance)))
+let close_frame = circle(z, z + close_half)
+
+// The window's edge, on the grid.
+group window() {
+  segment window_bottom = (-window_x, -window_y), (window_x, -window_y) tag window
+  segment window_right = (window_x, -window_y), (window_x, window_y) tag window
+  segment window_top = (window_x, window_y), (-window_x, window_y) tag window
+  segment window_left = (-window_x, window_y), (-window_x, -window_y) tag window
+}
+
+// The cell's diagonal, which picks the half.
+group diagonal() {
+  segment diagonal = cell, across
+}
+
+// The grid's points m + nω out to 3 past its view, as the site's: enough that their circles fill
+// the spiral's view.
+let reach_x = grid_x + 3
+let rows = floor((grid_y + 3) / imag(omega))
+
+// The spiral's circles, behind what the spiral and the close-up show.
+group circles_behind() {
+  circles spiral_circles = circle(c, c + k·abs(c)) for n in -rows..rows, m in ceil(n / 2 - reach_x)..floor(n / 2 + reach_x) with c = spiral(grid(m, n))
+}
+
+// A grid polygon's image: each straight edge, carried into the spiral, where it curves.
+fn along(from, to, t) = spiral(from + (to - from)·t)
+group curved_cell() {
+  region cell_shape = along(cell, step_1, t) for t in 0..1, along(step_1, across, t) for t in 0..1, along(across, step_omega, t) for t in 0..1, along(step_omega, cell, t) for t in 0..1
+}
+
+// The three candidates, the nearest of them filled, and the circle about z out to its edge, which
+// touches it. The line toward its center is solid where it's outside it: the ray from z toward its
+// center meets it first there, and from inside it doesn't.
+group candidates() {
+  circles candidate_circles = circle(c, c + k·abs(c)) for corner in {cell, third, across} with c = spiral(corner)
+  curve nearest_circle = circle(nearest_center, nearest_center + k·abs(nearest_center))
+  dots candidate_centers = spiral(corner) for corner in {cell, third, across}
+  segment toward = z, nearest_center
+  let edge_point = intersect(ray(z, nearest_center), nearest_circle, 0)
+  segment gap = z, edge_point
+  curve reach = circle(z, z + abs(nearest_distance))
+}
+
+panel spiral "The spiral" {
+  viewport { fit: window_bottom window_right window_top window_left, pad: 0.04 }
+  use window() through spiral
+  use circles_behind()
+  use curved_cell()
+  region triangle = along(cell, third, t) for t in 0..1, along(third, across, t) for t in 0..1, along(across, cell, t) for t in 0..1
+  use diagonal() through spiral
+  use candidates()
+  dot z
+  handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))
+}
+
+panel grid "Unwrapped onto the grid" {
+  viewport { x: -grid_x..grid_x, y: -grid_y..grid_y }
+  region window_area = (-window_x, -window_y), (window_x, -window_y), (window_x, window_y), (-window_x, window_y)
+  use window()
+  region cell_shape = cell, step_1, across, step_omega
+  region triangle = cell, third, across
+  use diagonal()
+  dots grid_points = grid(m, n) for n in -rows..rows, m in ceil(n / 2 - reach_x)..floor(n / 2 + reach_x)
+  label name_zero = "0" at 0 away (-0.6, -1)
+  dot cell, third, across
+  dot nearest_corner
+  curve grid_pick = circle(grid_nearest, grid_nearest + 0.22)
+  dot w
+  handle w sets wx = pointer.x, wy = pointer.y
+}
+
+panel close "Close up on the pixel" {
+  viewport { fit: close_frame, pad: 0 }
+  use circles_behind()
+  use curved_cell()
+  use candidates()
+  dot z
+}

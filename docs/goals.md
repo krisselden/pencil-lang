@@ -99,18 +99,21 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
 4. **The move itself is tracked in `docs/migration.md`:** the order, what's done, and each of the site's 31 figures with the
    corpus figure that covers it and what Pencil lacks for it. **The Doyle series goes first** (Kris, 2026-11-14), in its own
    order, and the shader post's three GLSL figures stay GLSL, since that post is about writing a shader. Keyboard use comes
-   with the host, before the posts: handles a reader can tab to, and arrow keys. 13 figures are done (the shader
+   with the host, before the posts: handles a reader can tab to, and arrow keys. 14 figures are done (the shader
    post's `ScaledCopy`, `LogNearest` and `UnwrapMorph` on 2026-11-15, drawn on the site's demos page at 1633×919 and
    375×812, light and dark, the period post's `ArmColors` and `CameraLog` on 2026-11-24, with a color per instance in
    a collection, the shader post's `FloorCell` on 2026-11-29, one figure with its line over its grid, drawn in the
    playground at 1633×919 and 375×812 (793×617 and 339×264 of its 560×436), light and dark, with keys moving both
    handles, the touch post's `LimaconTangency` on 2026-11-30, its view refitting on k and not on a drag, drawn in the
    playground at 1633×919 and 375×812 (793×671 and 359×304 of its 520×440), light and dark, and the shader post's
-   `PowerViews` on 2026-11-30, its strip over a pair with z dragged in either, drawn in the playground at 1633×919 and
-   375×812 (734×699 and 324×309 of its 732×696.8) and with its narrow sheet on a phone (343×343 of 344×344.3), light and
-   dark), 4 are ports with what exists, 6 need one or two features, 5 need design and 3 stay. What most figures lack
+   `FollowPixel` on 2026-11-30, its close-up across both panels under them and following z, drawn in the playground at
+   1633×919 and 375×812 (738×699 and 279×264 of its 812×768.8) and on a bare element with its narrow sheet, light and
+   dark, and `PowerViews` on 2026-11-30, its strip over a pair with z dragged in either, drawn in the playground at
+   1633×919 and 375×812 (734×699 and 324×309 of its 732×696.8) and with its narrow sheet on a phone (343×343 of
+   344×344.3), light and
+   dark), 4 are ports with what exists, 5 need one or two features, 5 need design and 3 stay. What most figures lack
    is around the figure and not in it: arrow keys (12 figures), dragging a point in two dimensions (5, built 2026-11-18: a handle that sets two
-   params), Newton's steps as values (4) and panels of different sizes (3).
+   params), Newton's steps as values (4) and panels of different sizes (3, built 2026-11-30: a panel that spans columns).
 
 ### Questions
 

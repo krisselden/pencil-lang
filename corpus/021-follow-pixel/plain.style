@@ -1,0 +1,34 @@
+// The site's look: two panels side by side, 400 by 380, and the close-up under them across both,
+// at the site's 800 by 320 shape. The cell in the softer accent, the triangle and the candidates
+// in the accent, the nearest filled, and the grid's pick in red when it loses.
+style panels { columns: 2; gap: 12px; title: 26px }
+style panel { width: 400px; height: 380px }
+style panel.close { span: 2; height: 324.8px }
+
+style .window { stroke: muted; width: 1px; dash: 10px; gap: 8px }
+style window_area { fill: muted; fill_opacity: 0.06 }
+style spiral_circles { stroke: muted; width: 1px; opacity: 0.6 }
+style grid_points { fill: muted; radius: 2.5px; opacity: 0.7 }
+
+style cell_shape { stroke: accent_soft; width: 1.25px; fill: accent_soft; fill_opacity: 0.12 }
+// At the close-up's zoom the cell's fill would cover the gap.
+style cell_shape.close { fill: none }
+style triangle { stroke: none; fill: accent; fill_opacity: 0.22 }
+style diagonal { stroke: accent; width: 1.25px; dash: 10px; gap: 8px }
+
+style candidate_circles { stroke: accent; width: 1.5px }
+style nearest_circle { stroke: accent; width: 2.5px; fill_opacity: 0.25 }
+style nearest_circle::inside { fill: accent }
+style candidate_centers { fill: accent; radius: 2.5px }
+style toward { stroke: accent_soft; width: 1px; dash: 10px; gap: 8px }
+style gap { stroke: accent; width: 3px }
+style reach { stroke: accent; width: 1.5px }
+
+// On the grid, the three corners hollow, under the nearest filled, as 019-floor-cell draws them.
+style cell, third, across { fill: paper_color; stroke: accent; width: 1.5px; radius: 4.5px }
+style nearest_corner { fill: accent; radius: 6px }
+style grid_pick { stroke: red; width: 1.5px; dash: 10px; gap: 8px; show: pick_loses }
+
+// The handles, rings as the site draws them, and in the close-up z as a filled point.
+style w, z.spiral { fill: paper_color; stroke: accent; width: 4px; radius: 6px }
+style z.close { fill: accent; radius: 4px }

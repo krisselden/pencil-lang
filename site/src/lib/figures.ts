@@ -384,6 +384,27 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'follow-pixel',
+    tier: 'primary',
+    number: '021',
+    title: 'Following one pixel to its nearest circle',
+    about:
+      'Which circle of a Doyle spiral is nearest a pixel z? Unwrapped onto the flat grid, floor and one cross product with the cell’s diagonal pick the triangle the point is in, and only its three corners’ circles can hold it. Back in the spiral the same cell curves, and the real distance to each circle’s edge picks the nearest, which is filled. The corner nearest on the grid isn’t always it. Drag the pixel in either view, and the close-up follows it.',
+    label:
+      'Three panels: the Doyle spiral with a draggable pixel, its curved cell and triangle, and the three candidate circles with the nearest filled and a circle about the pixel reaching just to it; the same point on the flat triangular grid with its cell, diagonal and triangle; and under them a close-up that follows the pixel.',
+    folder: 'corpus/021-follow-pixel',
+    looks: [
+      {
+        pen: 'corpus/021-follow-pixel/follow-pixel.pen',
+        sheets: [THEME, 'corpus/021-follow-pixel/plain.style'],
+        narrow: ['corpus/021-follow-pixel/narrow.style'],
+        dark: [DARK],
+        playground: 'follow-pixel',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'power-views',
     tier: 'primary',
     number: '022',

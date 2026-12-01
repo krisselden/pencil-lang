@@ -54,6 +54,7 @@ const FIGURES = [
   ['018 camera log', 'corpus/018-camera-log/camera-log.pen', [['camera-log', [THEME, 'corpus/018-camera-log/plain.style']]]],
   ['019 floor cell', 'corpus/019-floor-cell/floor-cell.pen', [['floor-cell', [THEME, 'corpus/019-floor-cell/plain.style']]]],
   ['020 limaçon tangency', 'corpus/020-limacon-tangency/limacon-tangency.pen', [['limacon-tangency', [THEME, 'corpus/020-limacon-tangency/plain.style']]]],
+  ['021 follow a pixel', 'corpus/021-follow-pixel/follow-pixel.pen', [['follow-pixel', [THEME, 'corpus/021-follow-pixel/plain.style']]]],
   ['022 power views', 'corpus/022-power-views/power-views.pen', [['power-views', [THEME, 'corpus/022-power-views/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],

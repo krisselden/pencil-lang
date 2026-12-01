@@ -64,8 +64,9 @@ below can ship when it's done.
       in one plane, the line over the grid, so it needed no panels of different sizes (below).
    4. Panels of different sizes, which with the drag ports `FollowPixel` and `PowerViews`. **Built 2026-11-30:** a panel takes
       `span` columns, as CSS's `grid-column: span 2` (`language.md`, `decisions.md`), so a wide panel sits under two or over
-      them by where it comes in the document. Left: the two ports. **Done 2026-11-30:** `PowerViews` is `022-power-views`,
-      its strip over the pair, with z dragged by a handle in each view of the plane. Left: `FollowPixel`.
+      them by where it comes in the document. Left: the two ports. **Done 2026-11-30:** `FollowPixel` is
+      `021-follow-pixel`, its close-up across both panels under them, following z by a `fit` in a panel with no handle,
+      and `PowerViews` is `022-power-views`, its strip over the pair, with z dragged by a handle in each view of the plane.
    5. `ZoomLoop`, which needs design: a clock that doesn't loop, and a chart whose axis rescales. Its spiral half is a port.
 3. **`doyle-spiral-period`.** `LatticeMapping` and `RollTube` are done, and `ArmColors` comes from step 2. That leaves one port,
    `CameraLog`. It's the first post that can be all Pencil, and it can be done before the shader post's later steps. **Done
@@ -123,8 +124,8 @@ construction isn't ported.
 | Figure, point | Region | Handle |
 |---|---|---|
 | `FloorCell`, the free point | A rectangle in the plane (not a box in the lattice's coefficients) | `handle P sets px = pointer.x, py = pointer.y`, the rectangle as the two ranges. Done in `019-floor-cell`, a shorter rectangle (below) |
-| `FollowPixel`, w | A rectangle on the grid | The same |
-| `FollowPixel`, z | The rectangle's image in the spiral | `handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))`, with `fn to_grid` the log and the linear map back; the ranges keep w in the rectangle |
+| `FollowPixel`, w | A rectangle on the grid | The same. Done in `021-follow-pixel` |
+| `FollowPixel`, z | The rectangle's image in the spiral | `handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))`, with `fn to_grid` the log and the linear map back; the ranges keep w in the rectangle. Done in `021-follow-pixel` |
 | `PowerViews`, z (in two panels) | A rectangle with two disks taken out, about 0 (radius 0.25) and 1 (radius 0.1), pushed out along the radius | `fn out(p, c, r) = c + (p - c)·max(1, r/max(abs(p - c), 1e-12))`, and `zx = real(out(out(pointer, 0, 0.25), 1, 0.1))`, `zy` its `imag`; the rectangle as the ranges. Done in `022-power-views`, a handle in each view of the plane, and a pointer right on a center goes out along 1 (below) |
 | `CircumCot`, B | A segment of y = 1 | `handle B sets m = pointer.x`, with `m in 0.12..2.1` |
 | `CircumCot`, C | The circle about 0 through B, whose radius follows m | `handle C sets phi = atan2(pointer.y, pointer.x)` |
@@ -206,7 +207,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `MedianConstruction` | limacon | primary | Related: `lab/explainer/limacon/pedal.pen` | Nothing | Port |
 | `DoyleSpiral` (`doyle.glsl`) | doyle-spiral-shader | hero | Related: `007-lattice`'s spiral | Not being ported. It would lack coloring a field by which circle is nearest | Stays |
 | `ScaledCopy` | doyle-spiral-shader, doyle-spiral-touch | aside | Same: `014-scaled-copy` | Nothing | Done |
-| `FollowPixel` | doyle-spiral-shader | primary | Related: `007-lattice` | Panels of different sizes (built 2026-11-30) and two-dimensional drag (built 2026-11-18) | Port |
+| `FollowPixel` | doyle-spiral-shader | primary | Same: `021-follow-pixel` | Nothing | Done |
 | `gradient.glsl` | doyle-spiral-shader | aside | None | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `circle-distance.glsl` | doyle-spiral-shader | supporting | Related: `001-circle` with `bands.style` | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `SquareZ` | doyle-spiral-shader | aside | Same: `006-square` | Nothing | Done |
@@ -535,7 +536,8 @@ element's play hands back at the matching time, as `goals.md` describes.
   too; the eight circles are that image at whole n and touch their neighbors to 1e-12; time eases s from 0 to 1 over the glide
   (`crates/pencil-core/tests/corpus.rs`). `pencil check` agrees with the oracle to 1/255 at five times and three held s.
 
-**`FollowPixel`** (primary): three panels, two side by side and a wide one under them.
+**`FollowPixel`** (primary): done as `021-follow-pixel`, three panels: two of 400 × 380 side by side, and the close-up
+under them across both and the gap, 812 × 324.8.
 
 - **Draws:**
   - The spiral and the grid of `doyleMap(4, 12)`.
@@ -547,12 +549,78 @@ element's play hands back at the matching time, as `goals.md` describes.
 - **Reader:** drags w in a window on the grid, or z in the spiral (through the inverse map), with keys. Readout of the three
   distances.
 - **Pencil:**
-  - The map, its panels and `fit` on a computed circle exist (`007-lattice`).
-  - A region can't go through a map ("a group drawn through `f` can hold lets, functions, parametric curves, segments, dots, labels…"
-    *(tried)*), but a region can be bounded by arcs written in the spiral's coordinates directly.
-  - Which candidate wins is `min` in a style's `show` and `opacity`.
-- **Lacks:** nothing, since panels of different sizes were built on 2026-11-30 (`span`). Two-dimensional drag was built on 2026-11-18: w by
-  setting its two params, and z by the inverse map, each param by its own expression.
+  - The map and its `solve` are `007-lattice`'s, at p = 4 and q = 12, and the way back is written out:
+    `fn to_grid(z) = A·unskewed(ln(z)) / (2·π·i)`, with S undone as the linear map it is.
+  - w is two params in the site's window, `handle w sets wx = pointer.x, wy = pointer.y` on the grid, and
+    `handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))` in the spiral. The ranges keep w in the
+    window a coordinate at a time, as the site's clamp does. Each handle is in its own panel's block.
+  - The cell, its half and its corners are `019-floor-cell`'s `floor` steps and cross product. Which corner is least by a
+    measure, the first of any that tie, is one `fn pick`, used for the edge distance in the spiral and for the distance
+    to w on the grid.
+  - The window's edge and the diagonal are segments in groups, drawn on the grid and `through spiral`. The cell and the
+    triangle are regions, which can't go through a map, so in the spiral they're regions bounded by arcs written through
+    it, `fn along(from, to, t) = spiral(from + (to - from)·t)`, one arc to an edge.
+  - The candidates are a `circles` collection over a list of the three corners, and their centers a `dots` collection.
+    The nearest is drawn over them as a circle of its own, its inside filled.
+  - The solid part of the line toward the nearest center ends at `intersect(ray(z, nearest_center), nearest_circle, 0)`,
+    which doesn't exist from inside a circle, so it's drawn exactly when z is outside.
+  - The red ring's `show` is `pick_loses`, 1 when the grid's pick isn't the nearest and 0 when it is.
+  - The spiral's view fits the window's four edges through the map, with 4% around them, as the site's `fitView`. The
+    close-up's is `fit: close_frame, pad: 0`, a circle about z of three distances' radius, held between 0.15 and 1.3
+    of k|z|. A fit leaves out what a handle in its own panel sets, and the close-up has no handle, so it follows z wherever
+    either handle moves it. That needed nothing new.
+  - `narrow.style` for a phone, as `007`, `017` and `018` have: panels of 168 × 160 over a close-up of 344 × 137.6, so a
+    title fits its band, which at the wide sheet's 0.4× it doesn't.
+- **Differs from the site:**
+  - A readout's words can't change with a value, so where the site says `−0.09 (in), 0.11, 0.22 · grid’s pick wins`,
+    Pencil says `−0.09, 0.11, 0.22 · grid’s pick −0.09`: below 0 is inside, and the grid's pick wins when its distance is
+    the least. The numbers are set as mathematics, upright, which also keeps the box from cutting off the italic overhang of
+    a last digit, as it did in the label's own italic.
+  - The panels are 12 px apart, as the site's facets are, under 26 px bands for their titles, and the close-up is as wide
+    as both with the gap, so it keeps the site's 2.5 to 1.
+  - Every circle of the site's grid points is drawn, where the site leaves out those under 0.6% of the spiral's half-width,
+    or 0.5% of the close-up's height: a collection costs nothing for what's too small to see. All the grid's dots are
+    too, where the site keeps those in its view.
+  - The corners on the grid are drawn as in `019-floor-cell`, hollow with a 1.5 px rim, and the nearest filled at 6 px;
+    the site's points have a 3.5 px rim.
+  - The window's edge is four dashed segments, so its dashes start again at each corner, where the site's is one loop.
+  - The "0" on the grid settles off what's drawn, where the site's sits at a fixed offset.
+- **Checked** (`crates/pencil-core/tests/corpus.rs`), against the map worked out in the test from the site's own Newton's
+  method, `solveDoyleSkew` ported, whose μ, ν and k are `solve`'s to 1e-12:
+  - The 149 circles the spiral draws are the map's circles at the site's grid points, and each touches its six
+    neighbors, to a part in 10¹².
+  - Across a 43 × 39 sweep of the window, its edges and corners included, and at 12 places more (the site's start, a
+    cell's two edges and its diagonal, four grid points, and four where the grid's pick loses), to a part in 10¹² of |z|:
+    - z is c(w), the triangle is the cell ⌊a⌋ + ⌊b⌋ω and the half the shader's test picks, and it holds w.
+    - The three candidates are the map's circles at its corners, and each touches the other two.
+    - The filled one has the least |z − c| − k|c| of the three, the first of any that tie, and none of the 49 circles
+      about the cell has a nearer edge. Each corner is the nearest somewhere: 459, 613 and 617 times.
+    - The circle about z reaches just to the filled one's edge and touches it, from inside when z is in it (1554 times)
+      and from outside when it isn't (135). The solid line is drawn exactly when it isn't, from z to the filled one's
+      edge, as long as the distance, toward its center.
+    - The red ring is around the corner nearest w, and drawn exactly when that corner isn't the filled one's, 164 times.
+      Where two corners are as near w (82 times), it's around one of them, and the first where they tie exactly.
+  - The curved cell and triangle, sampled as a frame draws them, in the spiral and in the close-up, go back to their edges
+    on the grid at the same parameter by the test's own inverse, to 2e-15, edge by edge and corner to corner, and their
+    chords stray 0.05 px from the curve at most. The diagonal is the grid's. On the grid they're the corners.
+  - A drag at c(w) gives w back, to 2e-15, one past the window's image gives the inverse kept in the window, and on the
+    grid w is the pointer kept in the window. The spiral's and the grid's views don't move with w. The close-up's is
+    centered on z, three distances from it up and down within 0.15 and 1.3 of k|z|, at 2.5 to 1, and the circle about z
+    leaves 11.5% of its height at least. The spiral's view is within 4e-6 of its width of a fit of the window's whole
+    image, and 1.2e-5 of the site's from 61 points a side.
+  - At four places, each arrow key moves z and w the way it points, within 45°. At the window's corners, the two keys
+    that point out of it do nothing on the grid, and in the spiral, where the corner is turned, one or two do.
+  - The readout is the three distances, least first, and the grid's pick's, to two places.
+  - The panels sit as said, under either sheet.
+
+  `pencil check` agrees with the oracle to 1/255 in all three panels at eight w (the start, two corners of the window, a
+  cell's diagonal, a grid point and three where the grid's pick loses), light and dark, and at the start under the narrow
+  sheet. Drawn in the playground at 1633 ×
+  919 and 375 × 812 (738 × 699 and 279 × 264 of its 812 × 768.8), light and dark, where at 375 the top titles overflow
+  their bands, the playground having no narrow sheet; and on a bare `<pencil-figure controls>` with the site's sources,
+  782 × 740 and, with the narrow sheet, 343 × 345, to the site's 782 and 343 wide. A drag of z in the spiral and of w on
+  the grid, and the keys on each, moved w, and the close-up followed. A drag in the close-up does nothing: it has no
+  handle, as on the site.
 
 **`gradient.glsl`** and **`circle-distance.glsl`**: stay GLSL. See "The five shaders".
 
@@ -949,12 +1017,13 @@ replaced that.
 
 **Coverage today, of 31 sources:**
 
-- **Done: 13.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
-  `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency` and `PowerViews`, which are corpus figures.
+- **Done: 14.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
+  `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`, `FollowPixel` and `PowerViews`, which are corpus
+  figures.
 - **Port: 4.** Everything they need exists, and they aren't written yet: `circumcircle.glsl` (by extending `011`), `CircumCot`,
   `TriangleLayers` and `MedianConstruction`.
 - **One feature: 4.** `CircumcircleDemo`, `CircumNormals`, `NewtonLine` and `DoyleFlower`.
-- **Two features: 2.** `FollowPixel` and `DigitsChart`.
+- **Two features: 1.** `DigitsChart`.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
   `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. Since 2026-11-30,
   when that was built, they're ports too. The counts above are as of the inventory, but for what's been done since.
@@ -962,9 +1031,9 @@ replaced that.
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 12 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+**In the Doyle series,** which goes first: 23 sources. 13 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
 `BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`,
-`PowerViews`), 3 stay GLSL, 1 is a port since panels of different sizes were built on 2026-11-30 (`FollowPixel`), 2 need one
+`FollowPixel`, `PowerViews`), 3 stay GLSL, none is a port, 2 need one
 feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`,
 `NewtonDoyle`).
 
@@ -976,7 +1045,7 @@ is ported once this exists and nothing else does.
 | Keys: handles a reader can tab to, arrows that move them and step beats | 12 (listed under Keyboard) | 0 to draw, and all 12 to ship: no figure is ported without them (see Order) | Element, plus a nudge through the handle's inverse |
 | Dragging a point in two dimensions | 5: `CircumcircleDemo`, `CircumNormals`, `FloorCell`, `FollowPixel`, `PowerViews` | 3 | Language: **built 2026-11-18**, a handle that sets two params, each by its own expression in the pointer (see Order) |
 | Newton's steps as values (or derivatives a figure can name) | 4: `DoyleFlower`, `DigitsChart`, `NewtonDoyle`, `SkewSliders` | 1 | Language |
-| Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: **built 2026-11-30**, a panel that spans columns (see Order) |
+| Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: **built 2026-11-30**, a panel that spans columns (see Order). `FollowPixel` and `PowerViews` are done with it |
 | 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Design |
 | A fill that reads the pixel's position | 0, now that `gradient.glsl` and `circle-distance.glsl` stay GLSL | 0 | Style: not planned |
 | A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (maybe `ZoomLoop`, if its circles pass the cap) | 0 | Core and shader: not planned |
