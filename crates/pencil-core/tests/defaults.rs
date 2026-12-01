@@ -536,6 +536,18 @@ fn looks() -> Vec<(&'static str, Vec<&'static str>)> {
             vec![THEME, "corpus/020-limacon-tangency/plain.style"],
         ),
         (
+            "corpus/022-power-views/power-views.pen",
+            vec![THEME, "corpus/022-power-views/plain.style"],
+        ),
+        (
+            "corpus/022-power-views/power-views.pen",
+            vec![
+                THEME,
+                "corpus/022-power-views/plain.style",
+                "corpus/022-power-views/narrow.style",
+            ],
+        ),
+        (
             "lab/explainer/limacon.pen",
             vec![
                 THEME,

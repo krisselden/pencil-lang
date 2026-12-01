@@ -384,6 +384,27 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'power-views',
+    tier: 'primary',
+    number: '022',
+    title: 'The powers of z, three ways',
+    about:
+      'Each power of z = a + bi is built from the one before as a copies of it plus b copies of i times it, the same right triangle every step. Circles on the powers, of radius k|zⁿ|, touch their neighbors along the spiral zᵗ, whose tangent at 1 is log z. As log length and angle, the powers are evenly spaced on a straight line, each step log|z| across and arg z up, with the whole turns the plane wraps marked across. Drag z in either view of the plane, and change how many steps.',
+    label:
+      'Three views of the powers of z from z to the minus n to z to the n. A wide strip shows each power built from the last by a copies of it and b copies of i times it, as arrows. Below it, circles at the powers touching along a spiral, with the faint circles about 0 through them, z as a length and an angle, and log z as the tangent at 1; beside them, the same powers as a straight staircase in log length and angle.',
+    folder: 'corpus/022-power-views',
+    looks: [
+      {
+        pen: 'corpus/022-power-views/power-views.pen',
+        sheets: [THEME, 'corpus/022-power-views/plain.style'],
+        narrow: ['corpus/022-power-views/narrow.style'],
+        dark: [DARK],
+        playground: 'power-views',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

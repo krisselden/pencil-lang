@@ -64,7 +64,8 @@ below can ship when it's done.
       in one plane, the line over the grid, so it needed no panels of different sizes (below).
    4. Panels of different sizes, which with the drag ports `FollowPixel` and `PowerViews`. **Built 2026-11-30:** a panel takes
       `span` columns, as CSS's `grid-column: span 2` (`language.md`, `decisions.md`), so a wide panel sits under two or over
-      them by where it comes in the document. Left: the two ports.
+      them by where it comes in the document. Left: the two ports. **Done 2026-11-30:** `PowerViews` is `022-power-views`,
+      its strip over the pair, with z dragged by a handle in each view of the plane. Left: `FollowPixel`.
    5. `ZoomLoop`, which needs design: a clock that doesn't loop, and a chart whose axis rescales. Its spiral half is a port.
 3. **`doyle-spiral-period`.** `LatticeMapping` and `RollTube` are done, and `ArmColors` comes from step 2. That leaves one port,
    `CameraLog`. It's the first post that can be all Pencil, and it can be done before the shader post's later steps. **Done
@@ -124,7 +125,7 @@ construction isn't ported.
 | `FloorCell`, the free point | A rectangle in the plane (not a box in the lattice's coefficients) | `handle P sets px = pointer.x, py = pointer.y`, the rectangle as the two ranges. Done in `019-floor-cell`, a shorter rectangle (below) |
 | `FollowPixel`, w | A rectangle on the grid | The same |
 | `FollowPixel`, z | The rectangle's image in the spiral | `handle z sets wx = real(to_grid(pointer)), wy = imag(to_grid(pointer))`, with `fn to_grid` the log and the linear map back; the ranges keep w in the rectangle |
-| `PowerViews`, z (in two panels) | A rectangle with two disks taken out, about 0 (radius 0.25) and 1 (radius 0.1), pushed out along the radius | `fn out(p, c, r) = c + (p - c)·max(1, r/max(abs(p - c), 1e-12))`, and `zx = real(out(out(pointer, 0, 0.25), 1, 0.1))`, `zy` its `imag`; the rectangle as the ranges |
+| `PowerViews`, z (in two panels) | A rectangle with two disks taken out, about 0 (radius 0.25) and 1 (radius 0.1), pushed out along the radius | `fn out(p, c, r) = c + (p - c)·max(1, r/max(abs(p - c), 1e-12))`, and `zx = real(out(out(pointer, 0, 0.25), 1, 0.1))`, `zy` its `imag`; the rectangle as the ranges. Done in `022-power-views`, a handle in each view of the plane, and a pointer right on a center goes out along 1 (below) |
 | `CircumCot`, B | A segment of y = 1 | `handle B sets m = pointer.x`, with `m in 0.12..2.1` |
 | `CircumCot`, C | The circle about 0 through B, whose radius follows m | `handle C sets phi = atan2(pointer.y, pointer.x)` |
 | `LimaconTangency`, z | The limaçon, by the pointer's angle about 1 | `handle z sets angle = atan2(pointer.y, pointer.x - 1)`. Done in `020-limacon-tangency` |
@@ -143,7 +144,12 @@ What doesn't carry over, none of it a region:
   ranges after. They agree wherever the disks are clear of the rectangle's edges, as they are.
 - **`FollowPixel`'s z reads the log's angle,** which jumps by a turn on the negative real axis, so w jumps by the period
   there, in the blog as here.
-- **`PowerViews` drags z in two panels** of different sizes, which step 4 built on 2026-11-30.
+- **`PowerViews` drags z in two panels** of different sizes, which step 4 built on 2026-11-30. Done in `022-power-views`
+  with a handle in each.
+- **`PowerViews` leaves a pointer right on 0 at 0 in the blog,** where z has no log, so no power of it is drawn, and one
+  right on 1 at 1, where k and log z are 0: its push divides by the distance, or by 1 when that's 0. 0 is the middle of the
+  view of the circles, so a click can land right on it. `022-power-views` takes such a pointer out along 1, to 0.25
+  or 1.1: `fn radius(d) = d + max(0, 1e-12 - abs(d))` gives it a way out, and `out` scales `radius(p - c)`.
 - **`LogNearest`'s x stops at 0.72 in `015-log-nearest`,** and at e^−0.35 + 0.02 ≈ 0.7247 in the blog, so below 0.7247 the
   corpus lets x go 0.0047 further. Left as it is.
 
@@ -204,7 +210,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `gradient.glsl` | doyle-spiral-shader | aside | None | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `circle-distance.glsl` | doyle-spiral-shader | supporting | Related: `001-circle` with `bands.style` | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `SquareZ` | doyle-spiral-shader | aside | Same: `006-square` | Nothing | Done |
-| `PowerViews` | doyle-spiral-shader | primary | Related: `010-mobius` | Panels of different sizes (built 2026-11-30) and two-dimensional drag (built 2026-11-18) | Port |
+| `PowerViews` | doyle-spiral-shader | primary | Same: `022-power-views` | Nothing | Done |
 | `UnwrapMorph` | doyle-spiral-shader | primary | Same: `016-unwrap` | Nothing | Done |
 | `LogNearest` | doyle-spiral-shader | supporting | Same: `015-log-nearest` | Nothing | Done |
 | `FloorCell` | doyle-spiral-shader | supporting | Same: `019-floor-cell` | Nothing | Done |
@@ -424,6 +430,7 @@ A facet's formula is HTML in italics. Pencil's labels, themes' roles and panel f
   depending on the side of the chord. A label's text can't choose. Two labels with `show` in the sheet do it.
 - **Labels in a collection:**
   - `PowerViews`' "+1 turn", "−2 turns" lines and `ZoomLoop`'s minute ticks vary in number. `labels` isn't a statement *(tried)*.
+    `022-power-views` writes the twelve turn labels there can be, six each way, and its sheet shows those in view.
   - Where the count is fixed, writing each label works: axis numbers in `CircumcircleDemo` and `CircumNormals`.
 - **Exponent notation** in readouts is the page's. A label's `digits` writes fixed decimals only.
 - **Fixed screen size for right-angle marks** (`TriangleLayers`) and angle arcs at a pixel radius (`DoyleFlower`). `rightangle`'s
@@ -552,7 +559,7 @@ element's play hands back at the matching time, as `goals.md` describes.
 **`SquareZ`** (aside): done as `006-square`. The site builds each label from pieces measured one by one; Pencil's expressions
 replaced that.
 
-**`PowerViews`** (primary): three panels, a wide one over two.
+**`PowerViews`** (primary): done as `022-power-views`, three panels, a wide one over two, 732 × 696.8.
 
 - **Draws:**
   - The steps a·w and bi·w for each power w = zᵖ, p from −n to n.
@@ -561,13 +568,71 @@ replaced that.
   - The same steps in log space as a staircase, with lines at whole turns.
 - **Reader:** slider n (1–10). Drags z in either of two panels, with keys. Readout of z, |z|, arg z and the slope.
 - **Pencil:**
-  - Arrows per instance are a `curves` collection with `head`.
-  - `w^m` in a collection works (`010-mobius`).
-  - The first step's stronger color is a second collection.
-  - Log space refits to n with `fit`.
-  - The turn labels vary in number and would be written for the most there can be.
-- **Lacks:** nothing, since panels of different sizes were built on 2026-11-30 (`span`). Two-dimensional drag was built on 2026-11-18, and z by an inverse in each panel is
-  a handle in each.
+  - The strip is first in the document with `style panel.steps { span: 2 }`, over the site's two 360 × 340 panels 12 px
+    apart, and as tall as 2.5 makes it, 292.8. The views of the plane are the site's fixed windows, 2.6 either side of 0
+    across the pair and the strip as tall, so both are written from `let A = 340 / 360`, the panels' shape.
+  - zᵗ is `exp(t·log z)`, as in `014-scaled-copy`, so each power, the spiral and the steps are one `fn power(t)`.
+  - The steps are two `curves` collections, real parts and imaginary parts, each instance `for s in {1, -1}, j in (1 + s)
+    / 2..n - 1 with m = power(s), w = power(s·j)`: from w = zʲ toward zⁿ it multiplies by m = z, and from z⁻ʲ toward z⁻ⁿ by
+    1/z, real(m) copies of w and then imag(m) copies of i·w, as the site builds them. The first step, from 1 to z, is two
+    curves of its own, for its stronger color, rather than a second collection.
+  - An arrow whose length changes is a curve `t·v for t in 0..1` with `head: 14px; head_span: 5/6`, which holds its head to
+    half the arrow, as the site's `min(14, len/2)`. An `arrow` takes no `head_span`.
+  - The log view fits two corners the document works out with the site's `frameLog`, with no pad, so the turn lines and
+    their labels can reach its left edge. It has no handle, so it refits on a drag as the site's does. The turn lines are a
+    `curves` collection `for m in 1..turns` with `±`, and the labels are written for the six there can be each way, shown
+    in the sheet by `turns`.
+  - z is one handle in each view of the plane, `handle z sets zx = real(kept(pointer)), zy = imag(kept(pointer))`, from
+    one `group drag()`. The slope is where the log view's line crosses x = 1, an `intersect`, so it's absent when the line is
+    upright.
+  - `narrow.style` is the strip over the pair at a phone's size, 168 px panels, as `017-arm-colors` and `018-camera-log`
+    have, with the formulas left out.
+- **Differs from the site:**
+  - A pointer right on 0 or on 1 goes out of its disk along 1, where the site leaves z there (see "The blog's constrained
+    points").
+  - The readout writes `arg z = 41° = 0.72` where the site writes `41° (0.72)`, as mathematics rather than in a fixed
+    font, with a whole number whole and a part that rounds to 0 left out, `z = 0.25` and `z = i`. Where |z| is 1 the slope
+    readout is `—`, and the site's says Infinity.
+  - The strip's strokes, heads and points are as big as the pair's. The site draws the strip 850 units across in 732 px,
+    so its are 0.86 as big there.
+  - The labels' names, log and arg, are upright, as mathematics sets them, where the site sets all of them in its italic.
+  - The powers' names sit where the site's do, and the other labels settle off the lines, so `a`, `bi`, `|z|`, `arg z`,
+    `log z` and the turns can sit a few pixels from the site's places. A turn line at the very top of the log view, as at
+    |z| = 0.25 and n = 4, keeps its label in the panel, under it, where the site's is cut off.
+  - A key moves z a hundredth of the figure's shorter side, 0.117 in the strip and 0.101 in the pair at 1633 × 919, where
+    the site's moves it 0.1.
+  - On a phone the narrow sheet leaves the formulas out, and the element keeps the slider and the readout behind its menu.
+    The site wraps its titles onto two lines and shows both under the figure.
+  - The site leaves out circles under 0.0104 across, and the figure draws them, under the powers' points.
+- **Checked** (`crates/pencil-core/tests/corpus.rs`), at 11 values of z across its rectangle, its corner and the edges of
+  both disks, on the unit circle and on and near the negative real axis included, and at n = 1, 2, 4, 7 and 10, against
+  zᵖ by repeated multiplication, apart from the figure's exp:
+  - Each step from zᵖ is an arrow from 0 to real(m)·zᵖ and one from there to zᵖ⁺ˢ, square to zᵖ and |imag(m)|·|zᵖ| long,
+    and the steps reach every power from z⁻ⁿ to zⁿ once, 2n in all. The line joins the powers in order, and both views
+    of the plane draw them. To a part in 10¹² of 1 + |zᵖ|.
+  - The circle at zᵖ has radius k|zᵖ| and touches the next, its center k|zᵖ| + k|zᵖ⁺¹| from it; the faint circles are
+    about 0 through every power but 1, and the blue and green dots are each power's length and direction. To 10⁻¹².
+  - The spiral is zᵖ at each whole t from −n to n, every point it's drawn through is zᵗ, and its line passes within
+    0.044 px of each power in view (under 0.1 is asserted).
+  - Its velocity at 1, by a central difference on the figure's own curve, is log z to a part in 10⁸, along the tangent
+    line, and the arrow on it runs from 1 to 1 + log z.
+  - The log view's points are p·log z, the angle counting on and not wrapped, and exp takes them to zᵖ; each step's corner
+    is the log of |z|·zᵖ, and its blue and green dots and faint lines are the logs of the plane's. To 10⁻¹².
+  - The log view is the site's `frameLog` to 10⁻¹² of its width, for every z and n; the turn lines are every whole turn
+    in view and no other, as wide as the view, at most five in these cases and never a seventh anywhere; each shown label
+    is its line's, by the left edge, and the rest are hidden.
+  - A drag in either view, at 653 pointers across and past the rectangle and in and on both disks, is the site's
+    `clampZ`, to 10⁻⁹, but for a pointer right on a center; the same pointer in either view sets the same z; neither view
+    moves; the log view refits.
+  - Every arrow key moves z its way in both views, the two that would leave a corner of the rectangle do nothing, and Left
+    beside the disk about 0 stops z on its edge.
+  - The readout is z, |z|, arg z in degrees and radians, and the slope, worked out from z.
+
+  `pencil check` agrees with the oracle to 1/255 at six settings, n from 1 to 10 with z at the start, in each half plane,
+  at the corner and on the disk about 0, and under the dark sheet and the narrow one. Drawn beside the site's own figure
+  at 1633 × 919 and 375 × 812, light and dark: in the playground (734 × 699 and 324 × 309 of its 732 × 696.8), and on a
+  page with the element's controls and the narrow sheet below 600 px (960 × 914, and 343 × 343 of 344 × 344.3), with a
+  drag in each view, the keys on each handle and the slider.
 
 **`UnwrapMorph`** (primary): done as `016-unwrap`.
 
@@ -884,12 +949,12 @@ replaced that.
 
 **Coverage today, of 31 sources:**
 
-- **Done: 12.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
-  `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell` and `LimaconTangency`, which are corpus figures.
+- **Done: 13.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
+  `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency` and `PowerViews`, which are corpus figures.
 - **Port: 4.** Everything they need exists, and they aren't written yet: `circumcircle.glsl` (by extending `011`), `CircumCot`,
   `TriangleLayers` and `MedianConstruction`.
 - **One feature: 4.** `CircumcircleDemo`, `CircumNormals`, `NewtonLine` and `DoyleFlower`.
-- **Two features: 3.** `FollowPixel`, `PowerViews` and `DigitsChart`.
+- **Two features: 2.** `FollowPixel` and `DigitsChart`.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
   `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. Since 2026-11-30,
   when that was built, they're ports too. The counts above are as of the inventory, but for what's been done since.
@@ -897,9 +962,9 @@ replaced that.
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 11 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
-`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`),
-3 stay GLSL, 2 are ports since panels of different sizes were built on 2026-11-30 (`FollowPixel`, `PowerViews`), 2 need one
+**In the Doyle series,** which goes first: 23 sources. 12 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`,
+`PowerViews`), 3 stay GLSL, 1 is a port since panels of different sizes were built on 2026-11-30 (`FollowPixel`), 2 need one
 feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`,
 `NewtonDoyle`).
 

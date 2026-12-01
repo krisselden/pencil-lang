@@ -1,0 +1,1759 @@
+[
+  {
+    "beats": [],
+    "bindings": [
+      {
+        "expr": 4.0,
+        "id": "n"
+      },
+      {
+        "expr": 2.6,
+        "id": "X"
+      },
+      {
+        "expr": 0.94,
+        "id": "zx"
+      },
+      {
+        "expr": ["Divide",340.0,360.0],
+        "id": "A"
+      },
+      {
+        "expr": ["Multiply","X","A"],
+        "id": "Y"
+      },
+      {
+        "expr": 0.83,
+        "id": "zy"
+      },
+      {
+        "expr": 0.0,
+        "id": "zero"
+      },
+      {
+        "expr": 1.0,
+        "id": "one"
+      },
+      {
+        "expr": "zx",
+        "id": "z.x"
+      },
+      {
+        "expr": "zy",
+        "id": "z.y"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Ln",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]],
+        "id": "log_z.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],
+        "id": "log_z.y"
+      },
+      {
+        "expr": ["Divide",["Sqrt",["Add",["Power",["Subtract","z.x",1.0],2.0],["Power","z.y",2.0]]],["Add",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]],1.0]],
+        "id": "k"
+      },
+      {
+        "expr": ["Multiply",["Divide",["Multiply",2.0,"X"],360.0],20.0],
+        "id": "arc_radius"
+      },
+      {
+        "expr": "log_z.x",
+        "id": "run"
+      },
+      {
+        "expr": "log_z.y",
+        "id": "rise"
+      },
+      {
+        "expr": ["Multiply",1.2,["Max",["Multiply","n",["Max",["Abs","run"],["Divide",["Abs","rise"],"A"]]],0.3]],
+        "id": "half"
+      },
+      {
+        "expr": ["Multiply","A","half"],
+        "id": "tall"
+      },
+      {
+        "expr": ["Negate","half"],
+        "id": "log_low.x"
+      },
+      {
+        "expr": ["Negate","tall"],
+        "id": "log_low.y"
+      },
+      {
+        "expr": "half",
+        "id": "log_high.x"
+      },
+      {
+        "expr": "tall",
+        "id": "log_high.y"
+      },
+      {
+        "expr": ["Floor",["Divide","tall",["Multiply",2.0,"Pi"]]],
+        "id": "turns"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.y"
+      },
+      {
+        "expr": "at_one_across.y",
+        "id": "slope"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],"zero"],
+        "id": "real_axis.ax"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],0.0],
+        "id": "real_axis.ay"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],"one"],
+        "id": "real_axis.bx"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],0.0],
+        "id": "real_axis.by"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"zero"],
+        "id": "imag_axis.ax"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],
+        "id": "imag_axis.ay"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],
+        "id": "imag_axis.bx"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],
+        "id": "imag_axis.by"
+      },
+      {
+        "expr": "zero",
+        "id": "unit.x"
+      },
+      {
+        "expr": 0.0,
+        "id": "unit.y"
+      },
+      {
+        "expr": ["Sqrt",["Add",["Power",["Subtract","one","zero"],2.0],["Power",["Subtract",0.0,0.0],2.0]]],
+        "id": "unit.r"
+      }
+    ],
+    "doc": "power_views",
+    "duration": null,
+    "expressions": [],
+    "handles": [
+      {
+        "mark": "z",
+        "sets": [
+          {
+            "inverse": ["Add",["Multiply",["Max",1.0,["Divide",0.1,["Sqrt",["Add",["Power",["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]],["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]]],"one"],
+            "param": "zx"
+          },
+          {
+            "inverse": ["Multiply",["Max",1.0,["Divide",0.1,["Sqrt",["Add",["Power",["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]],["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"]],
+            "param": "zy"
+          }
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$z = {}$",
+          "values": [["Tuple","z.x","z.y"]]
+        },
+        "id": "say_z",
+        "tags": ["label","readout","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$|z| = {}$",
+          "values": [["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]
+        },
+        "id": "say_length",
+        "tags": ["label","readout","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$arg z = {}° = {}$",
+          "values": [["Multiply",["Sign",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],["Floor",["Add",["Abs",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],0.5]]],["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]]]
+        },
+        "id": "say_angle",
+        "tags": ["label","readout","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "slope $= arg z∕log|z| = {}$",
+          "values": ["slope"]
+        },
+        "id": "say_slope",
+        "tags": ["label","readout","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Add","real_axis.ax",["Multiply",["Divide",["Subtract","real_axis.bx","real_axis.ax"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],-100.0]],["Add","real_axis.ay",["Multiply",["Divide",["Subtract","real_axis.by","real_axis.ay"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],-100.0]]],[["Add","real_axis.ax",["Multiply",["Divide",["Subtract","real_axis.bx","real_axis.ax"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],100.0]],["Add","real_axis.ay",["Multiply",["Divide",["Subtract","real_axis.by","real_axis.ay"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],100.0]]]]
+        },
+        "id": "real_axis",
+        "tags": ["line","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Add","imag_axis.ax",["Multiply",["Divide",["Subtract","imag_axis.bx","imag_axis.ax"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],-100.0]],["Add","imag_axis.ay",["Multiply",["Divide",["Subtract","imag_axis.by","imag_axis.ay"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],-100.0]]],[["Add","imag_axis.ax",["Multiply",["Divide",["Subtract","imag_axis.bx","imag_axis.ax"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],100.0]],["Add","imag_axis.ay",["Multiply",["Divide",["Subtract","imag_axis.by","imag_axis.ay"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],100.0]]]]
+        },
+        "id": "imag_axis",
+        "tags": ["line","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "curvature": ["Divide",1.0,"unit.r"],
+          "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]],"unit.r"],
+          "grad": [["Divide",["Multiply",2.0,["Subtract","x","unit.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","unit.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]]],
+          "kind": "sdf",
+          "line": {
+            "point": [["Add","unit.x",["Multiply","unit.r",["Cos","t"]]],["Add","unit.y",["Multiply","unit.r",["Sin","t"]]]],
+            "range": [0.0,["Multiply",2.0,"Pi"]],
+            "var": "t"
+          },
+          "vars": ["x","y"]
+        },
+        "id": "unit",
+        "tags": ["circle","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Multiply","t","zx"],0.0],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "first_real",
+        "tags": ["curve","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": ["zx",["Multiply","t","zy"]],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "first_imag",
+        "tags": ["curve","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Multiply",["Multiply","t","m.x"],"w.x"],["Multiply",["Multiply","t","m.x"],"w.y"]],
+              "range": [0.0,1.0],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [0.0,1.0],
+              "var": "s.index"
+            },
+            {
+              "range": [["Divide",["Add",1.0,["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0]],2.0],["Subtract","n",1.0]],
+              "var": "j"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0],
+              "id": "s"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","s","log_z.x"]],["Cos",["Multiply","s","log_z.y"]]],
+              "id": "m.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","s","log_z.x"]],["Sin",["Multiply","s","log_z.y"]]],
+              "id": "m.y"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply",["Multiply","s","j"],"log_z.x"]],["Cos",["Multiply",["Multiply","s","j"],"log_z.y"]]],
+              "id": "w.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply",["Multiply","s","j"],"log_z.x"]],["Sin",["Multiply",["Multiply","s","j"],"log_z.y"]]],
+              "id": "w.y"
+            }
+          ]
+        },
+        "id": "real_steps",
+        "tags": ["curves","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Add",["Multiply","m.x","w.x"],["Negate",["Multiply",["Multiply","t","m.y"],"w.y"]]],["Add",["Multiply","m.x","w.y"],["Multiply",["Multiply","t","m.y"],"w.x"]]],
+              "range": [0.0,1.0],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [0.0,1.0],
+              "var": "s.index"
+            },
+            {
+              "range": [["Divide",["Add",1.0,["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0]],2.0],["Subtract","n",1.0]],
+              "var": "j"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0],
+              "id": "s"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","s","log_z.x"]],["Cos",["Multiply","s","log_z.y"]]],
+              "id": "m.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","s","log_z.x"]],["Sin",["Multiply","s","log_z.y"]]],
+              "id": "m.y"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply",["Multiply","s","j"],"log_z.x"]],["Cos",["Multiply",["Multiply","s","j"],"log_z.y"]]],
+              "id": "w.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply",["Multiply","s","j"],"log_z.x"]],["Sin",["Multiply",["Multiply","s","j"],"log_z.y"]]],
+              "id": "w.y"
+            }
+          ]
+        },
+        "id": "imag_steps",
+        "tags": ["curves","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Add",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],["Multiply","t",["Subtract",["Multiply",["Exp",["Multiply",["Add","p",1.0],"log_z.x"]],["Cos",["Multiply",["Add","p",1.0],"log_z.y"]]],["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]]]]],["Add",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],["Multiply","t",["Subtract",["Multiply",["Exp",["Multiply",["Add","p",1.0],"log_z.x"]],["Sin",["Multiply",["Add","p",1.0],"log_z.y"]]],["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]]]]]],
+              "range": [0.0,1.0],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],["Subtract","n",1.0]],
+              "var": "p"
+            }
+          ],
+          "with": []
+        },
+        "id": "chain_line",
+        "tags": ["curves","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],
+              "id": "self.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "power_dots",
+        "tags": ["dots","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["one",0.0],
+          "away": ["one",0.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$1$",
+          "values": []
+        },
+        "id": "name_one",
+        "tags": ["label","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Multiply",["Exp",["Multiply",2.0,"log_z.x"]],["Cos",["Multiply",2.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",2.0,"log_z.x"]],["Sin",["Multiply",2.0,"log_z.y"]]]],
+          "away": [["Multiply",["Exp",["Multiply",2.0,"log_z.x"]],["Cos",["Multiply",2.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",2.0,"log_z.x"]],["Sin",["Multiply",2.0,"log_z.y"]]]],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$z^2$",
+          "values": []
+        },
+        "id": "name_z_2",
+        "tags": ["label","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Multiply",["Exp",["Multiply",-1.0,"log_z.x"]],["Cos",["Multiply",-1.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",-1.0,"log_z.x"]],["Sin",["Multiply",-1.0,"log_z.y"]]]],
+          "away": [["Multiply",["Exp",["Multiply",-1.0,"log_z.x"]],["Cos",["Multiply",-1.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",-1.0,"log_z.x"]],["Sin",["Multiply",-1.0,"log_z.y"]]]],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$z^-1$",
+          "values": []
+        },
+        "id": "name_z_m1",
+        "tags": ["label","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Multiply",["Exp",["Multiply",-2.0,"log_z.x"]],["Cos",["Multiply",-2.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",-2.0,"log_z.x"]],["Sin",["Multiply",-2.0,"log_z.y"]]]],
+          "away": [["Multiply",["Exp",["Multiply",-2.0,"log_z.x"]],["Cos",["Multiply",-2.0,"log_z.y"]]],["Multiply",["Exp",["Multiply",-2.0,"log_z.x"]],["Sin",["Multiply",-2.0,"log_z.y"]]]],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$z^-2$",
+          "values": []
+        },
+        "id": "name_z_m2",
+        "tags": ["label","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["zx",0.0],
+          "away": [0.0,-1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$a$",
+          "values": []
+        },
+        "id": "name_a",
+        "tags": ["label","note","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["zx",["Divide","zy",2.0]],
+          "away": [1.0,0.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$bi$",
+          "values": []
+        },
+        "id": "name_bi",
+        "tags": ["label","note","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["z.x","z.y"],
+          "kind": "dot"
+        },
+        "id": "z",
+        "tags": ["dot","steps"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["z.x","z.y"],
+          "away": [1.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "z",
+          "values": []
+        },
+        "id": "name_z",
+        "tags": ["label","steps"]
+      }
+    ],
+    "params": [
+      {
+        "caption": "steps each way",
+        "id": "n",
+        "range": [1.0,10.0],
+        "step": 1.0
+      },
+      {
+        "id": "zx",
+        "range": [-2.4,2.4]
+      },
+      {
+        "id": "zy",
+        "range": [-2.2555555555555555,2.2555555555555555]
+      }
+    ],
+    "places": [],
+    "systems": [],
+    "viewport": {
+      "fit": 0,
+      "pad": 0.1,
+      "x": [-6.138888888888889,6.138888888888889],
+      "y": [-2.4555555555555557,2.4555555555555557]
+    }
+  },
+  {
+    "beats": [],
+    "bindings": [
+      {
+        "expr": 4.0,
+        "id": "n"
+      },
+      {
+        "expr": 2.6,
+        "id": "X"
+      },
+      {
+        "expr": 0.94,
+        "id": "zx"
+      },
+      {
+        "expr": ["Divide",340.0,360.0],
+        "id": "A"
+      },
+      {
+        "expr": ["Multiply","X","A"],
+        "id": "Y"
+      },
+      {
+        "expr": 0.83,
+        "id": "zy"
+      },
+      {
+        "expr": 0.0,
+        "id": "zero"
+      },
+      {
+        "expr": 1.0,
+        "id": "one"
+      },
+      {
+        "expr": "zx",
+        "id": "z.x"
+      },
+      {
+        "expr": "zy",
+        "id": "z.y"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Ln",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]],
+        "id": "log_z.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],
+        "id": "log_z.y"
+      },
+      {
+        "expr": ["Divide",["Sqrt",["Add",["Power",["Subtract","z.x",1.0],2.0],["Power","z.y",2.0]]],["Add",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]],1.0]],
+        "id": "k"
+      },
+      {
+        "expr": ["Multiply",["Divide",["Multiply",2.0,"X"],360.0],20.0],
+        "id": "arc_radius"
+      },
+      {
+        "expr": "log_z.x",
+        "id": "run"
+      },
+      {
+        "expr": "log_z.y",
+        "id": "rise"
+      },
+      {
+        "expr": ["Multiply",1.2,["Max",["Multiply","n",["Max",["Abs","run"],["Divide",["Abs","rise"],"A"]]],0.3]],
+        "id": "half"
+      },
+      {
+        "expr": ["Multiply","A","half"],
+        "id": "tall"
+      },
+      {
+        "expr": ["Negate","half"],
+        "id": "log_low.x"
+      },
+      {
+        "expr": ["Negate","tall"],
+        "id": "log_low.y"
+      },
+      {
+        "expr": "half",
+        "id": "log_high.x"
+      },
+      {
+        "expr": "tall",
+        "id": "log_high.y"
+      },
+      {
+        "expr": ["Floor",["Divide","tall",["Multiply",2.0,"Pi"]]],
+        "id": "turns"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.y"
+      },
+      {
+        "expr": "at_one_across.y",
+        "id": "slope"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],"zero"],
+        "id": "real_axis.ax"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],0.0],
+        "id": "real_axis.ay"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],"one"],
+        "id": "real_axis.bx"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract","one","zero"],["Subtract","one","zero"]],["Multiply",["Subtract",0.0,0.0],["Subtract",0.0,0.0]]],1e-12],0.0],
+        "id": "real_axis.by"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"zero"],
+        "id": "imag_axis.ax"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],
+        "id": "imag_axis.ay"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],
+        "id": "imag_axis.bx"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",0.0,"zero"],["Subtract",0.0,"zero"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],
+        "id": "imag_axis.by"
+      },
+      {
+        "expr": "zero",
+        "id": "unit.x"
+      },
+      {
+        "expr": 0.0,
+        "id": "unit.y"
+      },
+      {
+        "expr": ["Sqrt",["Add",["Power",["Subtract","one","zero"],2.0],["Power",["Subtract",0.0,0.0],2.0]]],
+        "id": "unit.r"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",["Add","log_z.x","one"],"one"],["Subtract",["Add","log_z.x","one"],"one"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"one"],
+        "id": "tangent.ax"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",["Add","log_z.x","one"],"one"],["Subtract",["Add","log_z.x","one"],"one"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0],
+        "id": "tangent.ay"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",["Add","log_z.x","one"],"one"],["Subtract",["Add","log_z.x","one"],"one"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],["Add","log_z.x","one"]],
+        "id": "tangent.bx"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",["Add","log_z.x","one"],"one"],["Subtract",["Add","log_z.x","one"],"one"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],
+        "id": "tangent.by"
+      }
+    ],
+    "doc": "power_views",
+    "duration": null,
+    "expressions": [],
+    "handles": [
+      {
+        "mark": "z",
+        "sets": [
+          {
+            "inverse": ["Add",["Multiply",["Max",1.0,["Divide",0.1,["Sqrt",["Add",["Power",["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]],["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]]],"one"],
+            "param": "zx"
+          },
+          {
+            "inverse": ["Multiply",["Max",1.0,["Divide",0.1,["Sqrt",["Add",["Power",["Add",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract",["Add",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]]],"zero"],"one"],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]]],2.0],["Power",["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"],2.0]]]]],["Multiply",["Max",1.0,["Divide",0.25,["Sqrt",["Add",["Power",["Add",["Subtract","pointer.x","zero"],["Max",0.0,["Subtract",1e-12,["Sqrt",["Add",["Power",["Subtract","pointer.x","zero"],2.0],["Power","pointer.y",2.0]]]]]],2.0],["Power","pointer.y",2.0]]]]],"pointer.y"]],
+            "param": "zy"
+          }
+        ]
+      }
+    ],
+    "marks": [
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$z = {}$",
+          "values": [["Tuple","z.x","z.y"]]
+        },
+        "id": "say_z",
+        "tags": ["label","readout","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$|z| = {}$",
+          "values": [["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]
+        },
+        "id": "say_length",
+        "tags": ["label","readout","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$arg z = {}° = {}$",
+          "values": [["Multiply",["Sign",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],["Floor",["Add",["Abs",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],0.5]]],["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]]]
+        },
+        "id": "say_angle",
+        "tags": ["label","readout","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "slope $= arg z∕log|z| = {}$",
+          "values": ["slope"]
+        },
+        "id": "say_slope",
+        "tags": ["label","readout","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Add","real_axis.ax",["Multiply",["Divide",["Subtract","real_axis.bx","real_axis.ax"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],-100.0]],["Add","real_axis.ay",["Multiply",["Divide",["Subtract","real_axis.by","real_axis.ay"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],-100.0]]],[["Add","real_axis.ax",["Multiply",["Divide",["Subtract","real_axis.bx","real_axis.ax"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],100.0]],["Add","real_axis.ay",["Multiply",["Divide",["Subtract","real_axis.by","real_axis.ay"],["Sqrt",["Add",["Power",["Subtract","real_axis.bx","real_axis.ax"],2.0],["Power",["Subtract","real_axis.by","real_axis.ay"],2.0]]]],100.0]]]]
+        },
+        "id": "real_axis",
+        "tags": ["line","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Add","imag_axis.ax",["Multiply",["Divide",["Subtract","imag_axis.bx","imag_axis.ax"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],-100.0]],["Add","imag_axis.ay",["Multiply",["Divide",["Subtract","imag_axis.by","imag_axis.ay"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],-100.0]]],[["Add","imag_axis.ax",["Multiply",["Divide",["Subtract","imag_axis.bx","imag_axis.ax"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],100.0]],["Add","imag_axis.ay",["Multiply",["Divide",["Subtract","imag_axis.by","imag_axis.ay"],["Sqrt",["Add",["Power",["Subtract","imag_axis.bx","imag_axis.ax"],2.0],["Power",["Subtract","imag_axis.by","imag_axis.ay"],2.0]]]],100.0]]]]
+        },
+        "id": "imag_axis",
+        "tags": ["line","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "curvature": ["Divide",1.0,"unit.r"],
+          "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]],"unit.r"],
+          "grad": [["Divide",["Multiply",2.0,["Subtract","x","unit.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","unit.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]]],
+          "kind": "sdf",
+          "line": {
+            "point": [["Add","unit.x",["Multiply","unit.r",["Cos","t"]]],["Add","unit.y",["Multiply","unit.r",["Sin","t"]]]],
+            "range": [0.0,["Multiply",2.0,"Pi"]],
+            "var": "t"
+          },
+          "vars": ["x","y"]
+        },
+        "id": "unit",
+        "tags": ["circle","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "circles": ["zero",0.0],
+            "r": ["Sqrt",["Add",["Power",["Subtract",["Sqrt",["Add",["Power",["Multiply",["Exp",["Multiply",["Multiply","self.sign","j"],"log_z.x"]],["Cos",["Multiply",["Multiply","self.sign","j"],"log_z.y"]]],2.0],["Power",["Multiply",["Exp",["Multiply",["Multiply","self.sign","j"],"log_z.x"]],["Sin",["Multiply",["Multiply","self.sign","j"],"log_z.y"]]],2.0]]],"zero"],2.0],["Power",["Subtract",0.0,0.0],2.0]]]
+          },
+          "vars": [
+            {
+              "range": [1.0,"n"],
+              "var": "j"
+            },
+            {
+              "range": [0.0,1.0],
+              "var": "self.sign.index"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","self.sign.index",0.5],-1.0,1.0],
+              "id": "self.sign"
+            }
+          ]
+        },
+        "id": "rings",
+        "tags": ["circles","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "circles": ["c.x","c.y"],
+            "r": ["Sqrt",["Add",["Power",["Subtract",["Add","c.x",["Multiply","k",["Sqrt",["Add",["Power","c.x",2.0],["Power","c.y",2.0]]]]],"c.x"],2.0],["Power",["Subtract","c.y","c.y"],2.0]]]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],
+              "id": "c.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],
+              "id": "c.y"
+            }
+          ]
+        },
+        "id": "chain_circles",
+        "tags": ["circles","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Multiply",["Exp",["Multiply","t","log_z.x"]],["Cos",["Multiply","t","log_z.y"]]],["Multiply",["Exp",["Multiply","t","log_z.x"]],["Sin",["Multiply","t","log_z.y"]]]],
+            "range": [["Negate","n"],"n"],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "spiral",
+        "tags": ["curve","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Multiply","t","z.x"],["Multiply","t","z.y"]],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "modulus",
+        "tags": ["curve","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Add","tangent.ax",["Multiply",["Divide",["Subtract","tangent.bx","tangent.ax"],["Sqrt",["Add",["Power",["Subtract","tangent.bx","tangent.ax"],2.0],["Power",["Subtract","tangent.by","tangent.ay"],2.0]]]],-100.0]],["Add","tangent.ay",["Multiply",["Divide",["Subtract","tangent.by","tangent.ay"],["Sqrt",["Add",["Power",["Subtract","tangent.bx","tangent.ax"],2.0],["Power",["Subtract","tangent.by","tangent.ay"],2.0]]]],-100.0]]],[["Add","tangent.ax",["Multiply",["Divide",["Subtract","tangent.bx","tangent.ax"],["Sqrt",["Add",["Power",["Subtract","tangent.bx","tangent.ax"],2.0],["Power",["Subtract","tangent.by","tangent.ay"],2.0]]]],100.0]],["Add","tangent.ay",["Multiply",["Divide",["Subtract","tangent.by","tangent.ay"],["Sqrt",["Add",["Power",["Subtract","tangent.bx","tangent.ax"],2.0],["Power",["Subtract","tangent.by","tangent.ay"],2.0]]]],100.0]]]]
+        },
+        "id": "tangent",
+        "tags": ["line","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Add",["Multiply","t","log_z.x"],"one"],["Multiply","t","log_z.y"]],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "log_step",
+        "tags": ["curve","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Multiply","arc_radius",["Multiply",["Exp",0.0],["Cos","t"]]],["Multiply","arc_radius",["Multiply",["Exp",0.0],["Sin","t"]]]],
+            "range": [0.0,["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]]],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "angle_arc",
+        "tags": ["curve","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Sqrt",["Add",["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],2.0],["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],2.0]]],
+              "id": "self.x"
+            },
+            {
+              "expr": 0.0,
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "lengths",
+        "tags": ["dots","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Divide",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],["Sqrt",["Add",["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],2.0],["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],2.0]]]],
+              "id": "self.x"
+            },
+            {
+              "expr": ["Divide",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],["Sqrt",["Add",["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],2.0],["Power",["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],2.0]]]],
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "directions",
+        "tags": ["dots","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Cos",["Multiply","p","log_z.y"]]],
+              "id": "self.x"
+            },
+            {
+              "expr": ["Multiply",["Exp",["Multiply","p","log_z.x"]],["Sin",["Multiply","p","log_z.y"]]],
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "power_dots",
+        "tags": ["dots","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Add","log_z.x","one"],"log_z.y"],
+          "away": [1.0,-1.75],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$log z$",
+          "values": []
+        },
+        "id": "log_name",
+        "tags": ["label","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Divide","z.x",2.0],["Divide","z.y",2.0]],
+          "away": [["Negate","z.y"],"z.x"],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$|z|$",
+          "values": []
+        },
+        "id": "modulus_name",
+        "tags": ["label","note","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["zero",0.0],
+          "away": [["Multiply",["Exp",0.0],["Cos",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],2.0]]],["Multiply",["Exp",0.0],["Sin",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],2.0]]]],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$arg z$",
+          "values": []
+        },
+        "id": "angle_name",
+        "tags": ["label","note","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["z.x","z.y"],
+          "kind": "dot"
+        },
+        "id": "z",
+        "tags": ["dot","chain"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["z.x","z.y"],
+          "away": [1.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "z",
+          "values": []
+        },
+        "id": "name_z",
+        "tags": ["label","chain"]
+      }
+    ],
+    "params": [
+      {
+        "caption": "steps each way",
+        "id": "n",
+        "range": [1.0,10.0],
+        "step": 1.0
+      },
+      {
+        "id": "zx",
+        "range": [-2.4,2.4]
+      },
+      {
+        "id": "zy",
+        "range": [-2.2555555555555555,2.2555555555555555]
+      }
+    ],
+    "places": [],
+    "systems": [],
+    "viewport": {
+      "fit": 0,
+      "pad": 0.1,
+      "x": [-2.6,2.6],
+      "y": [-2.4555555555555557,2.4555555555555557]
+    }
+  },
+  {
+    "beats": [],
+    "bindings": [
+      {
+        "expr": 4.0,
+        "id": "n"
+      },
+      {
+        "expr": 2.6,
+        "id": "X"
+      },
+      {
+        "expr": 0.94,
+        "id": "zx"
+      },
+      {
+        "expr": ["Divide",340.0,360.0],
+        "id": "A"
+      },
+      {
+        "expr": ["Multiply","X","A"],
+        "id": "Y"
+      },
+      {
+        "expr": 0.83,
+        "id": "zy"
+      },
+      {
+        "expr": 0.0,
+        "id": "zero"
+      },
+      {
+        "expr": 1.0,
+        "id": "one"
+      },
+      {
+        "expr": "zx",
+        "id": "z.x"
+      },
+      {
+        "expr": "zy",
+        "id": "z.y"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Ln",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]],
+        "id": "log_z.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],
+        "id": "log_z.y"
+      },
+      {
+        "expr": ["Divide",["Sqrt",["Add",["Power",["Subtract","z.x",1.0],2.0],["Power","z.y",2.0]]],["Add",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]],1.0]],
+        "id": "k"
+      },
+      {
+        "expr": ["Multiply",["Divide",["Multiply",2.0,"X"],360.0],20.0],
+        "id": "arc_radius"
+      },
+      {
+        "expr": "log_z.x",
+        "id": "run"
+      },
+      {
+        "expr": "log_z.y",
+        "id": "rise"
+      },
+      {
+        "expr": ["Multiply",1.2,["Max",["Multiply","n",["Max",["Abs","run"],["Divide",["Abs","rise"],"A"]]],0.3]],
+        "id": "half"
+      },
+      {
+        "expr": ["Multiply","A","half"],
+        "id": "tall"
+      },
+      {
+        "expr": ["Negate","half"],
+        "id": "log_low.x"
+      },
+      {
+        "expr": ["Negate","tall"],
+        "id": "log_low.y"
+      },
+      {
+        "expr": "half",
+        "id": "log_high.x"
+      },
+      {
+        "expr": "tall",
+        "id": "log_high.y"
+      },
+      {
+        "expr": ["Floor",["Divide","tall",["Multiply",2.0,"Pi"]]],
+        "id": "turns"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.x"
+      },
+      {
+        "expr": ["Where",["Subtract",["Power",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],2.0],["Multiply",1e-24,["Multiply",["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]]]],["Add",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]]]]]],["Add",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Divide",["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]],["Subtract",["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.x"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"zero"]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],1.0],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],0.0]]],["Multiply",["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],"log_z.y"],["Where",["Subtract",["Add",["Multiply",["Subtract","log_z.x","zero"],["Subtract","log_z.x","zero"]],["Multiply",["Subtract","log_z.y",0.0],["Subtract","log_z.y",0.0]]],1e-12],0.0]],["Subtract",["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"],["Where",["Subtract",["Add",["Multiply",["Subtract","one","one"],["Subtract","one","one"]],["Multiply",["Subtract",1.0,0.0],["Subtract",1.0,0.0]]],1e-12],"one"]]]]]]]],
+        "id": "at_one_across.y"
+      },
+      {
+        "expr": "at_one_across.y",
+        "id": "slope"
+      }
+    ],
+    "doc": "power_views",
+    "duration": null,
+    "expressions": [],
+    "handles": [],
+    "marks": [
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$z = {}$",
+          "values": [["Tuple","z.x","z.y"]]
+        },
+        "id": "say_z",
+        "tags": ["label","readout","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$|z| = {}$",
+          "values": [["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]
+        },
+        "id": "say_length",
+        "tags": ["label","readout","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "$arg z = {}° = {}$",
+          "values": [["Multiply",["Sign",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],["Floor",["Add",["Abs",["Divide",["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]],"Degrees"]],0.5]]],["Where",["Subtract",["Add",["Power","z.x",2.0],["Power","z.y",2.0]],1e-12],["Arctan2","z.y","z.x"]]]
+        },
+        "id": "say_angle",
+        "tags": ["label","readout","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "label",
+          "readout": true,
+          "text": "slope $= arg z∕log|z| = {}$",
+          "values": ["slope"]
+        },
+        "id": "say_slope",
+        "tags": ["label","readout","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Multiply",["Multiply","self.sign","j"],"run"],"t"],
+              "range": [["Negate","tall"],"tall"],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [1.0,"n"],
+              "var": "j"
+            },
+            {
+              "range": [0.0,1.0],
+              "var": "self.sign.index"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","self.sign.index",0.5],-1.0,1.0],
+              "id": "self.sign"
+            }
+          ]
+        },
+        "id": "log_rings",
+        "tags": ["curves","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Negate","half"],0.0],["half",0.0]]
+        },
+        "id": "log_real",
+        "tags": ["segment","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[0.0,["Negate","tall"]],[0.0,"tall"]]
+        },
+        "id": "log_imag",
+        "tags": ["segment","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": ["t",["Multiply","self.sign",["Multiply",["Multiply",2.0,"Pi"],"m"]]],
+              "range": [["Negate","half"],"half"],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [1.0,"turns"],
+              "var": "m"
+            },
+            {
+              "range": [0.0,1.0],
+              "var": "self.sign.index"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","self.sign.index",0.5],-1.0,1.0],
+              "id": "self.sign"
+            }
+          ]
+        },
+        "id": "turn_lines",
+        "tags": ["curves","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",2.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+1 turn",
+          "values": []
+        },
+        "id": "turn_up_1",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",4.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+2 turns",
+          "values": []
+        },
+        "id": "turn_up_2",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",6.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+3 turns",
+          "values": []
+        },
+        "id": "turn_up_3",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",8.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+4 turns",
+          "values": []
+        },
+        "id": "turn_up_4",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",10.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+5 turns",
+          "values": []
+        },
+        "id": "turn_up_5",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Multiply",12.0,"Pi"]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "+6 turns",
+          "values": []
+        },
+        "id": "turn_up_6",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",2.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−1 turn",
+          "values": []
+        },
+        "id": "turn_down_1",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",4.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−2 turns",
+          "values": []
+        },
+        "id": "turn_down_2",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",6.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−3 turns",
+          "values": []
+        },
+        "id": "turn_down_3",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",8.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−4 turns",
+          "values": []
+        },
+        "id": "turn_down_4",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",10.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−5 turns",
+          "values": []
+        },
+        "id": "turn_down_5",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Negate","half"],["Negate",["Multiply",12.0,"Pi"]]],
+          "away": [3.0,1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "−6 turns",
+          "values": []
+        },
+        "id": "turn_down_6",
+        "tags": ["label","tick","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "closed": false,
+          "kind": "polyline",
+          "points": [[["Multiply",["Negate","n"],"log_z.x"],["Multiply",["Negate","n"],"log_z.y"]],[["Multiply","n","log_z.x"],["Multiply","n","log_z.y"]]]
+        },
+        "id": "log_line",
+        "tags": ["segment","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": [["Multiply","t","run"],0.0],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "log_first_run",
+        "tags": ["curve","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "arc": {
+            "point": ["run",["Multiply","t","rise"]],
+            "range": [0.0,1.0],
+            "var": "t"
+          },
+          "kind": "parametric"
+        },
+        "id": "log_first_rise",
+        "tags": ["curve","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Add",["Multiply","p","log_z.x"],["Multiply","t","run"]],["Multiply","p","log_z.y"]],
+              "range": [0.0,1.0],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [0.0,1.0],
+              "var": "s.index"
+            },
+            {
+              "range": [1.0,["Subtract","n",["Divide",["Add",1.0,["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0]],2.0]]],
+              "var": "j"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0],
+              "id": "s"
+            },
+            {
+              "expr": ["Multiply","s","j"],
+              "id": "p"
+            }
+          ]
+        },
+        "id": "log_runs",
+        "tags": ["curves","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "curves": {
+              "point": [["Add",["Multiply","p","log_z.x"],"run"],["Add",["Multiply","p","log_z.y"],["Multiply","t","rise"]]],
+              "range": [0.0,1.0],
+              "var": "t"
+            }
+          },
+          "vars": [
+            {
+              "range": [0.0,1.0],
+              "var": "s.index"
+            },
+            {
+              "range": [1.0,["Subtract","n",["Divide",["Add",1.0,["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0]],2.0]]],
+              "var": "j"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["IfNonnegative",["Subtract","s.index",0.5],-1.0,1.0],
+              "id": "s"
+            },
+            {
+              "expr": ["Multiply","s","j"],
+              "id": "p"
+            }
+          ]
+        },
+        "id": "log_rises",
+        "tags": ["curves","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Multiply","p","run"],
+              "id": "self.x"
+            },
+            {
+              "expr": 0.0,
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "log_lengths",
+        "tags": ["dots","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": 0.0,
+              "id": "self.x"
+            },
+            {
+              "expr": ["Multiply","p","rise"],
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "log_angles",
+        "tags": ["dots","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "kind": "many",
+          "shape": {
+            "dots": ["self.x","self.y"]
+          },
+          "vars": [
+            {
+              "range": [["Negate","n"],"n"],
+              "var": "p"
+            }
+          ],
+          "with": [
+            {
+              "expr": ["Multiply","p","log_z.x"],
+              "id": "self.x"
+            },
+            {
+              "expr": ["Multiply","p","log_z.y"],
+              "id": "self.y"
+            }
+          ]
+        },
+        "id": "log_powers",
+        "tags": ["dots","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Divide","run",2.0],0.0],
+          "away": [0.0,-1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$log|z|$",
+          "values": []
+        },
+        "id": "log_run_name",
+        "tags": ["label","note","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["run",["Divide","rise",2.0]],
+          "away": [1.0,0.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$arg z$",
+          "values": []
+        },
+        "id": "log_rise_name",
+        "tags": ["label","note","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["log_z.x","log_z.y"],
+          "kind": "dot"
+        },
+        "id": "log_z",
+        "tags": ["dot","log_view"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["log_z.x","log_z.y"],
+          "away": [1.0,0.8],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "text": "$log z$",
+          "values": []
+        },
+        "id": "log_z_name",
+        "tags": ["label","log_view"]
+      }
+    ],
+    "params": [
+      {
+        "caption": "steps each way",
+        "id": "n",
+        "range": [1.0,10.0],
+        "step": 1.0
+      },
+      {
+        "id": "zx",
+        "range": [-2.4,2.4]
+      },
+      {
+        "id": "zy",
+        "range": [-2.2555555555555555,2.2555555555555555]
+      }
+    ],
+    "places": [],
+    "systems": [],
+    "viewport": {
+      "fit": 2,
+      "pad": 0.0,
+      "x": [-2.0,2.0],
+      "y": [-2.0,2.0]
+    }
+  }
+]

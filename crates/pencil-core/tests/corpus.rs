@@ -5247,3 +5247,903 @@ fn box_to_segment(c: C, half: [f64; 2], a: C, b: C) -> f64 {
         })
         .fold(f64::INFINITY, f64::min)
 }
+
+fn power_views_with(more: &[&str]) -> pencil_core::Composition {
+    let mut sheets = vec![
+        square_read("theme.style"),
+        square_read("022-power-views/plain.style"),
+    ];
+    sheets.extend(more.iter().map(|s| square_read(s)));
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(&square_read("022-power-views/power-views.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn power_views_ir_matches_golden() {
+    let composition = power_views_with(&[]);
+    let scenes: Vec<_> = composition
+        .panels
+        .iter()
+        .map(|p| p.figure.scene.to_json())
+        .collect();
+    let actual = golden_text(&serde_json::Value::Array(scenes));
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/022-power-views/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+fn power_inputs(n: f64, z: C) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: vec![
+            ("n".to_string(), n),
+            ("zx".to_string(), z[0]),
+            ("zy".to_string(), z[1]),
+        ],
+    }
+}
+
+/// z across its rectangle: the site's start, each quadrant, |z| above 1 and below, the corner
+/// where |z| is largest, the edge of the disk about 0 where it's smallest, the edge of the disk
+/// about 1 where log z is shortest, on the unit circle, where log|z| is 0, and on and near the
+/// negative real axis, where the angle is about a half turn and the most turns are in view.
+const POWER_ZS: [C; 11] = [
+    [0.94, 0.83],
+    [1.6, 1.1],
+    [-1.3, 0.4],
+    [0.3, -0.75],
+    [-0.5, -1.9],
+    [2.4, 2.6 * (340.0 / 360.0) - 0.2],
+    [0.25, 0.0],
+    [1.0, 0.1],
+    [0.0, 1.0],
+    [-1.0, 0.05],
+    [-1.0, 0.0],
+];
+/// n across its slider, both ends included.
+const POWER_NS: [f64; 5] = [1.0, 2.0, 4.0, 7.0, 10.0];
+
+/// zᵖ by repeated multiplication, or division for p below 0, apart from the figure's exp(p·log z).
+fn power_of(z: C, p: i64) -> C {
+    let mut w = [1.0, 0.0];
+    for _ in 0..p.abs() {
+        w = c_mul(w, z);
+    }
+    if p < 0 { c_div([1.0, 0.0], w) } else { w }
+}
+
+fn c_div(a: C, b: C) -> C {
+    let d = b[0] * b[0] + b[1] * b[1];
+    [
+        (a[0] * b[0] + a[1] * b[1]) / d,
+        (a[1] * b[0] - a[0] * b[1]) / d,
+    ]
+}
+
+fn c_abs(a: C) -> f64 {
+    a[0].hypot(a[1])
+}
+
+/// Within a part in 10¹² of how far the point is from 0, past 1: zᵖ reaches 10⁵ at n = 10.
+fn power_near(a: C, b: C) -> bool {
+    near(a, b, 1e-12 * (1.0 + c_abs(b)))
+}
+
+/// Every instance a collection draws this frame, each with its variables and `with` names set,
+/// and what it makes.
+fn instances(
+    figure: &pencil_core::Figure,
+    env: &pencil_core::eval::Env,
+    id: &str,
+) -> Vec<(
+    pencil_core::eval::Env,
+    Option<pencil_core::stroke::Instance>,
+)> {
+    use pencil_core::ir::Form;
+    let Form::Many { vars, lets, shape } = mark_form(figure, id) else {
+        panic!("`{id}` isn't a collection");
+    };
+    let mut out = Vec::new();
+    let mut local = env.clone();
+    let mut count = 0;
+    pencil_core::stroke::for_each(vars, &mut local, &mut count, &mut |env| {
+        let mut each = env.clone();
+        let made = pencil_core::stroke::instance(lets, shape, &mut each)?;
+        out.push((each, made));
+        Ok(())
+    })
+    .unwrap();
+    out
+}
+
+/// A curve's two ends, at its parameter's 0 and 1.
+fn ends_of(figure: &pencil_core::Figure, env: &pencil_core::eval::Env, id: &str) -> [C; 2] {
+    [0.0, 1.0].map(|t| arc_point(figure, env, id, t))
+}
+
+/// Each step is built from the last power, as the site builds it. Toward zⁿ, from w = zᵖ: an arrow
+/// from 0 to a·w, a copies of w along it, then one from there to zᵖ⁺¹, b copies of i·w, square to
+/// w. Toward z⁻ⁿ the same from 1/z = c + di: c·w, then on to zᵖ⁻¹. The first step, from 1, is drawn
+/// stronger, and between them every power from z⁻ⁿ to zⁿ is reached from the one before, once.
+/// The line joins the powers in order, and they're drawn in both views of the plane. All against
+/// zᵖ by repeated multiplication, to a part in 10¹².
+#[test]
+fn power_views_steps_build_each_power_from_the_last() {
+    use pencil_core::eval::frame_env;
+    let composition = power_views_with(&[]);
+    let steps = panel(&composition, "steps");
+    let chain = panel(&composition, "chain");
+    for z in POWER_ZS {
+        for n in POWER_NS {
+            let case = format!("z = {z:?}, n = {n}");
+            let inputs = power_inputs(n, z);
+            let env = frame_env(steps, &inputs).unwrap();
+            let ni = n as i64;
+            // The first step: a copies of 1, then b copies of i.
+            let [from, corner] = ends_of(steps, &env, "first_real");
+            assert!(near(from, [0.0, 0.0], 1e-15) && near(corner, [z[0], 0.0], 1e-15));
+            let [corner_again, to] = ends_of(steps, &env, "first_imag");
+            assert!(
+                near(corner_again, corner, 1e-15) && near(to, z, 1e-15),
+                "{case}"
+            );
+            // Each other step, its real part's arrow and its imaginary part's.
+            let mut reached = vec![(0i64, 1i64)];
+            let reals = instances(steps, &env, "real_steps");
+            let imags = instances(steps, &env, "imag_steps");
+            assert_eq!(reals.len(), imags.len(), "{case}");
+            for ((real_env, _), (imag_env, _)) in reals.iter().zip(&imags) {
+                let (s, j) = (real_env.get("s").unwrap(), real_env.get("j").unwrap());
+                assert_eq!(
+                    (s, j),
+                    (imag_env.get("s").unwrap(), imag_env.get("j").unwrap())
+                );
+                let (s, p) = (s as i64, (s * j) as i64);
+                let w = power_of(z, p);
+                let m = if s > 0 { z } else { c_div([1.0, 0.0], z) };
+                let [start, mid] = ends_of(steps, real_env, "real_steps");
+                let [mid_again, end] = ends_of(steps, imag_env, "imag_steps");
+                let want_mid = [m[0] * w[0], m[0] * w[1]];
+                assert!(near(start, [0.0, 0.0], 1e-15), "{case}, p = {p}");
+                assert!(power_near(mid, want_mid), "{case}, p = {p}: {mid:?}");
+                assert!(power_near(mid_again, want_mid), "{case}, p = {p}");
+                assert!(power_near(end, power_of(z, p + s)), "{case}, p = {p}");
+                // The imaginary part is square to w and imag(m) times as long.
+                let across = [end[0] - mid[0], end[1] - mid[1]];
+                let scale = c_abs(w) * c_abs(w) * (1.0 + c_abs(m));
+                assert!(
+                    (across[0] * w[0] + across[1] * w[1]).abs() < 1e-12 * scale,
+                    "{case}, p = {p}"
+                );
+                assert!(
+                    (c_abs(across) - m[1].abs() * c_abs(w)).abs() < 1e-12 * (1.0 + c_abs(w)),
+                    "{case}, p = {p}"
+                );
+                reached.push((p, s));
+            }
+            // Every step from 1 out to zⁿ and to z⁻ⁿ, once: 2n in all.
+            reached.sort();
+            let mut want: Vec<(i64, i64)> = (0..ni).map(|p| (p, 1)).collect();
+            want.extend((0..ni).map(|j| (-j, -1)));
+            want.sort();
+            assert_eq!(reached, want, "{case}");
+            // The line through the powers, in order.
+            let joins = instances(steps, &env, "chain_line");
+            assert_eq!(joins.len() as i64, 2 * ni, "{case}");
+            for (each, _) in &joins {
+                let p = each.get("p").unwrap() as i64;
+                let [a, b] = ends_of(steps, each, "chain_line");
+                assert!(power_near(a, power_of(z, p)), "{case}, p = {p}");
+                assert!(power_near(b, power_of(z, p + 1)), "{case}, p = {p}");
+            }
+            // The powers, in both views of the plane.
+            for figure in [steps, chain] {
+                let env = frame_env(figure, &inputs).unwrap();
+                let dots = instances(figure, &env, "power_dots");
+                assert_eq!(dots.len() as i64, 2 * ni + 1, "{case}");
+                for (each, made) in dots {
+                    let p = each.get("p").unwrap() as i64;
+                    let Some(pencil_core::stroke::Instance::Dot(at)) = made else {
+                        panic!("{case}: a dot");
+                    };
+                    assert!(power_near(at, power_of(z, p)), "{case}, p = {p}");
+                }
+            }
+        }
+    }
+}
+
+/// The circle at zᵖ has radius k|zᵖ| with k = |z − 1|/(|z| + 1), so each touches the next: their
+/// centers are |zᵖ|·|z − 1| apart, which is k|zᵖ| + k|zᵖ⁺¹|. Behind them, the faint circle about 0
+/// through each power but 1, the blue dot at its length on the real axis, and the green one at its
+/// direction on the unit circle. To a part in 10¹².
+#[test]
+fn power_views_circles_are_k_times_each_power_and_touch() {
+    use pencil_core::{eval::frame_env, stroke::Instance};
+    let composition = power_views_with(&[]);
+    let chain = panel(&composition, "chain");
+    for z in POWER_ZS {
+        for n in POWER_NS {
+            let case = format!("z = {z:?}, n = {n}");
+            let env = frame_env(chain, &power_inputs(n, z)).unwrap();
+            let ni = n as i64;
+            let k = (z[0] - 1.0).hypot(z[1]) / (c_abs(z) + 1.0);
+            let mut circles = Vec::new();
+            for (each, made) in instances(chain, &env, "chain_circles") {
+                let p = each.get("p").unwrap() as i64;
+                let Some(Instance::Circle(center, r)) = made else {
+                    panic!("{case}: a circle, not {made:?}");
+                };
+                let w = power_of(z, p);
+                assert!(power_near(center, w), "{case}, p = {p}");
+                assert!(
+                    (r - k * c_abs(w)).abs() < 1e-12 * (1.0 + c_abs(w)),
+                    "{case}, p = {p}"
+                );
+                circles.push((p, center, r));
+            }
+            assert_eq!(
+                circles.iter().map(|c| c.0).collect::<Vec<_>>(),
+                (-ni..=ni).collect::<Vec<_>>()
+            );
+            for pair in circles.windows(2) {
+                let ((_, a, ra), (p, b, rb)) = (pair[0], pair[1]);
+                let apart = (a[0] - b[0]).hypot(a[1] - b[1]);
+                assert!(
+                    (apart - (ra + rb)).abs() < 1e-12 * (1.0 + c_abs(b)),
+                    "{case}, p = {p}: {apart} for {}",
+                    ra + rb
+                );
+            }
+            // The faint circles about 0, through every power but 1.
+            let mut radii: Vec<f64> = instances(chain, &env, "rings")
+                .into_iter()
+                .map(|(_, made)| match made {
+                    Some(Instance::Circle(center, r)) => {
+                        assert!(near(center, [0.0, 0.0], 1e-15), "{case}");
+                        r
+                    }
+                    other => panic!("{case}: {other:?}"),
+                })
+                .collect();
+            let mut want: Vec<f64> = (-ni..=ni)
+                .filter(|p| *p != 0)
+                .map(|p| c_abs(power_of(z, p)))
+                .collect();
+            radii.sort_by(f64::total_cmp);
+            want.sort_by(f64::total_cmp);
+            assert_eq!(radii.len(), want.len(), "{case}");
+            for (got, want) in radii.iter().zip(&want) {
+                assert!((got - want).abs() < 1e-12 * (1.0 + want), "{case}");
+            }
+            // Each power's length on the real axis, and its direction on the unit circle.
+            let length = |w: C| [c_abs(w), 0.0];
+            let direction = |w: C| [w[0] / c_abs(w), w[1] / c_abs(w)];
+            for (id, of) in [
+                ("lengths", &length as &dyn Fn(C) -> C),
+                ("directions", &direction),
+            ] {
+                let dots = instances(chain, &env, id);
+                assert_eq!(dots.len() as i64, 2 * ni + 1, "{case}");
+                for (each, made) in dots {
+                    let p = each.get("p").unwrap() as i64;
+                    let Some(Instance::Dot(at)) = made else {
+                        panic!("{case}: a dot");
+                    };
+                    assert!(power_near(at, of(power_of(z, p))), "{case}, `{id}` {p}");
+                }
+            }
+        }
+    }
+}
+
+/// The spiral zᵗ = exp(t·log z) runs from z⁻ⁿ to zⁿ through every power between, at its whole t,
+/// and the line it's drawn as passes within a tenth of a pixel of each power in view. Every
+/// point it's drawn through is zᵗ at its t: |z|ᵗ long, at t·arg z.
+#[test]
+fn power_views_spiral_runs_through_every_power() {
+    use pencil_core::{eval::frame_env, frame::view_for, ir::Form, stroke::sample_arc};
+    let composition = power_views_with(&[]);
+    let chain = panel(&composition, "chain");
+    let Form::Parametric(arc) = mark_form(chain, "spiral") else {
+        panic!("the spiral is a parametric curve");
+    };
+    let (w, h) = (900, 850);
+    let mut worst: f64 = 0.0;
+    for z in POWER_ZS {
+        for n in POWER_NS {
+            let case = format!("z = {z:?}, n = {n}");
+            let inputs = power_inputs(n, z);
+            let env = frame_env(chain, &inputs).unwrap();
+            let ni = n as i64;
+            for p in -ni..=ni {
+                let at = arc_point(chain, &env, "spiral", p as f64);
+                assert!(power_near(at, power_of(z, p)), "{case}, p = {p}");
+            }
+            let view = view_for(chain, &inputs, w, h).unwrap();
+            let device = |q: C| {
+                [
+                    (q[0] - view.x[0]) / (view.x[1] - view.x[0]) * w as f64,
+                    (view.y[1] - q[1]) / (view.y[1] - view.y[0]) * h as f64,
+                ]
+            };
+            let sampled = sample_arc(arc, &env, &view, w, h).unwrap();
+            let (modulus, angle) = (c_abs(z).ln(), z[1].atan2(z[0]));
+            for (line, params) in sampled.pieces.iter().zip(&sampled.params) {
+                for (q, t) in line.iter().zip(params) {
+                    assert!((-n..=n).contains(t), "{case}: t = {t}");
+                    let want = [
+                        (t * modulus).exp() * (t * angle).cos(),
+                        (t * modulus).exp() * (t * angle).sin(),
+                    ];
+                    assert!(power_near(*q, want), "{case}, t = {t}");
+                }
+            }
+            for p in -ni..=ni {
+                let at = device(power_of(z, p));
+                if !(0.0..=w as f64).contains(&at[0]) || !(0.0..=h as f64).contains(&at[1]) {
+                    continue;
+                }
+                let nearest = sampled
+                    .pieces
+                    .iter()
+                    .flat_map(|line| line.windows(2))
+                    .map(|pair| {
+                        let [a, b] = [device(pair[0]), device(pair[1])];
+                        let d = [b[0] - a[0], b[1] - a[1]];
+                        let along = (((at[0] - a[0]) * d[0] + (at[1] - a[1]) * d[1])
+                            / (d[0] * d[0] + d[1] * d[1]).max(1e-300))
+                        .clamp(0.0, 1.0);
+                        (a[0] + along * d[0] - at[0]).hypot(a[1] + along * d[1] - at[1])
+                    })
+                    .fold(f64::INFINITY, f64::min);
+                worst = worst.max(nearest);
+            }
+        }
+    }
+    println!("the spiral's line passes {worst} px from a power at most");
+    assert!(worst < 0.1, "{worst} px");
+}
+
+/// zᵗ = exp(t·log z), so its velocity at t = 0, where it passes 1, is log z: the line through 1
+/// along log z is its tangent there, and the arrow on it runs from 1 to 1 + log z. Found by a
+/// central difference on the figure's own curve, to a part in 10⁸. And z as a length and an
+/// angle: the arrow from 0 to z, and the arc from the real axis to arg z.
+#[test]
+fn power_views_log_z_is_the_spirals_tangent_at_one() {
+    use pencil_core::{eval::frame_env, eval::real, ir::Form};
+    let composition = power_views_with(&[]);
+    let chain = panel(&composition, "chain");
+    for z in POWER_ZS {
+        let case = format!("z = {z:?}");
+        let env = frame_env(chain, &power_inputs(4.0, z)).unwrap();
+        let log_z = [c_abs(z).ln(), z[1].atan2(z[0])];
+        let h = 1e-5;
+        let [ahead, behind] = [h, -h].map(|t| arc_point(chain, &env, "spiral", t));
+        let velocity = [
+            (ahead[0] - behind[0]) / (2.0 * h),
+            (ahead[1] - behind[1]) / (2.0 * h),
+        ];
+        assert!(
+            near(arc_point(chain, &env, "spiral", 0.0), [1.0, 0.0], 1e-15),
+            "{case}"
+        );
+        assert!(
+            near(velocity, log_z, 1e-8 * c_abs(log_z)),
+            "{case}: {velocity:?}"
+        );
+        let [from, to] = ends_of(chain, &env, "log_step");
+        assert!(near(from, [1.0, 0.0], 1e-15), "{case}");
+        assert!(near(to, [1.0 + log_z[0], log_z[1]], 1e-14), "{case}");
+        // The tangent line: both of its ends on the line through 1 along log z, either side of 1.
+        let Form::Polyline { points, .. } = mark_form(chain, "tangent") else {
+            panic!("the tangent is a line");
+        };
+        let ends: Vec<C> = points
+            .iter()
+            .map(|q| [real(&q[0], &env).unwrap() - 1.0, real(&q[1], &env).unwrap()])
+            .collect();
+        for e in &ends {
+            let cross = e[0] * log_z[1] - e[1] * log_z[0];
+            assert!(cross.abs() < 1e-12 * c_abs(*e) * c_abs(log_z), "{case}");
+        }
+        let along: Vec<f64> = ends
+            .iter()
+            .map(|e| e[0] * log_z[0] + e[1] * log_z[1])
+            .collect();
+        assert!(
+            along[0] * along[1] < 0.0,
+            "{case}: the line runs both ways from 1"
+        );
+        // z as a length and an angle.
+        let [from, to] = ends_of(chain, &env, "modulus");
+        assert!(
+            near(from, [0.0, 0.0], 1e-15) && near(to, z, 1e-15),
+            "{case}"
+        );
+        let Form::Parametric(arc) = mark_form(chain, "angle_arc") else {
+            panic!("an arc");
+        };
+        let range = [0, 1].map(|i| real(&arc.range[i], &env).unwrap());
+        assert_eq!(range[0], 0.0);
+        assert!((range[1] - log_z[1]).abs() < 1e-15, "{case}");
+        let radius = env.get("arc_radius").unwrap();
+        for t in [0.0, 0.3, 0.5, 1.0].map(|f| f * log_z[1]) {
+            let q = arc_point(chain, &env, "angle_arc", t);
+            assert!(
+                near(q, [radius * t.cos(), radius * t.sin()], 1e-15),
+                "{case}"
+            );
+        }
+        // 20 px of the site's 360 across 5.2.
+        assert!((radius * 360.0 / 5.2 - 20.0).abs() < 1e-12);
+    }
+}
+
+/// The log view is the log of the steps: each power zᵖ at p·log z, its angle counting on past
+/// a half turn and not wrapped, and each step from it log|z| across, to the log of |z|·zᵖ, the
+/// point on zᵖ's ray as far out as zᵖ⁺¹, then arg z up to (p + 1)·log z. The first step is the
+/// stronger one. The blue dots are the logs of the plane's lengths, on the real axis, the green
+/// ones its directions, on the imaginary axis, and each faint circle's log is a vertical line at
+/// its log length. Against zᵖ by repeated multiplication, through exp, to a part in 10¹².
+#[test]
+fn power_views_log_space_is_the_log_of_the_steps() {
+    use pencil_core::{eval::frame_env, eval::real, ir::Form, stroke::Instance};
+    let composition = power_views_with(&[]);
+    let logs = panel(&composition, "log_view");
+    let chain = panel(&composition, "chain");
+    for z in POWER_ZS {
+        for n in POWER_NS {
+            let case = format!("z = {z:?}, n = {n}");
+            let env = frame_env(logs, &power_inputs(n, z)).unwrap();
+            let ni = n as i64;
+            let log_z = [c_abs(z).ln(), z[1].atan2(z[0])];
+            let at = |p: f64| [p * log_z[0], p * log_z[1]];
+            let log_near = |a: C, b: C| near(a, b, 1e-12 * (1.0 + c_abs(b)));
+            for (each, made) in instances(logs, &env, "log_powers") {
+                let p = each.get("p").unwrap();
+                let Some(Instance::Dot(q)) = made else {
+                    panic!("{case}: a dot")
+                };
+                assert!(log_near(q, at(p)), "{case}, p = {p}");
+                assert!(
+                    power_near(c_exp(q), power_of(z, p as i64)),
+                    "{case}, p = {p}"
+                );
+            }
+            let mut steps = vec![(
+                0.0,
+                ends_of(logs, &env, "log_first_run"),
+                ends_of(logs, &env, "log_first_rise"),
+            )];
+            let runs = instances(logs, &env, "log_runs");
+            let rises = instances(logs, &env, "log_rises");
+            assert_eq!(runs.len(), rises.len());
+            for ((run_env, _), (rise_env, _)) in runs.iter().zip(&rises) {
+                let p = run_env.get("p").unwrap();
+                assert_eq!(p, rise_env.get("p").unwrap());
+                steps.push((
+                    p,
+                    ends_of(logs, run_env, "log_runs"),
+                    ends_of(logs, rise_env, "log_rises"),
+                ));
+            }
+            let mut reached = Vec::new();
+            for (p, [from, corner], [corner_again, to]) in steps {
+                let case = format!("{case}, p = {p}");
+                assert!(log_near(from, at(p)), "{case}");
+                assert!(log_near(corner, [at(p)[0] + log_z[0], at(p)[1]]), "{case}");
+                assert!(log_near(corner_again, corner), "{case}");
+                assert!(log_near(to, at(p + 1.0)), "{case}");
+                // In the plane: |z|·zᵖ, on zᵖ's ray as far out as zᵖ⁺¹, then zᵖ⁺¹.
+                let w = power_of(z, p as i64);
+                assert!(
+                    power_near(c_exp(corner), [c_abs(z) * w[0], c_abs(z) * w[1]]),
+                    "{case}"
+                );
+                assert!(power_near(c_exp(to), power_of(z, p as i64 + 1)), "{case}");
+                reached.push(p as i64);
+            }
+            reached.sort();
+            assert_eq!(reached, (-ni..ni).collect::<Vec<_>>(), "{case}");
+            let Form::Polyline { points, .. } = mark_form(logs, "log_line") else {
+                panic!("a segment")
+            };
+            let [a, b] = [0, 1].map(|i| [0, 1].map(|j| real(&points[i][j], &env).unwrap()));
+            assert!(log_near(a, at(-n)) && log_near(b, at(n)), "{case}");
+            // The plane's lengths and directions, through log.
+            let chain_env = frame_env(chain, &power_inputs(n, z)).unwrap();
+            for (log_id, plane_id) in [("log_lengths", "lengths"), ("log_angles", "directions")] {
+                let logged = instances(logs, &env, log_id);
+                let plane = instances(chain, &chain_env, plane_id);
+                assert_eq!(logged.len(), plane.len());
+                for ((_, l), (_, q)) in logged.into_iter().zip(plane) {
+                    let (Some(Instance::Dot(l)), Some(Instance::Dot(q))) = (l, q) else {
+                        panic!("{case}: dots")
+                    };
+                    assert!(power_near(c_exp(l), q), "{case}, `{log_id}`");
+                }
+            }
+            // The faint lines at each power's log length but 1's, ±j·log|z|, the view's height.
+            let tall = env.get("tall").unwrap();
+            let mut xs: Vec<f64> = instances(logs, &env, "log_rings")
+                .iter()
+                .map(|(each, _)| {
+                    let [bottom, top] =
+                        [-tall, tall].map(|t| arc_point(logs, each, "log_rings", t));
+                    assert_eq!(bottom[0], top[0]);
+                    assert_eq!((bottom[1], top[1]), (-tall, tall));
+                    bottom[0]
+                })
+                .collect();
+            xs.sort_by(f64::total_cmp);
+            let mut want: Vec<f64> = (-ni..=ni)
+                .filter(|p| *p != 0)
+                .map(|p| c_abs(power_of(z, p)).ln())
+                .collect();
+            want.sort_by(f64::total_cmp);
+            assert_eq!(xs.len(), want.len());
+            for (x, want) in xs.iter().zip(want) {
+                assert!((x - want).abs() < 1e-12 * (1.0 + want.abs()), "{case}");
+            }
+        }
+    }
+}
+
+/// The log view refits to n and to z as the site's does: the line from z⁻ⁿ to zⁿ with a fifth of it
+/// again around, and at least 0.36 either side of 0, at the panel's shape, 360 by 340. The dashed
+/// lines across are at every whole turn in view and no others, as wide as the view, and each has
+/// its label, at the view's left edge above it; every other label is hidden. There are six turns
+/// at most each way, so the twelve labels written are enough: half the view is 1.2·n·|arg z| tall
+/// at most, 12π at n = 10 and arg z = π, or 1.2·n·|log|z|| times the shape, which is less: 15.7 at
+/// most, where |z| is 0.25.
+#[test]
+fn power_views_log_view_frames_the_line_and_marks_whole_turns() {
+    use pencil_core::{eval::frame_env, frame::prepare, frame::view_for};
+    use std::f64::consts::TAU;
+    let composition = power_views_with(&[]);
+    let logs = panel(&composition, "log_view");
+    let (w, h) = (900, 850);
+    let aspect = 340.0 / 360.0;
+    let mut most = 0;
+    let mut edge_labels = 0;
+    for z in POWER_ZS {
+        for n in POWER_NS {
+            let case = format!("z = {z:?}, n = {n}");
+            let inputs = power_inputs(n, z);
+            let env = frame_env(logs, &inputs).unwrap();
+            let (run, rise) = (c_abs(z).ln(), z[1].atan2(z[0]));
+            // The site's frameLog.
+            let half = (n * run).abs().max((n * rise).abs() / aspect).max(0.3) * 1.2;
+            let hy = half * aspect;
+            let view = view_for(logs, &inputs, w, h).unwrap();
+            for (got, want) in [view.x[0], view.x[1], view.y[0], view.y[1]]
+                .iter()
+                .zip([-half, half, -hy, hy])
+            {
+                assert!((got - want).abs() < 1e-12 * half, "{case}: {view:?}");
+            }
+            // The whole turns in view, both ways.
+            let turns: Vec<i64> = (1..=10).filter(|m| *m as f64 * TAU <= hy).collect();
+            most = most.max(turns.len());
+            let mut drawn: Vec<i64> = instances(logs, &env, "turn_lines")
+                .iter()
+                .map(|(each, _)| {
+                    let [left, right] =
+                        [-half, half].map(|t| arc_point(logs, each, "turn_lines", t));
+                    assert!((left[1] - right[1]).abs() < 1e-12, "{case}");
+                    assert!((left[0] - view.x[0]).abs() < 1e-12 * half, "{case}");
+                    assert!((right[0] - view.x[1]).abs() < 1e-12 * half, "{case}");
+                    let m = left[1] / TAU;
+                    assert!((m - m.round()).abs() < 1e-12, "{case}: {m}");
+                    m.round() as i64
+                })
+                .collect();
+            drawn.sort();
+            let mut want: Vec<i64> = turns.iter().flat_map(|m| [-m, *m]).collect();
+            want.sort();
+            assert_eq!(drawn, want, "{case}");
+            // Their labels, by the left edge, above their lines.
+            let frame = prepare(logs, &inputs, w, h, 1.0).unwrap();
+            let scale = w as f64 / (view.x[1] - view.x[0]);
+            for m in 1..=6i64 {
+                for (way, sign, sign_text) in [("up", 1, "+"), ("down", -1, "−")] {
+                    let id = format!("turn_{way}_{m}");
+                    let Some(label) = frame.labels.iter().find(|l| l.id == id) else {
+                        assert!(!turns.contains(&m), "{case}: `{id}` hidden");
+                        continue;
+                    };
+                    assert!(turns.contains(&m), "{case}: `{id}` shown");
+                    let plural = if m == 1 { "" } else { "s" };
+                    assert_eq!(label.text, format!("{sign_text}{m} turn{plural}"));
+                    let line = (view.y[1] - (sign * m) as f64 * TAU) * scale;
+                    assert!(
+                        label.x > 0.0 && label.x < 0.1 * w as f64,
+                        "{case}: `{id}` at {}",
+                        label.x
+                    );
+                    // Above its line, but for a line at the top of the view, where the label
+                    // stays in the panel, under it. The site's is cut off there.
+                    let room = line > 0.06 * h as f64;
+                    assert!(
+                        (label.y - line).abs() < 0.06 * h as f64 && (label.y < line || !room),
+                        "{case}: `{id}` at {} for {line}",
+                        label.y
+                    );
+                    edge_labels += usize::from(!room);
+                }
+            }
+        }
+    }
+    // Five turns each way at z = −1 + 0.05i and n = 10, the most a case here reaches. Only z = 0.25
+    // at n = 4 puts a turn right at the view's edge.
+    assert_eq!(most, 5);
+    println!("{edge_labels} labels with a line at the view's edge");
+    // Where the most can be, as far left as z goes, at the most steps: never a seventh.
+    let y_top = 2.6 * aspect - 0.2;
+    for z in [
+        [-1.0, 0.0],
+        [-2.4, 0.0],
+        [-0.25, 0.0],
+        [0.25, 0.0],
+        [2.4, y_top],
+        [-2.4, -y_top],
+    ] {
+        let env = frame_env(logs, &power_inputs(10.0, z)).unwrap();
+        let turns = env.get("turns").unwrap();
+        assert!(turns <= 6.0, "z = {z:?}: {turns}");
+    }
+}
+
+/// The site's clampZ: into the rectangle, then out of the disk about 0 of radius 0.25 and the disk
+/// about 1 of radius 0.1, along the radius. Written from the site, apart from the figure.
+fn site_clamp(p: C) -> C {
+    let (x_max, y_max) = (2.6 - 0.2, 2.6 * (340.0 / 360.0) - 0.2);
+    let mut q = [p[0].clamp(-x_max, x_max), p[1].clamp(-y_max, y_max)];
+    let r = q[0].hypot(q[1]);
+    if r < 0.25 {
+        let r = if r == 0.0 { 1.0 } else { r };
+        q = [q[0] / r * 0.25, q[1] / r * 0.25];
+    }
+    let d = (q[0] - 1.0).hypot(q[1]);
+    if d < 0.1 {
+        let d = if d == 0.0 { 1.0 } else { d };
+        q = [1.0 + (q[0] - 1.0) / d * 0.1, q[1] / d * 0.1];
+    }
+    q
+}
+
+/// Each view of the plane, with its handle, at 2.5 times its design size.
+fn plane_views(composition: &pencil_core::Composition) -> [(&pencil_core::Figure, u32, u32); 2] {
+    [
+        (panel(composition, "steps"), 1830, 732),
+        (panel(composition, "chain"), 900, 850),
+    ]
+}
+
+/// Pointers across the plane and past the rectangle, inside each disk and on its edge.
+fn drag_pointers() -> Vec<C> {
+    let mut out = Vec::new();
+    for i in 0..=24 {
+        for j in 0..=20 {
+            out.push([-3.0 + 6.0 * i as f64 / 24.0, -2.8 + 5.6 * j as f64 / 20.0]);
+        }
+    }
+    for k in 0..16 {
+        let a = k as f64 / 16.0 * std::f64::consts::TAU + 0.1;
+        for r in [0.01, 0.12, 0.2499, 0.25] {
+            out.push([r * a.cos(), r * a.sin()]);
+        }
+        for r in [0.01, 0.05, 0.0999, 0.1] {
+            out.push([1.0 + r * a.cos(), r * a.sin()]);
+        }
+    }
+    out
+}
+
+/// A drag in either view sets z to the site's clampZ of the pointer: kept in the rectangle 0.2
+/// inside the plane's view, and out of both disks, pushed along the radius, but for a pointer
+/// right on either center. To 1e-9, from device pixels and back. The pointers include both
+/// centers exactly, and the site's order, the rectangle before the disks, agrees with the
+/// figure's, the disks before the ranges, since the disks are clear of the rectangle's edges.
+#[test]
+fn power_views_drag_keeps_z_in_its_rectangle_and_out_of_both_disks() {
+    use pencil_core::frame::{drag_value, view_for};
+    let composition = power_views_with(&[]);
+    let start = power_inputs(4.0, [0.94, 0.83]);
+    let y_top = 2.6 * (340.0 / 360.0) - 0.2;
+    let get = |set: &[(String, f64)], name: &str| set.iter().find(|(n, _)| n == name).unwrap().1;
+    for (figure, w, h) in plane_views(&composition) {
+        let view = view_for(figure, &start, w, h).unwrap();
+        for pointer in drag_pointers() {
+            let dx = (pointer[0] - view.x[0]) / (view.x[1] - view.x[0]) * w as f64;
+            let dy = (view.y[1] - pointer[1]) / (view.y[1] - view.y[0]) * h as f64;
+            let set = drag_value(figure, &start, 0, w, h, dx, dy).unwrap();
+            assert_eq!(set.len(), 2);
+            let z = [get(&set, "zx"), get(&set, "zy")];
+            // The site leaves a pointer right on 0 at 0, where z has no log, and one right on 1
+            // at 1, where k is 0 and log z is 0. The figure takes each out along 1.
+            let want = match pointer {
+                [0.0, 0.0] => [0.25, 0.0],
+                [1.0, 0.0] => [1.1, 0.0],
+                _ => site_clamp(pointer),
+            };
+            assert!(near(z, want, 1e-9), "{pointer:?}: {z:?} for {want:?}");
+            assert!(
+                z[0].abs() <= 2.4 + 1e-12 && z[1].abs() <= y_top + 1e-12,
+                "{pointer:?}"
+            );
+            assert!(c_abs(z) >= 0.25 - 1e-12, "{pointer:?}: {z:?}");
+            assert!(
+                (z[0] - 1.0).hypot(z[1]) >= 0.1 - 1e-12,
+                "{pointer:?}: {z:?}"
+            );
+        }
+    }
+}
+
+/// z is dragged in either view of the plane, a handle in each, and a pointer at the same point of
+/// the plane in either sets the same z, to 1e-9. Neither view moves with z, and the log view,
+/// which has no handle, refits to it, as the site's does on every drag. The views of the plane
+/// are the site's: 2.6 either side of 0 across the pair's, and the strip as tall, 2.5 times as wide.
+#[test]
+fn power_views_a_drag_in_either_plane_sets_the_same_z() {
+    use pencil_core::frame::{drag_value, view_for};
+    let composition = power_views_with(&[]);
+    let info = composition.info();
+    assert_eq!(
+        info["handles"],
+        serde_json::json!([
+            { "panel": 0, "mark": "z", "params": ["zx", "zy"] },
+            { "panel": 1, "mark": "z", "params": ["zx", "zy"] },
+        ])
+    );
+    let start = power_inputs(4.0, [0.94, 0.83]);
+    let views = plane_views(&composition);
+    let logs = panel(&composition, "log_view");
+    for pointer in drag_pointers().into_iter().step_by(7) {
+        let set: Vec<Vec<(String, f64)>> = views
+            .iter()
+            .map(|(figure, w, h)| {
+                let view = view_for(figure, &start, *w, *h).unwrap();
+                let dx = (pointer[0] - view.x[0]) / (view.x[1] - view.x[0]) * *w as f64;
+                let dy = (view.y[1] - pointer[1]) / (view.y[1] - view.y[0]) * *h as f64;
+                drag_value(figure, &start, 0, *w, *h, dx, dy).unwrap()
+            })
+            .collect();
+        for ((a, x), (b, y)) in set[0].iter().zip(&set[1]) {
+            assert_eq!(a, b);
+            assert!((x - y).abs() < 1e-9, "{pointer:?}: {a} is {x} and {y}");
+        }
+        let z = [set[0][0].1, set[0][1].1];
+        let moved = power_inputs(4.0, z);
+        for (figure, w, h) in &views {
+            let before = view_for(figure, &start, *w, *h).unwrap();
+            let after = view_for(figure, &moved, *w, *h).unwrap();
+            assert_eq!((before.x, before.y), (after.x, after.y));
+        }
+        let (run, rise) = (c_abs(z).ln(), z[1].atan2(z[0]));
+        let half = (4.0 * run)
+            .abs()
+            .max((4.0 * rise).abs() / (340.0 / 360.0))
+            .max(0.3)
+            * 1.2;
+        let view = view_for(logs, &moved, 900, 850).unwrap();
+        assert!((view.x[1] - half).abs() < 1e-12 * half, "{pointer:?}");
+    }
+    let y = 2.6 * (340.0 / 360.0);
+    for ((figure, w, h), want) in views
+        .iter()
+        .zip([[-2.5 * y, 2.5 * y, -y, y], [-2.6, 2.6, -y, y]])
+    {
+        let view = view_for(figure, &start, *w, *h).unwrap();
+        let got = [view.x[0], view.x[1], view.y[0], view.y[1]];
+        for (got, want) in got.iter().zip(want) {
+            assert!((got - want).abs() < 1e-12, "{view:?}");
+        }
+    }
+}
+
+/// Arrow keys move z the way they point in either view, through the same handle, and at the
+/// rectangle's corners the two that would leave it do nothing. Next to the disk about 0, a key
+/// toward it stops z on its edge.
+#[test]
+fn power_views_keys_move_z_their_way() {
+    use pencil_core::frame::{handle_places, nudge_value};
+    let composition = power_views_with(&[]);
+    let y_top = 2.6 * (340.0 / 360.0) - 0.2;
+    let get = |set: &[(String, f64)], name: &str| set.iter().find(|(n, _)| n == name).unwrap().1;
+    for (figure, w, h) in plane_views(&composition) {
+        // A hundredth of the panel's shorter side.
+        let step = h.min(w) as f64 / 100.0;
+        let ways = [(-step, 0.0), (step, 0.0), (0.0, -step), (0.0, step)];
+        for (z, stuck) in [
+            ([0.94, 0.83], [false; 4]),
+            ([-1.3, 0.4], [false; 4]),
+            ([2.4, y_top], [false, true, true, false]),
+            ([-2.4, -y_top], [true, false, false, true]),
+        ] {
+            let at = power_inputs(4.0, z);
+            let from = handle_places(figure, &at, w, h).unwrap()[0].unwrap();
+            for ((dx, dy), stuck) in ways.into_iter().zip(stuck) {
+                let case = format!("z = {z:?} by ({dx}, {dy}), {w}×{h}");
+                let set = nudge_value(figure, &at, 0, w, h, dx, dy).unwrap().unwrap();
+                if stuck {
+                    assert!(set.is_empty(), "{case}: {set:?}");
+                    continue;
+                }
+                let moved = power_inputs(4.0, [get(&set, "zx"), get(&set, "zy")]);
+                let to = handle_places(figure, &moved, w, h).unwrap()[0].unwrap();
+                let along = ((to.0 - from.0) * dx + (to.1 - from.1) * dy) / step;
+                let across = ((to.0 - from.0) * dy - (to.1 - from.1) * dx).abs() / step;
+                assert!(
+                    (along - step).abs() < 1e-6 && across < 1e-6,
+                    "{case}: {along}, {across}"
+                );
+            }
+        }
+        // Just right of the disk about 0, Left stops z on its edge.
+        let at = power_inputs(4.0, [0.27, 0.0]);
+        let set = nudge_value(figure, &at, 0, w, h, -step, 0.0)
+            .unwrap()
+            .unwrap();
+        let z = [get(&set, "zx"), get(&set, "zy")];
+        assert!(near(z, [0.25, 0.0], 1e-12), "{w}×{h}: {z:?}");
+    }
+}
+
+/// The readout says z, |z|, arg z in degrees and in radians, and the line's slope in the log
+/// view, arg z / log|z|, each to two places as the site writes them, worked out here from z.
+/// Where |z| is 1 the line is upright and has no slope, and the readout is `—`, where the site
+/// says Infinity.
+#[test]
+fn power_views_readout_says_z_its_length_angle_and_slope() {
+    use pencil_core::terms::Estimate;
+    let composition = power_views_with(&[]);
+    let two = |v: f64| {
+        let text = if (v - v.round()).abs() < 1e-9 {
+            // 0, not −0.
+            format!("{}", v.round() + 0.0)
+        } else {
+            format!("{v:.2}")
+        };
+        text.replace('-', "−")
+    };
+    for z in POWER_ZS {
+        let said = composition
+            .readouts(&power_inputs(4.0, z), &Estimate)
+            .unwrap();
+        let texts: Vec<&str> = said.iter().map(|r| r.text.as_str()).collect();
+        let (length, angle) = (c_abs(z), z[1].atan2(z[0]));
+        let complex = match (z[0], z[1]) {
+            (x, y) if y.abs() < 0.005 => two(x),
+            (x, 1.0) if x.abs() < 0.005 => "i".to_string(),
+            (x, y) if x.abs() < 0.005 => format!("{}i", two(y)),
+            (x, y) if y < 0.0 => format!("{} − {}i", two(x), two(-y)),
+            (x, y) => format!("{} + {}i", two(x), two(y)),
+        };
+        let slope = angle / length.ln();
+        let slope = if slope.is_finite() {
+            format!("slope $= arg z∕log|z| = {}$", two(slope))
+        } else {
+            "—".to_string()
+        };
+        assert_eq!(
+            texts,
+            [
+                format!("$z = {complex}$"),
+                format!("$|z| = {}$", two(length)),
+                format!(
+                    "$arg z = {}° = {}$",
+                    two(angle.to_degrees().round()),
+                    two(angle)
+                ),
+                slope,
+            ],
+            "z = {z:?}"
+        );
+    }
+}
