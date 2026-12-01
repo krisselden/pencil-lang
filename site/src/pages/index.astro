@@ -30,13 +30,15 @@ const [plainCircle, bandedCircle] = circle.looks;
           <a href={REPO}>GitHub</a>
         </div>
       </div>
+      <!-- The caption comes first and is shown under the figure, so it's on the page before the figure's
+           script: the text beside it is centered on the figure and its caption from the first paint. -->
       <figure class="plate" style="margin: 0">
-        <Figure id="hero" looks={glowing} label={hearts.label} controls={false} priority />
         <figcaption>
           Two hearts in bipolar coordinates, over the two families of circles the coordinates are made of.
           The sheet makes each line a light that glows by its distance, and they add where they cross, which is why
           the crossings and the foci burn white. <a href="/demos/#hearts">The document</a> has no colors in it.
         </figcaption>
+        <Figure id="hero" looks={glowing} label={hearts.label} controls={false} priority />
       </figure>
     </section>
 
@@ -54,11 +56,11 @@ const [plainCircle, bandedCircle] = circle.looks;
         <Source path={plainCircle.pen} />
       </div>
       <div class="example">
-        <div class="look">
+        <div>
           <Figure id="circle-plain" looks={[plainCircle]} label={circle.label} controls={false} />
           <Source path={plainCircle.sheets[0]} />
         </div>
-        <div class="look">
+        <div>
           <Figure id="circle-bands" looks={[bandedCircle]} label={`${circle.label} Its sides are banded by their distance from it.`} controls={false} />
           <Source path={bandedCircle.sheets[0]} />
         </div>

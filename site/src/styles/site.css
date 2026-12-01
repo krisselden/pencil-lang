@@ -200,6 +200,8 @@ pencil-controls::part(play) { min-width: 4.5rem; }
 .hero h1 .hearts { flex: none; width: 1.75em; height: 1.75em; }
 .hero .lede { margin-bottom: 1.25rem; }
 .hero figcaption, .plate figcaption { font: 0.875rem/1.45 var(--font-ui); color: var(--muted); margin-top: 0.5rem; }
+.plate { display: flex; flex-direction: column; }
+.plate > figcaption { order: 1; }
 .actions { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; font-family: var(--font-ui); font-size: 0.9375rem; margin-top: 1.5rem; }
 .actions a.primary { color: var(--paper); background: var(--ink); text-decoration: none; padding: 0.5rem 0.875rem; border-radius: 4px; }
 .actions a.primary:hover { opacity: 0.9; }
