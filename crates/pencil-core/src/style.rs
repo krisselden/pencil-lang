@@ -68,7 +68,9 @@ pub const PROPERTIES: [&str; 28] = [
     "kind",
 ];
 /// What `style panel` takes: a panel's size and pad, and its frame.
-pub const PANEL_PROPERTIES: [&str; 6] = ["width", "height", "pad", "stroke", "border", "radius"];
+pub const PANEL_PROPERTIES: [&str; 7] = [
+    "width", "height", "span", "pad", "stroke", "border", "radius",
+];
 pub const COLORS: [&str; 2] = ["white", "black"];
 /// The tags that say what kind of mark something is.
 const MARK_TYPES: [&str; 15] = [
@@ -374,6 +376,8 @@ pub struct PanelStyle {
     pub title: Option<Expr>,
     pub width: Option<Expr>,
     pub height: Option<Expr>,
+    /// How many columns a panel takes. Its `width` is each column's.
+    pub span: Option<Expr>,
     pub pad: Option<Expr>,
     /// The reader's text size where there's no page to say, as in a video, in design pixels.
     pub em: Option<Expr>,
@@ -1006,6 +1010,9 @@ pub fn resolve_keeping(
                             }
                         };
                         set_layout(prop, value, prop != "columns", slot).map_err(&at)?;
+                        if prop == "columns" {
+                            whole_columns(prop, value).map_err(&at)?;
+                        }
                     }
                     continue;
                 }
@@ -1044,8 +1051,14 @@ pub fn resolve_keeping(
                                     "a figure without panels is sized by `style figure {{ {prop} }}`, not `style panel`"
                                 )));
                             }
+                            "span" if panel.is_none() => {
+                                return Err(at(
+                                    "a figure without panels has no columns for `span`".into(),
+                                ));
+                            }
                             "width" => &mut styled.panels.width,
                             "height" => &mut styled.panels.height,
+                            "span" => &mut styled.panels.span,
                             "pad" => &mut styled.panels.pad,
                             "border" => &mut styled.panels.border,
                             "radius" => &mut styled.panels.radius,
@@ -1067,11 +1080,12 @@ pub fn resolve_keeping(
                                 continue;
                             }
                             other => {
-                                // A figure without panels takes no size here.
+                                // A figure without panels takes no size or span here.
                                 let taken: Vec<String> = PANEL_PROPERTIES
                                     .iter()
                                     .filter(|p| {
-                                        panel.is_some() || !matches!(**p, "width" | "height")
+                                        panel.is_some()
+                                            || !matches!(**p, "width" | "height" | "span")
                                     })
                                     .map(|p| format!("`{p}`"))
                                     .collect();
@@ -1090,8 +1104,14 @@ pub fn resolve_keeping(
                         // Nothing needs no unit: `border: 0` is no frame, and `radius: 0` square.
                         let nothing = matches!(prop.as_str(), "border" | "radius")
                             && matches!(value, Expr::Num(n) if *n == 0.0);
-                        let unit = prop != "pad" && !nothing;
+                        if prop == "span" && has_head(value, "Pixels") {
+                            return Err(at("`span` is how many columns, with no unit".into()));
+                        }
+                        let unit = !matches!(prop.as_str(), "pad" | "span") && !nothing;
                         set_layout(prop, value, unit, slot).map_err(&at)?;
+                        if prop == "span" {
+                            whole_columns(prop, value).map_err(&at)?;
+                        }
                     }
                     continue;
                 }
@@ -1463,6 +1483,17 @@ fn last_let(sheets: &[Document], name: &str) -> Option<(usize, usize)> {
         }
     }
     found
+}
+
+/// `columns` and `span` count columns, so each is a whole number, 1 or more.
+fn whole_columns(prop: &str, value: &Expr) -> Result<(), String> {
+    let n = crate::compile::constant(value, "a panel's layout").map_err(|e| e.message)?;
+    if n < 1.0 || n.fract() != 0.0 {
+        return Err(format!(
+            "`{prop}` is how many columns, a whole number, 1 or more, not {n}"
+        ));
+    }
+    Ok(())
 }
 
 /// A layout value is one number that holds for the whole figure, so it can't read a param.

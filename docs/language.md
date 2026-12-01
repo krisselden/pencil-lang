@@ -917,16 +917,27 @@ so nothing is drawn as something it isn't.
 | `paper`, and `style panel`'s `stroke`, `border` and `radius` | Each panel's ground, a rect in its paper with the `radius` for its corners, and its frame, a rect inside its edge stroked as wide as its `border`. A panel with round corners cuts what runs past them. Around the panels nothing is drawn, so the SVG is clear there. |
 
 **A figure's size is a sheet's, and so is how panels are laid out.** These values hold for the whole figure, so they can't read a
-param, and a rule for a panel that doesn't exist is a mistake. All panels have to be one size, for now.
+param, and a rule for a panel that doesn't exist is a mistake.
+
+**Panels flow in the document's order into `columns`,** a row at a time, as a CSS grid's items do, and a panel can span
+columns. A column's panels share its width, and a row's share its height, but the rows and columns can differ. So a wide panel
+goes under two narrower ones, or over them, by where it comes in the document:
+
+```
+style panels { columns: 2; gap: 12px; title: 24px }
+style panel { width: 400px; height: 380px }
+style panel.closeup { span: 2; height: 320px }
+```
 
 | Rule | Property | Meaning |
 |---|---|---|
 | `style figure` | `width`, `height` | In `px`, a figure's design size, for one without panels. With `width`, `px` sizes scale with the output, as an SVG's do with its `viewBox`, and without it a `px` is a CSS pixel. With both, they give its shape, and without `height` the shape is its viewport's. A page sizes the figure's canvas to its column, keeping that shape. |
 | | `em` | In `px`, how big an `em` is where there's no page to say, as in a video. Defaults to 17. |
-| `style panels` | `columns` | How many columns. Defaults to 1. |
+| `style panels` | `columns` | How many columns, a whole number. Defaults to 1. A column that no panel reaches is an error, since it would have no width. |
 | | `gap` | In `px`, between panels. |
 | | `title` | In `px`, the band above each panel for its title. |
-| `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. A figure without panels is sized by `style figure`, and these in its sheets are an error. |
+| `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. Its `width` is its column's, and its `height` its row's, so two panels that share one and disagree are an error. A figure without panels is sized by `style figure`, and these in its sheets are an error. |
+| | `span` | How many columns the panel takes, a whole number, as CSS's `grid-column: span 2`. Defaults to 1. Its `width` is each column's, so it's that many widths wide with the gaps between them, and the columns it spans have to be one width. That departs from CSS, where a spanning item's `width` is its own box, so that `style panel { width }` holds for every panel. It starts where the panel before it ends, and a row without room for it is an error, where CSS would leave a hole. A figure without panels has no columns to span. |
 | | `pad` | How much room a `fit` leaves around what it fits, as a fraction of its size. Defaults to 0.1, and wins over the viewport's. |
 | | `stroke` | The color of the panel's frame, or `none` for no frame. |
 | | `border` | In `px`, how wide the frame is. It lies inside the panel's edge, as a CSS border does, so the panel keeps its size, and it's drawn over the marks. Without a `border`, or with `border: 0`, there's no frame, and the panel still draws its paper. `border: none` takes back an earlier rule's. A frame at least half as wide as the panel fills it. |

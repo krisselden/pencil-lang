@@ -333,17 +333,90 @@ impl Sources {
                 .map(|e| compile::constant(e, "a panel's layout"))
                 .transpose()
         };
-        for (_, figure) in &mut figures {
+        let layout = &figures[0].1.styles.panels;
+        let columns = (constant(&layout.columns)?.unwrap_or(1.0) as usize).max(1);
+        let gap = constant(&layout.gap)?.unwrap_or(0.0);
+        let band = constant(&layout.title)?.unwrap_or(0.0);
+
+        // Panels flow in the document's order into `columns`, a row at a time, as a CSS grid's
+        // items do. A panel takes `span` columns, and its `width` is each one's, so a column's
+        // panels agree on its width, and a row's on its height.
+        let mut widths: Vec<Option<(f64, &str, usize)>> = vec![None; columns];
+        let mut heights: Vec<(f64, &str)> = Vec::new();
+        let mut cells = Vec::with_capacity(figures.len());
+        let mut column = 0;
+        for ((id, ..), figure) in &figures {
             let style = &figure.styles.panels;
-            let (width, height, pad, em) = (
-                constant(&style.width)?,
-                constant(&style.height)?,
-                constant(&style.pad)?,
-                constant(&style.em)?,
+            let (w, h) = (
+                constant(&style.width)?.unwrap_or(PANEL_SIZE),
+                constant(&style.height)?.unwrap_or(PANEL_SIZE),
             );
+            // The sheet has checked that it's a whole number, 1 or more.
+            let span = match constant(&style.span)? {
+                None => 1,
+                Some(s) if s as usize > columns => {
+                    return Err(Error::new(format!(
+                        "panel `{id}` spans {s} columns, and the figure has {columns}"
+                    )));
+                }
+                Some(s) => s as usize,
+            };
+            if column + span > columns {
+                return Err(Error::new(format!(
+                    "panel `{id}` spans {span} columns, and its row has {} left",
+                    columns - column
+                )));
+            }
+            for (c, slot) in widths[column..column + span].iter_mut().enumerate() {
+                match slot {
+                    Some((width, other, spans)) if *width != w => {
+                        let why = match span > 1 || *spans > 1 {
+                            true => {
+                                ". A panel that spans columns needs them to be one width, and its `width` is that"
+                            }
+                            false => "",
+                        };
+                        return Err(Error::new(format!(
+                            "panels `{other}` and `{id}` share column {}, so they need one `width`, not {width}px and {w}px{why}",
+                            column + c + 1
+                        )));
+                    }
+                    Some(_) => {}
+                    None => *slot = Some((w, id, span)),
+                }
+            }
+            if column == 0 {
+                heights.push((h, id));
+            }
+            let (height, other) = heights.last().expect("a row");
+            if *height != h {
+                return Err(Error::new(format!(
+                    "panels `{other}` and `{id}` share row {}, so they need one `height`, not {height}px and {h}px",
+                    heights.len()
+                )));
+            }
+            cells.push((column, heights.len() - 1, span, w, h));
+            column = (column + span) % columns;
+        }
+        // A column no panel reaches would have no width. Rows fill from the left, so the
+        // empty ones are the last.
+        if let Some(filled) = widths.iter().position(Option::is_none) {
+            return Err(Error::new(format!(
+                "`style panels {{ columns: {columns} }}`, and the panels fill {filled}"
+            )));
+        }
+        let widths: Vec<f64> = widths.iter().map(|w| w.map_or(0.0, |(w, ..)| w)).collect();
+        let heights: Vec<f64> = heights.iter().map(|(h, _)| *h).collect();
+        let total_w = widths.iter().sum::<f64>() + (columns - 1) as f64 * gap;
+        let total_h =
+            heights.iter().map(|h| h + band).sum::<f64>() + (heights.len() - 1) as f64 * gap;
+
+        for ((_, figure), &(_, _, span, w, h)) in figures.iter_mut().zip(&cells) {
+            let style = &figure.styles.panels;
+            let (pad, em) = (constant(&style.pad)?, constant(&style.em)?);
             let view = &mut figure.scene.viewport;
-            view.design_width = Some(width.unwrap_or(PANEL_SIZE));
-            view.design_height = Some(height.unwrap_or(PANEL_SIZE));
+            view.design_width = Some(span as f64 * w + (span - 1) as f64 * gap);
+            view.design_height = Some(h);
             view.pad = pad.unwrap_or(view.pad);
             view.em = em.unwrap_or(ir::DEFAULT_EM);
         }
@@ -353,39 +426,23 @@ impl Sources {
                 .map(|(names, figure)| (&names.0, &mut figure.scene)),
         )?;
 
-        let layout = &figures[0].1.styles.panels;
-        let columns = (constant(&layout.columns)?.unwrap_or(1.0) as usize).max(1);
-        let gap = constant(&layout.gap)?.unwrap_or(0.0);
-        let band = constant(&layout.title)?.unwrap_or(0.0);
-        let view = &figures[0].1.scene.viewport;
-        let (w, h) = (
-            view.design_width.unwrap_or(PANEL_SIZE),
-            view.design_height.unwrap_or(PANEL_SIZE),
-        );
-        if figures.iter().any(|(_, f)| {
-            f.scene.viewport.design_width != Some(w) || f.scene.viewport.design_height != Some(h)
-        }) {
-            return Err(Error::new("every panel has to be the same size, for now"));
-        }
-        let rows = figures.len().div_ceil(columns);
-        let total_w = columns as f64 * w + (columns - 1) as f64 * gap;
-        let total_h = rows as f64 * (h + band) + (rows - 1) as f64 * gap;
         let panels = figures
             .into_iter()
-            .enumerate()
-            .map(|(i, ((id, title, formula), figure))| {
-                let (column, row) = (i % columns, i / columns);
+            .zip(cells)
+            .map(|(((id, title, formula), figure), (column, row, ..))| {
+                let x: f64 = widths[..column].iter().map(|w| w + gap).sum();
+                let y: f64 = heights[..row].iter().map(|h| band + h + gap).sum::<f64>() + band;
+                let view = &figure.scene.viewport;
+                let (w, h) = (
+                    view.design_width.expect("laid out"),
+                    view.design_height.expect("laid out"),
+                );
                 Panel {
                     id,
                     title,
                     formula,
                     figure,
-                    rect: [
-                        column as f64 * (w + gap) / total_w,
-                        (row as f64 * (h + band + gap) + band) / total_h,
-                        w / total_w,
-                        h / total_h,
-                    ],
+                    rect: [x / total_w, y / total_h, w / total_w, h / total_h],
                 }
             })
             .collect();

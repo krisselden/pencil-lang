@@ -133,7 +133,7 @@ export const CONSTANTS = ['time', 'duration', 'pi', 'e', 'i', 'pointer.x', 'poin
 export const PROPERTIES = [
   'width', 'stroke', 'fill', 'opacity', 'radius', 'size', 'dash', 'gap', 'fill_opacity', 'trim', 'show', 'font',
   'head', 'halo', 'place', 'text', 'distance', 'digits', 'format', 'leader', 'leader_gap', 'cap', 'draw', 'blend',
-  'tone', 'ticks', 'tick', 'head_span', 'height', 'em', 'columns', 'title', 'pad',
+  'tone', 'ticks', 'tick', 'head_span', 'height', 'em', 'columns', 'title', 'pad', 'border', 'span',
 ];
 
 /** What a property's value can read, besides names. */

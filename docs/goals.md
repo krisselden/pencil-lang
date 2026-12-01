@@ -256,7 +256,8 @@ Built, and wrong or short in a known way. None has blocked a figure.
   No test rasterizes an SVG: it was compared with `pencil render` once, by hand, in Chromium. Where a collection's lines
   in two colors cross, the later is painted over the earlier, where a frame shows the one that covers each pixel more.
 - **A Möbius pole exactly on one of the three points** loses that circle for the frame.
-- **Panels** all have to be one size, and a sheet can't hide or move one.
+- **Panels** flow in the document's order, and a sheet can't hide or move one. A panel can span columns, so a wide one sits
+  over or under narrower ones (`span`, 2026-11-30), but a column's panels share a width and a row's a height.
 - **Older figures:** those before the lattice still use `offset`, which a sheet can't move, and their pages keep their own palettes.
   `lab/explainer/proof.style` sizes its labels in `px`, so they shrink with the figure.
 - **`sin`, `cos` and the rest** take numbers only.

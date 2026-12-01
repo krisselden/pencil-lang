@@ -761,7 +761,11 @@ fn a_panel_rule_is_checked() {
     );
     let err = pencil_core::compose(&doc, &[&theme, &plain, "style panel.flat { width: 300px }"])
         .unwrap_err();
-    assert!(err.message.contains("same size"), "{err}");
+    assert!(
+        err.message
+            .contains("panels `flat` and `whole` share column 1, so they need one `width`"),
+        "{err}"
+    );
 }
 
 #[test]

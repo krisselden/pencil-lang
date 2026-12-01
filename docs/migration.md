@@ -62,7 +62,9 @@ below can ship when it's done.
       unblocks `FloorCell`'s free point, and `CircumcircleDemo`'s and `CircumNormals`' corners, which are ports now.
       **Done 2026-11-29:** `FloorCell` is `019-floor-cell`, one figure rather than the two planned here: its two plots sit
       in one plane, the line over the grid, so it needed no panels of different sizes (below).
-   4. Panels of different sizes, which with the drag ports `FollowPixel` and `PowerViews`.
+   4. Panels of different sizes, which with the drag ports `FollowPixel` and `PowerViews`. **Built 2026-11-30:** a panel takes
+      `span` columns, as CSS's `grid-column: span 2` (`language.md`, `decisions.md`), so a wide panel sits under two or over
+      them by where it comes in the document. Left: the two ports.
    5. `ZoomLoop`, which needs design: a clock that doesn't loop, and a chart whose axis rescales. Its spiral half is a port.
 3. **`doyle-spiral-period`.** `LatticeMapping` and `RollTube` are done, and `ArmColors` comes from step 2. That leaves one port,
    `CameraLog`. It's the first post that can be all Pencil, and it can be done before the shader post's later steps. **Done
@@ -100,7 +102,7 @@ with either. The logo can stay the site's own.
   `FollowPixel`'s z in the spiral sets w through the inverse map, and `PowerViews`' z is dragged in two panels. **Built
   2026-11-18** in the same form: each of the two params gets its own expression in the pointer, which can read it as a point
   (`real(ln(pointer))`), as Kris's lattice does with `z = a + b·ω`. `FollowPixel`'s z by its inverse map can be written now;
-  that figure and `PowerViews` still wait on panels of different sizes (step 4).
+  that figure and `PowerViews` waited on panels of different sizes (step 4), built on 2026-11-30.
 - **No inverse is solved for.** Desmos also drags a point that's a function of one param by solving for it, which is convenient,
   and has two faults Kris has met: the param can jump out of its range, and when several handles share a param, some one-to-one
   and some many-to-one, dragging a many-to-one handle makes the others jump between its solutions. The explicit conversion is
@@ -141,7 +143,7 @@ What doesn't carry over, none of it a region:
   ranges after. They agree wherever the disks are clear of the rectangle's edges, as they are.
 - **`FollowPixel`'s z reads the log's angle,** which jumps by a turn on the negative real axis, so w jumps by the period
   there, in the blog as here.
-- **`PowerViews` drags z in two panels** of different sizes, which waits on step 4.
+- **`PowerViews` drags z in two panels** of different sizes, which step 4 built on 2026-11-30.
 - **`LogNearest`'s x stops at 0.72 in `015-log-nearest`,** and at e^−0.35 + 0.02 ≈ 0.7247 in the blog, so below 0.7247 the
   corpus lets x go 0.0047 further. Left as it is.
 
@@ -198,11 +200,11 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `MedianConstruction` | limacon | primary | Related: `lab/explainer/limacon/pedal.pen` | Nothing | Port |
 | `DoyleSpiral` (`doyle.glsl`) | doyle-spiral-shader | hero | Related: `007-lattice`'s spiral | Not being ported. It would lack coloring a field by which circle is nearest | Stays |
 | `ScaledCopy` | doyle-spiral-shader, doyle-spiral-touch | aside | Same: `014-scaled-copy` | Nothing | Done |
-| `FollowPixel` | doyle-spiral-shader | primary | Related: `007-lattice` | Panels of different sizes (two-dimensional drag built 2026-11-18) | Feature |
+| `FollowPixel` | doyle-spiral-shader | primary | Related: `007-lattice` | Panels of different sizes (built 2026-11-30) and two-dimensional drag (built 2026-11-18) | Port |
 | `gradient.glsl` | doyle-spiral-shader | aside | None | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `circle-distance.glsl` | doyle-spiral-shader | supporting | Related: `001-circle` with `bands.style` | Not being ported. It would lack a fill that reads the pixel's position | Stays |
 | `SquareZ` | doyle-spiral-shader | aside | Same: `006-square` | Nothing | Done |
-| `PowerViews` | doyle-spiral-shader | primary | Related: `010-mobius` | Panels of different sizes (two-dimensional drag built 2026-11-18) | Feature |
+| `PowerViews` | doyle-spiral-shader | primary | Related: `010-mobius` | Panels of different sizes (built 2026-11-30) and two-dimensional drag (built 2026-11-18) | Port |
 | `UnwrapMorph` | doyle-spiral-shader | primary | Same: `016-unwrap` | Nothing | Done |
 | `LogNearest` | doyle-spiral-shader | supporting | Same: `015-log-nearest` | Nothing | Done |
 | `FloorCell` | doyle-spiral-shader | supporting | Same: `019-floor-cell` | Nothing | Done |
@@ -542,7 +544,7 @@ element's play hands back at the matching time, as `goals.md` describes.
   - A region can't go through a map ("a group drawn through `f` can hold lets, functions, parametric curves, segments, dots, labels…"
     *(tried)*), but a region can be bounded by arcs written in the spiral's coordinates directly.
   - Which candidate wins is `min` in a style's `show` and `opacity`.
-- **Lacks:** panels of different sizes (`goals.md`, Known limits). Two-dimensional drag was built on 2026-11-18: w by
+- **Lacks:** nothing, since panels of different sizes were built on 2026-11-30 (`span`). Two-dimensional drag was built on 2026-11-18: w by
   setting its two params, and z by the inverse map, each param by its own expression.
 
 **`gradient.glsl`** and **`circle-distance.glsl`**: stay GLSL. See "The five shaders".
@@ -564,7 +566,7 @@ replaced that.
   - The first step's stronger color is a second collection.
   - Log space refits to n with `fit`.
   - The turn labels vary in number and would be written for the most there can be.
-- **Lacks:** panels of different sizes. Two-dimensional drag was built on 2026-11-18, and z by an inverse in each panel is
+- **Lacks:** nothing, since panels of different sizes were built on 2026-11-30 (`span`). Two-dimensional drag was built on 2026-11-18, and z by an inverse in each panel is
   a handle in each.
 
 **`UnwrapMorph`** (primary): done as `016-unwrap`.
@@ -860,7 +862,7 @@ replaced that.
 - **Lacks:**
   - Newton's steps as values.
   - Moving between two beats' views along a path (`goals.md`, Views: not built in Pencil).
-  - 3D, panels of different sizes.
+  - 3D. Panels of different sizes were built on 2026-11-30.
   - Not checked: whether single precision on the GPU holds across 10⁷ of zoom.
 
 **`DigitsChart`** (supporting): see its section above.
@@ -889,16 +891,17 @@ replaced that.
 - **One feature: 4.** `CircumcircleDemo`, `CircumNormals`, `NewtonLine` and `DoyleFlower`.
 - **Two features: 3.** `FollowPixel`, `PowerViews` and `DigitsChart`.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
-  `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. The counts above
-  are as of the inventory, but for what's been done since.
+  `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. Since 2026-11-30,
+  when that was built, they're ports too. The counts above are as of the inventory, but for what's been done since.
 - **Design: 5.** `LimaconConstruction`, `ZoomLoop`, `LevelCurve`, `NewtonDoyle` and `SkewSliders`. The hero and the logo
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
 **In the Doyle series,** which goes first: 23 sources. 11 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
 `BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`),
-3 stay GLSL, none is a port, 2 need one feature (`DoyleFlower`, `NewtonLine`), 3 need two (`FollowPixel`, `PowerViews`,
-`DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`, `NewtonDoyle`).
+3 stay GLSL, 2 are ports since panels of different sizes were built on 2026-11-30 (`FollowPixel`, `PowerViews`), 2 need one
+feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`,
+`NewtonDoyle`).
 
 **Missing features, by how many figures need each.** The table counts the 31 sources plus the hero and logo. "Alone" means the figure
 is ported once this exists and nothing else does.
@@ -908,7 +911,7 @@ is ported once this exists and nothing else does.
 | Keys: handles a reader can tab to, arrows that move them and step beats | 12 (listed under Keyboard) | 0 to draw, and all 12 to ship: no figure is ported without them (see Order) | Element, plus a nudge through the handle's inverse |
 | Dragging a point in two dimensions | 5: `CircumcircleDemo`, `CircumNormals`, `FloorCell`, `FollowPixel`, `PowerViews` | 3 | Language: **built 2026-11-18**, a handle that sets two params, each by its own expression in the pointer (see Order) |
 | Newton's steps as values (or derivatives a figure can name) | 4: `DoyleFlower`, `DigitsChart`, `NewtonDoyle`, `SkewSliders` | 1 | Language |
-| Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: a known limit |
+| Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: **built 2026-11-30**, a panel that spans columns (see Order) |
 | 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Design |
 | A fill that reads the pixel's position | 0, now that `gradient.glsl` and `circle-distance.glsl` stay GLSL | 0 | Style: not planned |
 | A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (maybe `ZoomLoop`, if its circles pass the cap) | 0 | Core and shader: not planned |
