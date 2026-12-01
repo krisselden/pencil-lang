@@ -7106,3 +7106,31 @@ fn follow_pixels_readout_says_the_three_distances() {
     // The site's, `−0.09 (in), 0.11, 0.22 · grid’s pick wins`, in numbers.
     assert_eq!(start[0].text, "$−0.09, 0.11, 0.22$ · grid’s pick $−0.09$");
 }
+
+/// Wherever the pixel is, every panel is drawn at up to three times its design size. Zoomed in, the
+/// close-up's curved cell is a region that sampled as finely as its stroke needed 517 vertices, past
+/// the 512 a frame's regions have, so a page at twice the size couldn't draw it. Its fill is
+/// sampled coarser to fit, and its outline is drawn from its own lines, as fine as before.
+#[test]
+fn follow_pixels_panels_are_drawn_wherever_the_pixel_is() {
+    use pencil_core::frame::prepare;
+    let composition = follow_pixel_with(&[]);
+    let [w, h] = composition.size;
+    let points = follow_points();
+    for id in ["spiral", "grid", "close"] {
+        let p = composition.panels.iter().find(|p| p.id == id).unwrap();
+        for dpr in [1.0, 2.0, 3.0] {
+            let width = (p.rect[2] * w * dpr).round() as u32;
+            let height = (p.rect[3] * h * dpr).round() as u32;
+            for at in points.iter().step_by(11) {
+                let prepared = prepare(&p.figure, &follow_inputs(*at), width, height, dpr);
+                if let Err(e) = prepared {
+                    panic!(
+                        "{id} at {width}×{height}, w = ({}, {}): {}",
+                        at[0], at[1], e.message
+                    );
+                }
+            }
+        }
+    }
+}

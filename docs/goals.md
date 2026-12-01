@@ -241,7 +241,9 @@ Built, and wrong or short in a known way. None has blocked a figure.
 - **Dashes:** a straight line through exactly three points has none for that moment, and a collection's dashed rims are chords on
   enormous circles.
 - **Sides on collections** cost about 0.09 ms a circle, so they're capped at 256. Instanced quads with culling are the way past it.
-- **Regions** assume one straight edge per pixel, so sharp tips are approximate, and the 512-entry uniform array caps their vertices.
+- **Regions** assume one straight edge per pixel, so sharp tips are approximate. A frame's regions share a 512-entry uniform array
+  for their vertices: past it, their fills are sampled coarser, up to 0.8 px from the curve, while their outlines are drawn as
+  finely as before. Only regions that don't fit even then are an error.
 - **Distance to an implicit curve** only counts the curve as traced: the view, and one cell or the stroke's half width past it.
   Near the frame's edge, a part of the curve just out of view can be nearer than the distance says.
 - **A traced curve's dashes and taper** measure along the line as traced, so they depend on how far past the frame it runs.

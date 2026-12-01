@@ -9,7 +9,7 @@ use crate::error::Error;
 use crate::eval::{self, Env};
 use crate::fast;
 use crate::formula;
-use crate::ir::{Expr, Form, Part, Shown, Subject, Viewport};
+use crate::ir::{Expr, Form, Part, Scene, Shown, Subject, Viewport};
 use crate::nearest;
 use crate::place;
 use crate::presence;
@@ -20,6 +20,10 @@ use crate::terms;
 /// Sizes of the uniform arrays in `wgsl.rs`.
 pub const VALUE_VEC4S: usize = 64;
 pub const GEOMETRY_VEC4S: usize = 512;
+/// The coarsest a region's vertices are sampled to fit `GEOMETRY_VEC4S`: how far, in device
+/// pixels, the edge of its fill may stray from its outline, which is drawn from finer lines.
+/// Each step from `stroke::FLATNESS_PX` is four times coarser, which about halves the vertices.
+const MAX_REGION_FLATNESS_PX: f64 = 0.8;
 
 /// A label's size and distance when its style doesn't say, in ems: the reader's text size.
 pub const DEFAULT_LABEL_SIZE: f64 = 1.0;
@@ -1137,6 +1141,51 @@ fn kept<T: Clone>(
     Ok(answer)
 }
 
+/// Each region's vertices in device pixels, with chords that stray up to `flatness` from its
+/// arcs. A region that isn't shown has none, and one whose boundary has a gap stops being shown.
+fn region_vertices(
+    scene: &Scene,
+    env: &Env,
+    view: &Viewport,
+    width: u32,
+    height: u32,
+    flatness: f64,
+    shown: &mut [bool],
+) -> Result<Vec<Vec<[f64; 2]>>, Error> {
+    let mut regions = Vec::new();
+    for (i, mark) in scene.marks.iter().enumerate() {
+        if let Form::Region(parts) = &mark.form {
+            let mut vertices = Vec::new();
+            if shown[i] {
+                for part in parts {
+                    match part {
+                        Part::Point(p) => {
+                            let (x, y) = pair(p, env)?;
+                            let (dx, dy) = device(x, y, view, width, height);
+                            vertices.push([dx, dy]);
+                        }
+                        Part::Arc(arc) => {
+                            let sampled =
+                                stroke::sample_arc_within(arc, env, view, width, height, flatness)?;
+                            // A boundary with a gap in it doesn't enclose anything.
+                            shown[i] &= sampled.complete;
+                            for p in sampled.pieces.into_iter().flatten() {
+                                let (dx, dy) = device(p[0], p[1], view, width, height);
+                                vertices.push([dx, dy]);
+                            }
+                        }
+                    }
+                }
+            }
+            if !shown[i] {
+                vertices.clear();
+            }
+            regions.push(vertices);
+        }
+    }
+    Ok(regions)
+}
+
 pub fn prepare_with(
     figure: &Figure,
     inputs: &Inputs,
@@ -1173,36 +1222,28 @@ pub fn prepare_with(
         .map(|b| env.get(&b.id).unwrap_or(0.0) as f32)
         .collect::<Vec<_>>();
 
-    let mut regions: Vec<Vec<[f64; 2]>> = Vec::new();
-    for (i, mark) in scene.marks.iter().enumerate() {
-        if let Form::Region(parts) = &mark.form {
-            let mut vertices = Vec::new();
-            if shown[i] {
-                for part in parts {
-                    match part {
-                        Part::Point(p) => {
-                            let (x, y) = pair(p, &env)?;
-                            let (dx, dy) = device(x, y, view, width, height);
-                            vertices.push([dx, dy]);
-                        }
-                        Part::Arc(arc) => {
-                            let sampled = stroke::sample_arc(arc, &env, view, width, height)?;
-                            // A boundary with a gap in it doesn't enclose anything.
-                            shown[i] &= sampled.complete;
-                            for p in sampled.pieces.into_iter().flatten() {
-                                let (dx, dy) = device(p[0], p[1], view, width, height);
-                                vertices.push([dx, dy]);
-                            }
-                        }
-                    }
-                }
-            }
-            if !shown[i] {
-                vertices.clear();
-            }
-            regions.push(vertices);
+    // A region's outline is drawn from its own lines, so these vertices are only what it fills
+    // and measures. When there are too many to fit, they're sampled coarser, a step at a time,
+    // since a fill's edge a fraction of a pixel off beats a figure that isn't drawn.
+    let mut flatness = stroke::FLATNESS_PX;
+    let regions = loop {
+        let mut sampled_shown = shown.clone();
+        let regions = region_vertices(
+            scene,
+            &env,
+            view,
+            width,
+            height,
+            flatness,
+            &mut sampled_shown,
+        )?;
+        let total: usize = regions.iter().map(Vec::len).sum::<usize>() + regions.len();
+        if total <= GEOMETRY_VEC4S || flatness >= MAX_REGION_FLATNESS_PX {
+            shown = sampled_shown;
+            break regions;
         }
-    }
+        flatness *= 4.0;
+    };
     // After the regions, which only find out they have a gap by sampling.
     values.extend(
         figure
@@ -1488,6 +1529,47 @@ pub fn prepare_with(
 
 #[cfg(test)]
 mod tests {
+
+    /// A filled circle's chords, in device pixels: how far each one's middle is inside the circle.
+    fn circle_chords(prepared: &Prepared, size: u32, radius_px: f64) -> (usize, f64) {
+        let at = |i: usize, k: usize| f64::from(prepared.geometry[i * 4 + k]);
+        let (start, count) = (at(0, 0) as usize, at(0, 1) as usize);
+        let center = f64::from(size) / 2.0;
+        let worst = (start..start + count - 1)
+            .map(|i| {
+                let mid = [
+                    (at(i, 0) + at(i + 1, 0)) / 2.0 - center,
+                    (at(i, 1) + at(i + 1, 1)) / 2.0 - center,
+                ];
+                radius_px - mid[0].hypot(mid[1])
+            })
+            .fold(0.0, f64::max);
+        (count, worst)
+    }
+
+    /// Drawn small, a region's fill follows its curve as closely as a stroke does. Drawn large
+    /// enough that its vertices don't fit, they're sampled coarser and the figure is still drawn.
+    #[test]
+    fn regions_too_fine_to_fit_are_sampled_coarser() {
+        let doc = "viewport { x: -1.1..1.1, y: -1.1..1.1 }\n\
+                   region r = (cos(t), sin(t)) for t in 0..2·π";
+        let figure = crate::build(doc, &["style r { fill: black }"]).unwrap();
+        let chords = |size: u32| {
+            let prepared = prepare(&figure, &Inputs::at(0.0), size, size, 1.0).unwrap();
+            circle_chords(&prepared, size, f64::from(size) / 2.2)
+        };
+        let (count, worst) = chords(400);
+        assert!(worst <= stroke::FLATNESS_PX, "{worst}");
+        assert_eq!(count, 257);
+        // At 4000 pixels, as fine as that is 513 vertices, and with the region's own slot 514.
+        let (count, worst) = chords(4000);
+        assert_eq!(count, 257);
+        assert!(count < GEOMETRY_VEC4S);
+        assert!(
+            worst > stroke::FLATNESS_PX && worst <= 4.0 * stroke::FLATNESS_PX,
+            "{worst}"
+        );
+    }
 
     /// Kris's figure: a cube root of unity, as each format writes it.
     #[test]

@@ -27,7 +27,7 @@ const ARROW_HEAD_WIDE: f64 = 0.45;
 /// Grid cell size for tracing an implicit curve, in device pixels.
 pub const CELL_PX: f64 = 6.0;
 /// How far a chord may stray from a parametric curve, in device pixels.
-const FLATNESS_PX: f64 = 0.05;
+pub const FLATNESS_PX: f64 = 0.05;
 const INITIAL_INTERVALS: usize = 32;
 const MAX_DEPTH: usize = 8;
 /// A chord still this far from flat at the deepest subdivision isn't the curve bending. The curve
@@ -74,7 +74,20 @@ pub fn sample_arc(
     width: u32,
     height: u32,
 ) -> Result<Sampled, Error> {
-    sample_within(arc, env, view, width, height, false)
+    sample_within(arc, env, view, width, height, false, FLATNESS_PX)
+}
+
+/// `sample_arc`, with chords that may stray `flatness` device pixels from the curve: a region's
+/// outline, which a frame samples coarser when its regions are too many vertices to fill.
+pub fn sample_arc_within(
+    arc: &Arc,
+    env: &Env,
+    view: &Viewport,
+    width: u32,
+    height: u32,
+    flatness: f64,
+) -> Result<Sampled, Error> {
+    sample_within(arc, env, view, width, height, false, flatness)
 }
 
 /// `sample_arc`. With `frame_only`, a piece that's off the frame isn't refined, since nothing
@@ -86,6 +99,7 @@ fn sample_within(
     width: u32,
     height: u32,
     frame_only: bool,
+    flatness: f64,
 ) -> Result<Sampled, Error> {
     let (lo, hi) = (
         eval::real(&arc.range[0], env)?,
@@ -181,7 +195,7 @@ fn sample_within(
                         || (a.0.min(b.0).min(m.0) > w + stray)
                         || (a.1.min(b.1).min(m.1) > h + stray));
                 jump = !off && stray > JUMP_PX && span.depth >= MAX_DEPTH;
-                !off && stray > FLATNESS_PX && span.depth < MAX_DEPTH
+                !off && stray > flatness && span.depth < MAX_DEPTH
             }
             // One end doesn't exist: close in on where the curve stops.
             _ => span.depth < EDGE_DEPTH,
@@ -712,7 +726,7 @@ fn arc_lines(
     frame_only: bool,
 ) -> Result<Vec<Polyline>, Error> {
     let close_enough = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9;
-    let sampled = sample_within(arc, env, view, width, height, frame_only)?;
+    let sampled = sample_within(arc, env, view, width, height, frame_only, FLATNESS_PX)?;
     // Only a fixed range makes a loop. A moving range whose ends happen to meet is
     // still an open line for that frame, or its dashes would jump as it passes.
     let fixed = sampled.complete && arc.range.iter().all(is_constant);
