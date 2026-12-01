@@ -364,6 +364,26 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'limacon-tangency',
+    tier: 'primary',
+    number: '020',
+    title: 'Circles that touch the circle at 1',
+    about:
+      'Every circle in a Doyle spiral has radius k times its distance from 0, so the circle at z touches the circle at 1 when |z − 1| = k|z| + k: in the triangle 0, 1, z, the side across from 0 is k times the other two together. Those z make a limaçon about 1, which meets the unit circle at angle ±2 asin k, where the circle at z is as big as the one at 1. Drag z around it, and change k.',
+    label:
+      'A limaçon about 1, with the circle at 1 of radius k and the circle at a point z on the limaçon of radius k|z| touching it, the triangle 0, 1, z through the point where they touch with its sides labeled, and the dashed unit circle.',
+    folder: 'corpus/020-limacon-tangency',
+    looks: [
+      {
+        pen: 'corpus/020-limacon-tangency/limacon-tangency.pen',
+        sheets: [THEME, 'corpus/020-limacon-tangency/plain.style'],
+        dark: [DARK],
+        playground: 'limacon-tangency',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

@@ -1,0 +1,440 @@
+{
+  "beats": [],
+  "bindings": [
+    {
+      "expr": 0.665,
+      "id": "k"
+    },
+    {
+      "expr": 1.2,
+      "id": "angle"
+    },
+    {
+      "expr": 0.0,
+      "id": "zero.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "zero.y"
+    },
+    {
+      "expr": 1.0,
+      "id": "one.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "one.y"
+    },
+    {
+      "expr": ["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","angle"]]]],["Subtract",1.0,["Power","k",2.0]]],["Cos","angle"]],1.0],
+      "id": "z.x"
+    },
+    {
+      "expr": ["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","angle"]]]],["Subtract",1.0,["Power","k",2.0]]],["Sin","angle"]],
+      "id": "z.y"
+    },
+    {
+      "expr": ["Add","one.x",["Divide",["Multiply","k",["Subtract","z.x","one.x"]],["Sqrt",["Add",["Power",["Subtract","z.x","one.x"],2.0],["Power",["Subtract","z.y","one.y"],2.0]]]]],
+      "id": "touch.x"
+    },
+    {
+      "expr": ["Add","one.y",["Divide",["Multiply","k",["Subtract","z.y","one.y"]],["Sqrt",["Add",["Power",["Subtract","z.x","one.x"],2.0],["Power",["Subtract","z.y","one.y"],2.0]]]]],
+      "id": "touch.y"
+    },
+    {
+      "expr": ["Divide",["Add",1.0,"k"],["Subtract",1.0,"k"]],
+      "id": "far"
+    },
+    {
+      "expr": "far",
+      "id": "far_point.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "far_point.y"
+    },
+    {
+      "expr": ["Divide",1.0,"far"],
+      "id": "near_point.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "near_point.y"
+    },
+    {
+      "expr": ["Multiply",2.0,["Arctan2","k",["Sqrt",["Subtract",1.0,["Power","k",2.0]]]]],
+      "id": "phi"
+    },
+    {
+      "expr": "zero.x",
+      "id": "unit.x"
+    },
+    {
+      "expr": "zero.y",
+      "id": "unit.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract","one.x","zero.x"],2.0],["Power",["Subtract","one.y","zero.y"],2.0]]],
+      "id": "unit.r"
+    },
+    {
+      "expr": "one.x",
+      "id": "circle_1.x"
+    },
+    {
+      "expr": "one.y",
+      "id": "circle_1.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract",["Add","one.x","k"],"one.x"],2.0],["Power",["Subtract","one.y","one.y"],2.0]]],
+      "id": "circle_1.r"
+    },
+    {
+      "expr": "z.x",
+      "id": "circle_z.x"
+    },
+    {
+      "expr": "z.y",
+      "id": "circle_z.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract",["Add","z.x",["Multiply","k",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]]]],"z.x"],2.0],["Power",["Subtract","z.y","z.y"],2.0]]],
+      "id": "circle_z.r"
+    }
+  ],
+  "doc": "limacon_tangency",
+  "duration": null,
+  "expressions": [],
+  "handles": [
+    {
+      "mark": "z",
+      "sets": [
+        {
+          "inverse": ["Arctan2","pointer.y",["Subtract","pointer.x",1.0]],
+          "param": "angle"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "curvature": ["Divide",1.0,"unit.r"],
+        "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]],"unit.r"],
+        "grad": [["Divide",["Multiply",2.0,["Subtract","x","unit.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","unit.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","unit.x"],2.0],["Power",["Subtract","y","unit.y"],2.0]]]]]],
+        "kind": "sdf",
+        "line": {
+          "point": [["Add","unit.x",["Multiply","unit.r",["Cos","t"]]],["Add","unit.y",["Multiply","unit.r",["Sin","t"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "vars": ["x","y"]
+      },
+      "id": "unit",
+      "tags": ["circle"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "arc": {
+          "point": [["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","t"]]]],["Subtract",1.0,["Power","k",2.0]]],["Cos","t"]],1.0],["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","t"]]]],["Subtract",1.0,["Power","k",2.0]]],["Sin","t"]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "kind": "parametric"
+      },
+      "id": "limacon",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "curvature": ["Divide",1.0,"circle_1.r"],
+        "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","circle_1.x"],2.0],["Power",["Subtract","y","circle_1.y"],2.0]]],"circle_1.r"],
+        "grad": [["Divide",["Multiply",2.0,["Subtract","x","circle_1.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","circle_1.x"],2.0],["Power",["Subtract","y","circle_1.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","circle_1.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","circle_1.x"],2.0],["Power",["Subtract","y","circle_1.y"],2.0]]]]]],
+        "kind": "sdf",
+        "line": {
+          "point": [["Add","circle_1.x",["Multiply","circle_1.r",["Cos","t"]]],["Add","circle_1.y",["Multiply","circle_1.r",["Sin","t"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "vars": ["x","y"]
+      },
+      "id": "circle_1",
+      "tags": ["circle"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "curvature": ["Divide",1.0,"circle_z.r"],
+        "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","circle_z.x"],2.0],["Power",["Subtract","y","circle_z.y"],2.0]]],"circle_z.r"],
+        "grad": [["Divide",["Multiply",2.0,["Subtract","x","circle_z.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","circle_z.x"],2.0],["Power",["Subtract","y","circle_z.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","circle_z.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","circle_z.x"],2.0],["Power",["Subtract","y","circle_z.y"],2.0]]]]]],
+        "kind": "sdf",
+        "line": {
+          "point": [["Add","circle_z.x",["Multiply","circle_z.r",["Cos","t"]]],["Add","circle_z.y",["Multiply","circle_z.r",["Sin","t"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "vars": ["x","y"]
+      },
+      "id": "circle_z",
+      "tags": ["circle"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["zero.x","zero.y"],["one.x","one.y"]]
+      },
+      "id": "side_1",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["zero.x","zero.y"],["z.x","z.y"]]
+      },
+      "id": "side_z",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["z.x","z.y"],["touch.x","touch.y"]]
+      },
+      "id": "radius_z",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["touch.x","touch.y"],["one.x","one.y"]]
+      },
+      "id": "radius_1",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Divide",["Add","touch.x","one.x"],2.0],["Divide",["Add","touch.y","one.y"],2.0]],
+        "away": [["Subtract",["Subtract",["Divide",["Add","touch.x","one.x"],2.0],"zero.x"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","touch.x","one.x"],2.0],"zero.x"],["Subtract","one.x","touch.x"]],["Multiply",["Subtract",["Divide",["Add","touch.y","one.y"],2.0],"zero.y"],["Subtract","one.y","touch.y"]]],["Add",["Multiply",["Subtract","one.x","touch.x"],["Subtract","one.x","touch.x"]],["Multiply",["Subtract","one.y","touch.y"],["Subtract","one.y","touch.y"]]]],["Subtract","one.x","touch.x"]]],["Subtract",["Subtract",["Divide",["Add","touch.y","one.y"],2.0],"zero.y"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","touch.x","one.x"],2.0],"zero.x"],["Subtract","one.x","touch.x"]],["Multiply",["Subtract",["Divide",["Add","touch.y","one.y"],2.0],"zero.y"],["Subtract","one.y","touch.y"]]],["Add",["Multiply",["Subtract","one.x","touch.x"],["Subtract","one.x","touch.x"]],["Multiply",["Subtract","one.y","touch.y"],["Subtract","one.y","touch.y"]]]],["Subtract","one.y","touch.y"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$k$",
+        "values": []
+      },
+      "id": "length_k",
+      "tags": ["label","note"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Divide",["Add","z.x","touch.x"],2.0],["Divide",["Add","z.y","touch.y"],2.0]],
+        "away": [["Subtract",["Subtract",["Divide",["Add","z.x","touch.x"],2.0],"zero.x"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","z.x","touch.x"],2.0],"zero.x"],["Subtract","touch.x","z.x"]],["Multiply",["Subtract",["Divide",["Add","z.y","touch.y"],2.0],"zero.y"],["Subtract","touch.y","z.y"]]],["Add",["Multiply",["Subtract","touch.x","z.x"],["Subtract","touch.x","z.x"]],["Multiply",["Subtract","touch.y","z.y"],["Subtract","touch.y","z.y"]]]],["Subtract","touch.x","z.x"]]],["Subtract",["Subtract",["Divide",["Add","z.y","touch.y"],2.0],"zero.y"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","z.x","touch.x"],2.0],"zero.x"],["Subtract","touch.x","z.x"]],["Multiply",["Subtract",["Divide",["Add","z.y","touch.y"],2.0],"zero.y"],["Subtract","touch.y","z.y"]]],["Add",["Multiply",["Subtract","touch.x","z.x"],["Subtract","touch.x","z.x"]],["Multiply",["Subtract","touch.y","z.y"],["Subtract","touch.y","z.y"]]]],["Subtract","touch.y","z.y"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$k|z|$",
+        "values": []
+      },
+      "id": "length_kz",
+      "tags": ["label","note"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Divide",["Add","zero.x","z.x"],2.0],["Divide",["Add","zero.y","z.y"],2.0]],
+        "away": [["Subtract",["Subtract",["Divide",["Add","zero.x","z.x"],2.0],"one.x"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","zero.x","z.x"],2.0],"one.x"],["Subtract","z.x","zero.x"]],["Multiply",["Subtract",["Divide",["Add","zero.y","z.y"],2.0],"one.y"],["Subtract","z.y","zero.y"]]],["Add",["Multiply",["Subtract","z.x","zero.x"],["Subtract","z.x","zero.x"]],["Multiply",["Subtract","z.y","zero.y"],["Subtract","z.y","zero.y"]]]],["Subtract","z.x","zero.x"]]],["Subtract",["Subtract",["Divide",["Add","zero.y","z.y"],2.0],"one.y"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","zero.x","z.x"],2.0],"one.x"],["Subtract","z.x","zero.x"]],["Multiply",["Subtract",["Divide",["Add","zero.y","z.y"],2.0],"one.y"],["Subtract","z.y","zero.y"]]],["Add",["Multiply",["Subtract","z.x","zero.x"],["Subtract","z.x","zero.x"]],["Multiply",["Subtract","z.y","zero.y"],["Subtract","z.y","zero.y"]]]],["Subtract","z.y","zero.y"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$|z|$",
+        "values": []
+      },
+      "id": "length_z",
+      "tags": ["label","note"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Divide",["Add","zero.x","one.x"],2.0],["Divide",["Add","zero.y","one.y"],2.0]],
+        "away": [["Subtract",["Subtract",["Divide",["Add","zero.x","one.x"],2.0],"z.x"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","zero.x","one.x"],2.0],"z.x"],["Subtract","one.x","zero.x"]],["Multiply",["Subtract",["Divide",["Add","zero.y","one.y"],2.0],"z.y"],["Subtract","one.y","zero.y"]]],["Add",["Multiply",["Subtract","one.x","zero.x"],["Subtract","one.x","zero.x"]],["Multiply",["Subtract","one.y","zero.y"],["Subtract","one.y","zero.y"]]]],["Subtract","one.x","zero.x"]]],["Subtract",["Subtract",["Divide",["Add","zero.y","one.y"],2.0],"z.y"],["Multiply",["Divide",["Add",["Multiply",["Subtract",["Divide",["Add","zero.x","one.x"],2.0],"z.x"],["Subtract","one.x","zero.x"]],["Multiply",["Subtract",["Divide",["Add","zero.y","one.y"],2.0],"z.y"],["Subtract","one.y","zero.y"]]],["Add",["Multiply",["Subtract","one.x","zero.x"],["Subtract","one.x","zero.x"]],["Multiply",["Subtract","one.y","zero.y"],["Subtract","one.y","zero.y"]]]],["Subtract","one.y","zero.y"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$1$",
+        "values": []
+      },
+      "id": "length_1",
+      "tags": ["label","note"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["zero.x","zero.y"],
+        "away": [-1.0,0.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "0",
+        "values": []
+      },
+      "id": "name_0",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["one.x","one.y"],
+        "away": [0.6,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "1",
+        "values": []
+      },
+      "id": "name_1",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["zero.x","zero.y"],
+        "kind": "dot"
+      },
+      "id": "zero",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["one.x","one.y"],
+        "kind": "dot"
+      },
+      "id": "one",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["far_point.x","far_point.y"],
+        "kind": "dot"
+      },
+      "id": "far_point",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["near_point.x","near_point.y"],
+        "kind": "dot"
+      },
+      "id": "near_point",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "dots": ["self.x","self.y"]
+        },
+        "vars": [
+          {
+            "range": [0.0,1.0],
+            "var": "self.sign.index"
+          }
+        ],
+        "with": [
+          {
+            "expr": ["IfNonnegative",["Subtract","self.sign.index",0.5],-1.0,1.0],
+            "id": "self.sign"
+          },
+          {
+            "expr": ["Cos","phi"],
+            "id": "self.x"
+          },
+          {
+            "expr": ["Multiply","self.sign",["Sin","phi"]],
+            "id": "self.y"
+          }
+        ]
+      },
+      "id": "crossings",
+      "tags": ["dots"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["far_point.x","far_point.y"],
+        "away": [1.0,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "subject": {
+          "expr": "far",
+          "name": "far",
+          "value": "far"
+        },
+        "text": "{}",
+        "values": ["far"]
+      },
+      "id": "far_value",
+      "tags": ["label","tick"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["z.x","z.y"],
+        "kind": "dot"
+      },
+      "id": "z",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["z.x","z.y"],
+        "away": [1.0,1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "z",
+        "values": []
+      },
+      "id": "name_z",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "$(|z| + 1)∕|z - 1| = {}∕{} = {} = 1∕k$",
+        "values": [["Add",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]],1.0],["Sqrt",["Add",["Power",["Subtract","z.x",1.0],2.0],["Power","z.y",2.0]]],["Divide",["Add",["Sqrt",["Add",["Power","z.x",2.0],["Power","z.y",2.0]]],1.0],["Sqrt",["Add",["Power",["Subtract","z.x",1.0],2.0],["Power","z.y",2.0]]]]]
+      },
+      "id": "ratio",
+      "tags": ["label","readout"]
+    }
+  ],
+  "params": [
+    {
+      "id": "k",
+      "range": [0.05,0.92],
+      "step": 0.005
+    },
+    {
+      "id": "angle",
+      "range": [-3.141592653589793,3.141592653589793]
+    }
+  ],
+  "places": [],
+  "systems": [],
+  "viewport": {
+    "fit": 3,
+    "pad": 0.075,
+    "x": [-2.0,2.0],
+    "y": [-2.0,2.0]
+  }
+}

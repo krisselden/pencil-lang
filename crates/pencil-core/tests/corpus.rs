@@ -4681,3 +4681,565 @@ fn floor_cells_readout_says_both_floors() {
     let texts: Vec<&str> = said.iter().map(|r| r.text.as_str()).collect();
     assert_eq!(texts, ["floor(3.70) = 3", "floor(0.52, 0.35) = (0, 0)"]);
 }
+
+fn limacon_tangency_with(more: &[&str]) -> pencil_core::Composition {
+    let mut sheets = vec![
+        square_read("theme.style"),
+        square_read("020-limacon-tangency/plain.style"),
+    ];
+    sheets.extend(more.iter().map(|s| square_read(s)));
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(
+        &square_read("020-limacon-tangency/limacon-tangency.pen"),
+        &sheets,
+    )
+    .unwrap()
+}
+
+fn limacon_tangency() -> pencil_core::Figure {
+    limacon_tangency_with(&[]).panels.remove(0).figure
+}
+
+#[test]
+fn limacon_tangency_ir_matches_golden() {
+    let actual = golden_text(&limacon_tangency().scene.to_json());
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/020-limacon-tangency/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+fn limacon_tangency_inputs(k: f64, angle: f64) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: vec![("k".to_string(), k), ("angle".to_string(), angle)],
+    }
+}
+
+/// k across the slider, its ends included, and the site's start.
+const LIMACON_KS: [f64; 7] = [0.05, 0.2, 0.5, 0.665, 0.8, 0.9, 0.92];
+/// z's angle about 1, round the curve, both axis crossings and both ends of the range included.
+const LIMACON_ANGLES: [f64; 9] = [
+    -std::f64::consts::PI,
+    -2.6,
+    -1.4,
+    -0.3,
+    0.0,
+    0.7,
+    1.2,
+    2.2,
+    std::f64::consts::PI,
+];
+
+/// How far z is from its circle touching the circle at 1: |z − 1| − k(|z| + 1), 0 on the limaçon.
+fn tangency_gap(z: C, k: f64) -> f64 {
+    (z[0] - 1.0).hypot(z[1]) - k * (z[0].hypot(z[1]) + 1.0)
+}
+
+/// The z at angle θ about 1 whose circle touches the circle at 1, found by bisection along the ray
+/// from 1, and not from any formula for r(θ). Along the ray the gap is −2k at 1 and rises at least
+/// 1 − k a unit, since |z| grows at most as fast as |z − 1|, so it has one root, short of
+/// 2/(1 − k), where the gap is at least 2 − 2k.
+fn limacon_by_bisection(k: f64, theta: f64) -> C {
+    let at = |r: f64| [1.0 + r * theta.cos(), r * theta.sin()];
+    let (mut lo, mut hi) = (0.0, 2.0 / (1.0 - k));
+    for _ in 0..200 {
+        let mid = (lo + hi) / 2.0;
+        if tangency_gap(at(mid), k) < 0.0 {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    at((lo + hi) / 2.0)
+}
+
+/// Within a part in 10¹² of the figure's scale: the far crossing is 24 out at k = 0.92.
+fn limacon_near(a: C, b: C) -> bool {
+    near(a, b, 1e-12 * (1.0 + b[0].hypot(b[1])))
+}
+
+/// Every point the curve is drawn through has |z − 1| = k(|z| + 1), and is the point bisection
+/// finds at its angle about 1, which is the curve's parameter; the line closes once round 1, and
+/// between its points it stays within a tenth of a pixel of the curve. The curve crosses the
+/// axis at (1 + k)/(1 − k) and its reciprocal, where its two dots are, and the far one is labeled.
+#[test]
+fn limacon_tangency_traces_where_the_circles_touch() {
+    use pencil_core::{
+        eval::frame_env, frame::prepare, frame::view_for, ir::Form, stroke::sample_arc,
+    };
+    use std::f64::consts::{PI, TAU};
+    let figure = limacon_tangency();
+    let Form::Parametric(arc) = mark_form(&figure, "limacon") else {
+        panic!("the limaçon is a parametric curve");
+    };
+    let (w, h) = (520, 440);
+    let mut worst_chord: f64 = 0.0;
+    for k in LIMACON_KS {
+        let inputs = limacon_tangency_inputs(k, 1.2);
+        let env = frame_env(&figure, &inputs).unwrap();
+        let view = view_for(&figure, &inputs, w, h).unwrap();
+        let pixel = (view.x[1] - view.x[0]) / w as f64;
+        let sampled = sample_arc(arc, &env, &view, w, h).unwrap();
+        assert!(sampled.complete, "k = {k}");
+        assert_eq!(sampled.pieces.len(), 1, "k = {k}: one line");
+        let (line, params) = (&sampled.pieces[0], &sampled.params[0]);
+        assert!(line.len() > 50, "k = {k}: {} points", line.len());
+        assert_eq!(params[0], 0.0);
+        assert!((params[params.len() - 1] - TAU).abs() < 1e-12);
+        assert!(limacon_near(line[0], line[line.len() - 1]), "k = {k}");
+        for (p, t) in line.iter().zip(params) {
+            let gap = tangency_gap(*p, k);
+            assert!(
+                gap.abs() < 1e-12 * (1.0 + p[0].hypot(p[1])),
+                "k = {k}, t = {t}: off by {gap}"
+            );
+            assert!(
+                limacon_near(*p, limacon_by_bisection(k, *t)),
+                "k = {k}, t = {t}"
+            );
+        }
+        // Each chord's middle against the curve along the same ray from 1, which is no nearer
+        // than the curve is.
+        for pair in line.windows(2) {
+            let mid = [
+                (pair[0][0] + pair[1][0]) / 2.0,
+                (pair[0][1] + pair[1][1]) / 2.0,
+            ];
+            let on = limacon_by_bisection(k, mid[1].atan2(mid[0] - 1.0));
+            worst_chord = worst_chord.max((mid[0] - on[0]).hypot(mid[1] - on[1]) / pixel);
+        }
+        // The axis crossings, found by bisection, are (1 + k)/(1 − k) and its reciprocal.
+        let far = limacon_by_bisection(k, 0.0);
+        let near_crossing = limacon_by_bisection(k, PI);
+        assert!(((far[0] - (1.0 + k) / (1.0 - k)) / far[0]).abs() < 1e-12);
+        assert!((near_crossing[0] * far[0] - 1.0).abs() < 1e-12);
+        assert!(limacon_near(dot_at(&figure, &env, "far_point"), far));
+        assert!(limacon_near(
+            dot_at(&figure, &env, "near_point"),
+            near_crossing
+        ));
+        let frame = prepare(&figure, &inputs, w, h, 1.0).unwrap();
+        let tick = frame.labels.iter().find(|l| l.id == "far_value").unwrap();
+        let said = if (far[0] - far[0].round()).abs() < 1e-9 {
+            format!("{}", far[0].round())
+        } else {
+            format!("{:.2}", far[0])
+        };
+        assert_eq!(tick.text, said, "k = {k}");
+    }
+    println!("a chord strays {worst_chord} px from the curve at most");
+    assert!(worst_chord < 0.1, "a chord strays {worst_chord} px");
+}
+
+/// The circle at 1 has radius k and the circle at z radius k|z|, so each is k times its distance
+/// from 0. They touch from outside: their centers are the two radii apart, and the touch point is
+/// on both circles and on the side from 1 to z, which is drawn as the two radii end to end. z is on
+/// the curve at its angle about 1.
+#[test]
+fn limacon_tangencys_circles_touch_on_the_side_from_z_to_one() {
+    use pencil_core::{eval::frame_env, eval::real, ir::Form};
+    let figure = limacon_tangency();
+    let ends = |id: &str, env: &pencil_core::eval::Env| -> [C; 2] {
+        let Form::Polyline { points, closed } = mark_form(&figure, id) else {
+            panic!("`{id}` is a segment");
+        };
+        assert!(!closed && points.len() == 2, "`{id}`");
+        [0, 1].map(|i| {
+            [
+                real(&points[i][0], env).unwrap(),
+                real(&points[i][1], env).unwrap(),
+            ]
+        })
+    };
+    let dist = |a: C, b: C| (a[0] - b[0]).hypot(a[1] - b[1]);
+    for k in LIMACON_KS {
+        for angle in LIMACON_ANGLES {
+            let case = format!("k = {k}, angle = {angle}");
+            let env = frame_env(&figure, &limacon_tangency_inputs(k, angle)).unwrap();
+            let get = |name: &str| env.get(name).unwrap();
+            let z = dot_at(&figure, &env, "z");
+            assert!(limacon_near(z, limacon_by_bisection(k, angle)), "{case}");
+            let scale = 1e-12 * (1.0 + z[0].hypot(z[1]));
+            let (one, zero) = ([1.0, 0.0], [0.0, 0.0]);
+            let (c1, r1) = ([get("circle_1.x"), get("circle_1.y")], get("circle_1.r"));
+            let (cz, rz) = ([get("circle_z.x"), get("circle_z.y")], get("circle_z.r"));
+            assert!(near(c1, one, 1e-15) && (r1 - k).abs() < 1e-15, "{case}");
+            assert!(limacon_near(cz, z), "{case}");
+            assert!((rz - k * dist(z, zero)).abs() < scale, "{case}");
+            // Touching from outside: |z − 1| = k + k|z|.
+            assert!((dist(c1, cz) - (r1 + rz)).abs() < scale, "{case}");
+            let touch = [get("touch.x"), get("touch.y")];
+            assert!((dist(touch, c1) - r1).abs() < scale, "{case}");
+            assert!((dist(touch, cz) - rz).abs() < scale, "{case}");
+            // On the segment from 1 to z: in line with them, and between.
+            let (u, v) = ([z[0] - 1.0, z[1]], [touch[0] - 1.0, touch[1]]);
+            let along = (u[0] * v[0] + u[1] * v[1]) / (u[0] * u[0] + u[1] * u[1]);
+            let across = (u[0] * v[1] - u[1] * v[0]) / u[0].hypot(u[1]);
+            assert!(across.abs() < scale && 0.0 < along && along < 1.0, "{case}");
+            // The triangle 0, 1, z, its side from z to 1 the two radii.
+            for (id, want) in [
+                ("side_1", [zero, one]),
+                ("side_z", [zero, z]),
+                ("radius_z", [z, touch]),
+                ("radius_1", [touch, one]),
+            ] {
+                let got = ends(id, &env);
+                assert!(
+                    limacon_near(got[0], want[0]) && limacon_near(got[1], want[1]),
+                    "{case}: `{id}`"
+                );
+            }
+        }
+    }
+}
+
+/// The curve meets the unit circle at e^(±iφ) with φ = 2 asin k, where its two dots are. Found
+/// on the figure's own curve, by bisection on its parameter for where |z| = 1. There, the
+/// circle at z is as big as the circle at 1.
+#[test]
+fn limacon_tangency_meets_the_unit_circle_at_twice_asin_k() {
+    use pencil_core::eval::frame_env;
+    use std::f64::consts::PI;
+    let figure = limacon_tangency();
+    for k in LIMACON_KS {
+        let env = frame_env(&figure, &limacon_tangency_inputs(k, 1.2)).unwrap();
+        let phi = 2.0 * k.asin();
+        // |z| is above 1 at the far crossing, t = 0, and below it at the near one, t = ±π.
+        for (sign, index) in [(1.0, 0.0), (-1.0, 1.0)] {
+            let (mut out, mut inside) = (0.0, sign * PI);
+            for _ in 0..200 {
+                let mid = (out + inside) / 2.0;
+                let p = arc_point(&figure, &env, "limacon", mid);
+                if p[0].hypot(p[1]) > 1.0 {
+                    out = mid;
+                } else {
+                    inside = mid;
+                }
+            }
+            let t = (out + inside) / 2.0;
+            let p = arc_point(&figure, &env, "limacon", t);
+            assert!(
+                (p[1].atan2(p[0]) - sign * phi).abs() < 1e-12,
+                "k = {k}: at {} for {}",
+                p[1].atan2(p[0]),
+                sign * phi
+            );
+            let dot = dots_instance_of(&figure, &env, "crossings", "self.sign.index", index);
+            assert!(near(dot, p, 1e-12), "k = {k}: {dot:?} for {p:?}");
+            // z there: the circle at z has the radius of the circle at 1.
+            let there = frame_env(&figure, &limacon_tangency_inputs(k, t)).unwrap();
+            assert!(
+                (there.get("circle_z.r").unwrap() - k).abs() < 1e-12,
+                "k = {k}"
+            );
+        }
+    }
+}
+
+/// The handle sets only z's angle about 1, the blog's constraint: wherever the pointer is, z lands
+/// on the curve at the pointer's angle about 1. Nothing else sets the angle, so as k changes z
+/// keeps it and rides the curve. The view fits the curve, 0 and the circle at 1, so a drag leaves
+/// it where it was, and a change of k refits it, as the site does.
+#[test]
+fn limacon_tangency_keeps_its_angle_as_k_changes() {
+    use pencil_core::{eval::frame_env, frame::drag_value, frame::view_for};
+    let composition = limacon_tangency_with(&[]);
+    let figure = &composition.panels[0].figure;
+    let (w, h) = (520, 440);
+    // On a page: the handle on z sets the angle, so the angle has no slider and k has one. The
+    // angle's binding, its default, reads no param, so setting k never hands it back to it.
+    let info = composition.info();
+    assert_eq!(
+        info["handles"],
+        serde_json::json!([{ "panel": 0, "mark": "z", "params": ["angle"] }])
+    );
+    let reads = |id: &str| {
+        info["params"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id)
+            .unwrap()["reads"]
+            .clone()
+    };
+    assert_eq!(reads("angle"), serde_json::json!([]));
+    assert_eq!(reads("k"), serde_json::json!([]));
+
+    let start = limacon_tangency_inputs(0.665, 1.2);
+    let view = view_for(figure, &start, w, h).unwrap();
+    let device = |p: C| {
+        (
+            (p[0] - view.x[0]) / (view.x[1] - view.x[0]) * w as f64,
+            (view.y[1] - p[1]) / (view.y[1] - view.y[0]) * h as f64,
+        )
+    };
+    for pointer in [
+        [2.5, 2.0],
+        [-0.3, 0.4],
+        [0.2, -0.6],
+        [3.0, -1.5],
+        [-0.5, 0.0],
+    ] {
+        let (dx, dy) = device(pointer);
+        let set = drag_value(figure, &start, 0, w, h, dx, dy).unwrap();
+        assert_eq!(set.len(), 1);
+        assert_eq!(set[0].0, "angle");
+        let angle = set[0].1;
+        assert!(
+            (angle - pointer[1].atan2(pointer[0] - 1.0)).abs() < 1e-9,
+            "{pointer:?}: {angle}"
+        );
+        // The drag leaves the view as it was.
+        let dragged = view_for(figure, &limacon_tangency_inputs(0.665, angle), w, h).unwrap();
+        assert_eq!((dragged.x, dragged.y), (view.x, view.y), "{pointer:?}");
+        // And as k changes, z keeps that angle about 1, on each k's curve.
+        for k in LIMACON_KS {
+            let env = frame_env(figure, &limacon_tangency_inputs(k, angle)).unwrap();
+            let z = dot_at(figure, &env, "z");
+            assert!(
+                (z[1].atan2(z[0] - 1.0) - angle).abs() < 1e-12,
+                "{pointer:?}, k = {k}"
+            );
+            assert!(limacon_near(z, limacon_by_bisection(k, angle)), "k = {k}");
+        }
+    }
+
+    // The view for each k, whatever the angle: the curve, 0 and the circle at 1, with 7.5% of
+    // their extent on each side, at the figure's shape, bounded here from 2000 points of the curve
+    // found by bisection. The fit bounds the curve from 41 of its points, which can fall short of
+    // its top and bottom, so the two agree to 0.2% of the width, and the whole curve is inside.
+    let mut widths = Vec::new();
+    let mut worst: f64 = 0.0;
+    for k in LIMACON_KS {
+        let views: Vec<_> = LIMACON_ANGLES
+            .iter()
+            .map(|a| view_for(figure, &limacon_tangency_inputs(k, *a), w, h).unwrap())
+            .collect();
+        assert!(
+            views.iter().all(|v| (v.x, v.y) == (views[0].x, views[0].y)),
+            "k = {k}"
+        );
+        let (mut x0, mut x1, mut y0, mut y1) = (0.0f64, 1.0 + k, -k, k);
+        x0 = x0.min(1.0 - k);
+        for j in 0..2000 {
+            let p = limacon_by_bisection(k, j as f64 / 2000.0 * std::f64::consts::TAU);
+            (x0, x1, y0, y1) = (x0.min(p[0]), x1.max(p[0]), y0.min(p[1]), y1.max(p[1]));
+        }
+        let (wide, tall) = ((x1 - x0) * 1.15, (y1 - y0) * 1.15);
+        let aspect = h as f64 / w as f64;
+        let (vw, vh) = if tall / wide > aspect {
+            (tall / aspect, tall)
+        } else {
+            (wide, wide * aspect)
+        };
+        let (cx, cy) = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        let want = [cx - vw / 2.0, cx + vw / 2.0, cy - vh / 2.0, cy + vh / 2.0];
+        let got = [views[0].x[0], views[0].x[1], views[0].y[0], views[0].y[1]];
+        assert!(
+            x0 > got[0] && x1 < got[1] && y0 > got[2] && y1 < got[3],
+            "k = {k}: {got:?} cuts off [{x0}, {x1}] × [{y0}, {y1}]"
+        );
+        for (g, want) in got.iter().zip(want) {
+            worst = worst.max((g - want).abs() / vw);
+        }
+        widths.push(vw);
+    }
+    println!("the fit's window is off by {worst} of its width at most");
+    assert!(worst < 2e-3, "off by {worst} of the width");
+    // It widens as k grows and the far crossing goes out.
+    assert!(widths.windows(2).all(|p| p[1] > p[0]), "{widths:?}");
+}
+
+/// Arrow keys move the pointer from z, and z goes to the curve at the pointer's new angle about 1,
+/// as a drag would take it. At every place two or more of the four keys move it, and across the
+/// range's seam at the near crossing, θ = ±π, where the angle wraps.
+#[test]
+fn limacon_tangencys_keys_move_z_along_the_curve() {
+    use pencil_core::frame::{handle_places, nudge_value, view_for};
+    use std::f64::consts::PI;
+    let figure = limacon_tangency();
+    let (w, h) = (520, 440);
+    // A key moves a handle a hundredth of the figure's shorter side.
+    let step = 4.4;
+    let ways = [(-step, 0.0), (step, 0.0), (0.0, -step), (0.0, step)];
+    let mut worst_against: f64 = 0.0;
+    for k in [0.3, 0.665, 0.92] {
+        for angle in LIMACON_ANGLES {
+            let at = limacon_tangency_inputs(k, angle);
+            let from = handle_places(&figure, &at, w, h).unwrap()[0].unwrap();
+            let view = view_for(&figure, &at, w, h).unwrap();
+            let world = |x: f64, y: f64| {
+                [
+                    view.x[0] + x / w as f64 * (view.x[1] - view.x[0]),
+                    view.y[1] - y / h as f64 * (view.y[1] - view.y[0]),
+                ]
+            };
+            let mut moved_any = 0;
+            for (dx, dy) in ways {
+                let case = format!("k = {k}, angle = {angle}, key ({dx}, {dy})");
+                let set = nudge_value(&figure, &at, 0, w, h, dx, dy).unwrap().unwrap();
+                assert_eq!(set[0].0, "angle", "{case}");
+                let to_angle = set[0].1;
+                // z goes to the curve at the angle about 1 of where the key moved the pointer to.
+                let pointer = world(from.0 + dx, from.1 + dy);
+                let want = pointer[1].atan2(pointer[0] - 1.0);
+                assert!(
+                    (to_angle - want).abs() < 1e-9,
+                    "{case}: {to_angle} for {want}"
+                );
+                let to = handle_places(&figure, &limacon_tangency_inputs(k, to_angle), w, h)
+                    .unwrap()[0]
+                    .unwrap();
+                let along = ((to.0 - from.0) * dx + (to.1 - from.1) * dy) / step;
+                worst_against = worst_against.max(-along);
+                if along > 0.5 {
+                    moved_any += 1;
+                }
+            }
+            // Some way is always along the curve.
+            assert!(moved_any >= 2, "k = {k}, angle = {angle}: {moved_any}");
+        }
+        // At the near crossing, Down goes on below the axis, to an angle just over −π, and Up
+        // back above it, just under π.
+        for start in [PI, -PI] {
+            let at = limacon_tangency_inputs(k, start);
+            let down = nudge_value(&figure, &at, 0, w, h, 0.0, step)
+                .unwrap()
+                .unwrap()[0]
+                .1;
+            let up = nudge_value(&figure, &at, 0, w, h, 0.0, -step)
+                .unwrap()
+                .unwrap()[0]
+                .1;
+            assert!(
+                -PI < down && down < -PI + 0.5,
+                "k = {k}, from {start}: {down}"
+            );
+            assert!(PI - 0.5 < up && up < PI, "k = {k}, from {start}: {up}");
+        }
+    }
+    // z goes by its angle about 1, not to the curve's nearest point, as on the site. Where the
+    // curve runs nearly along the ray from 1, as near its dimple at k = 0.92, a key's small turn of
+    // the angle carries z further along the curve than the key moved, and partly the other way:
+    // 3.6 px against a 4.4 px key at most, here.
+    println!("a key moves z against itself by {worst_against} px at most");
+    assert!(worst_against < step, "{worst_against}");
+}
+
+/// What the readout says: (|z| + 1)/|z − 1| as its two numbers and their quotient, which is 1/k
+/// wherever z is, to three places, as the site writes it, and a whole number whole.
+#[test]
+fn limacon_tangencys_readout_says_the_ratio_is_one_over_k() {
+    use pencil_core::terms::Estimate;
+    let composition = limacon_tangency_with(&[]);
+    let written = |v: f64| {
+        if (v - v.round()).abs() < 1e-9 {
+            format!("{}", v.round())
+        } else {
+            format!("{v:.3}")
+        }
+    };
+    for k in LIMACON_KS {
+        for angle in LIMACON_ANGLES {
+            let z = limacon_by_bisection(k, angle);
+            let (sum, apart) = (z[0].hypot(z[1]) + 1.0, (z[0] - 1.0).hypot(z[1]));
+            assert!((sum / apart - 1.0 / k).abs() < 1e-12 / k, "k = {k}");
+            let said = composition
+                .readouts(&limacon_tangency_inputs(k, angle), &Estimate)
+                .unwrap();
+            assert_eq!(said.len(), 1);
+            assert_eq!(
+                said[0].text,
+                format!(
+                    "$(|z| + 1)∕|z - 1| = {}∕{} = {} = 1∕k$",
+                    written(sum),
+                    written(apart),
+                    written(1.0 / k)
+                ),
+                "k = {k}, angle = {angle}"
+            );
+        }
+    }
+    let start = composition
+        .readouts(&limacon_tangency_inputs(0.665, 1.2), &Estimate)
+        .unwrap();
+    assert_eq!(
+        start[0].text,
+        "$(|z| + 1)∕|z - 1| = 4.450∕2.959 = 1.504 = 1∕k$"
+    );
+}
+
+/// The four lengths sit clear of the triangle's lines, none touching one, each on the outside of
+/// its own side, at 23 angles round the curve. Not where z is on the axis, at 0 or ±π, where the
+/// triangle is flat, all its sides on one line, and has no outside.
+#[test]
+fn limacon_tangencys_lengths_sit_clear_of_the_lines() {
+    use pencil_core::{eval::frame_env, frame::prepare, terms::Estimate};
+    use std::f64::consts::PI;
+    let figure = limacon_tangency();
+    let (w, h) = (520, 440);
+    let mut bad = Vec::new();
+    let mut nearest = f64::INFINITY;
+    let angles = (1..24)
+        .filter(|j| *j != 12)
+        .map(|j| j as f64 / 24.0 * 2.0 * PI - PI);
+    for k in LIMACON_KS {
+        for angle in angles.clone() {
+            let inputs = limacon_tangency_inputs(k, angle);
+            let env = frame_env(&figure, &inputs).unwrap();
+            let frame = prepare(&figure, &inputs, w, h, 1.0).unwrap();
+            let view = &frame.view;
+            let device = |p: C| {
+                [
+                    (p[0] - view.x[0]) / (view.x[1] - view.x[0]) * w as f64,
+                    (view.y[1] - p[1]) / (view.y[1] - view.y[0]) * h as f64,
+                ]
+            };
+            let z = dot_at(&figure, &env, "z");
+            let touch = [env.get("touch.x").unwrap(), env.get("touch.y").unwrap()];
+            let (zero, one) = ([0.0, 0.0], [1.0, 0.0]);
+            let lines = [[zero, one], [zero, z], [z, touch], [touch, one]].map(|l| l.map(device));
+            for (id, side, opposite) in [
+                ("length_k", [touch, one], zero),
+                ("length_kz", [z, touch], zero),
+                ("length_z", [zero, z], one),
+                ("length_1", [zero, one], z),
+            ] {
+                let label = frame.labels.iter().find(|l| l.id == id).unwrap();
+                let half = label.half(&Estimate);
+                let center = [label.x, label.y];
+                let clear = lines
+                    .iter()
+                    .map(|[a, b]| box_to_segment(center, half, *a, *b))
+                    .fold(f64::INFINITY, f64::min);
+                nearest = nearest.min(clear);
+                let [a, b] = side.map(device);
+                let outside = turn(a, b, center) * turn(a, b, device(opposite)) < 0.0;
+                if clear <= 0.0 || !outside {
+                    bad.push(format!(
+                        "k = {k}, angle = {angle:.2}: `{id}` clear by {clear:.1}, outside: {outside}"
+                    ));
+                }
+            }
+        }
+    }
+    println!("the lengths are {nearest} px clear of the lines at least");
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// How far a box, centered at `c` with these half sizes, is from the segment a–b: 0 if they meet.
+fn box_to_segment(c: C, half: [f64; 2], a: C, b: C) -> f64 {
+    // Sampled finely along the segment: the distance from each point to the box.
+    (0..=400)
+        .map(|i| {
+            let t = i as f64 / 400.0;
+            let p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+            let dx = ((p[0] - c[0]).abs() - half[0]).max(0.0);
+            let dy = ((p[1] - c[1]).abs() - half[1]).max(0.0);
+            dx.hypot(dy)
+        })
+        .fold(f64::INFINITY, f64::min)
+}

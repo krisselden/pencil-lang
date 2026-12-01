@@ -69,7 +69,8 @@ below can ship when it's done.
    2026-11-24:** `CameraLog` is `018-camera-log`, so every figure of the post is a corpus figure. Placing them waits on the
    package's release and on sliders in the element.
 4. **`doyle-spiral-touch`.** `BoundsConstruction` is done, and `ScaledCopy` comes from step 2.
-   1. Port: `LimaconTangency`.
+   1. Port: `LimaconTangency`. **Done 2026-11-30:** `020-limacon-tangency`, with the view refitting on k and not on a
+      drag, as the site's does.
    2. Newton's steps as values: `DoyleFlower`.
    3. A view that pitches and that the reader turns: `LevelCurve`. Turning it needs keys too.
    4. `SkewSliders`, which needs design: a button that runs a step and writes params. It needs Newton's steps too.
@@ -124,7 +125,7 @@ construction isn't ported.
 | `PowerViews`, z (in two panels) | A rectangle with two disks taken out, about 0 (radius 0.25) and 1 (radius 0.1), pushed out along the radius | `fn out(p, c, r) = c + (p - c)·max(1, r/max(abs(p - c), 1e-12))`, and `zx = real(out(out(pointer, 0, 0.25), 1, 0.1))`, `zy` its `imag`; the rectangle as the ranges |
 | `CircumCot`, B | A segment of y = 1 | `handle B sets m = pointer.x`, with `m in 0.12..2.1` |
 | `CircumCot`, C | The circle about 0 through B, whose radius follows m | `handle C sets phi = atan2(pointer.y, pointer.x)` |
-| `LimaconTangency`, z | The limaçon, by the pointer's angle about 1 | `handle z sets angle = atan2(pointer.y, pointer.x - 1)` |
+| `LimaconTangency`, z | The limaçon, by the pointer's angle about 1 | `handle z sets angle = atan2(pointer.y, pointer.x - 1)`. Done in `020-limacon-tangency` |
 | `MedianConstruction`, C; `LimaconConstruction`, C | An arc of the unit circle, 15° to 40° (45° in the second) | `handle C sets phi = atan2(pointer.y, pointer.x)`, the arc as the range |
 | `MedianConstruction`, z | An arc whose ends follow C: \|β\| ≤ 2φ − 1.5° | `handle z sets beta = atan2(pointer.y, pointer.x)`, with `param beta in -(2·phi - 1.5·π/180)..2·phi - 1.5·π/180` |
 | `LimaconConstruction`, z₁ and each panel's driver | A circle about a point the construction finds (x₁, x₂, the hub) | `handle z1 sets t = atan2(pointer.y - x1.y, pointer.x - x1.x)`; several handles set t |
@@ -210,7 +211,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `LatticeMapping` | doyle-spiral-period | primary | Same: `007-lattice` | Nothing | Done |
 | `RollTube` | doyle-spiral-period | primary | Same: `013-tube` | Nothing | Done |
 | `CameraLog` | doyle-spiral-period | primary | Same: `018-camera-log` | Nothing | Done |
-| `LimaconTangency` | doyle-spiral-touch | primary | None | Nothing | Port |
+| `LimaconTangency` | doyle-spiral-touch | primary | Same: `020-limacon-tangency` | Nothing | Done |
 | `LevelCurve` | doyle-spiral-touch | supporting | None | 3D: a view the reader turns | Design |
 | `DoyleFlower` | doyle-spiral-touch | primary | Related: `007-lattice`'s `solve`; `lab/zoom` (not Pencil) | Newton's steps as values | Feature |
 | `SkewSliders` | doyle-spiral-touch | primary | Related: `007-lattice` | A button that runs a step and writes params | Design |
@@ -741,7 +742,7 @@ replaced that.
 
 ### doyle-spiral-touch
 
-**`LimaconTangency`** (primary)
+**`LimaconTangency`** (primary): done as `020-limacon-tangency`, 520 × 440.
 
 - **Draws:**
   - The limaçon |z − 1| = k(|z| + 1), with r(θ) = 2k(1 + k cos θ)/(1 − k²) about 1.
@@ -749,9 +750,54 @@ replaced that.
   - The triangle 0, 1, z through the touch point, with length labels k, k|z|, |z| and 1 placed clear of the lines.
   - Crossings with the unit circle at e^{±iφ}, φ = 2 asin k.
 - **Reader:** slider k. Drags z along the limaçon by its angle about 1, which it keeps as k changes. Keys. Readout of the ratio.
-- **Pencil:** a param for the angle, `handle z sets angle = atan2(pointer.y, pointer.x − 1)`, labels that `settle`, and `fit` that
-  refits on k but not on a drag, which is what the site does.
-- **Lacks:** nothing.
+- **r(θ), derived again:** with z = 1 + r·e^{iθ}, |z − 1| = r and |z|² = 1 + 2r cos θ + r², and squaring r/k − 1 = |z| gives
+  r = 2k(1 + k cos θ)/(1 − k²), the formula above and the site's. Squaring adds no branch: r/k − 1 = |z| needs r ≥ k, which
+  comes to |1 + k·e^{iθ}|² ≥ 0. The `.pen`'s opening comment says this.
+- **Pencil:** a param for the angle, `handle z sets angle = atan2(pointer.y, pointer.x - 1)`, so as k changes z keeps its angle
+  and rides the curve; the curve as `parametric`, from `fn r(t)`; the two circles as `circle(C, T)`; the touch point as k
+  from 1 toward z; the lengths as labels `away` from the corner across from their side, square to it, which `settle`; the
+  unit-circle crossings as a `dots` collection with `±`; the ratio as a readout. `viewport { fit: limacon zero circle_1, pad:
+  0.075 }` is the site's `fitView`: none of them reads the angle, and a fit leaves out the params a handle sets anyway, so
+  it refits on k and not on a drag, as the site does.
+- **Differs from the site:**
+  - The readout writes all three numbers to three places, `4.450∕2.959 = 1.504`, where the site writes the first two to two
+    (`4.45/2.96`): a label has one `digits`.
+  - The far crossing's number is written whole when it is, `3`, `9` and `24` at k = 0.5, 0.8 and 0.92, where the site writes
+    `3.00`: a label writes a whole number whole.
+  - The lengths are set as mathematics, so their bars and the length 1 are upright, where the site sets all of them in its
+    italic.
+  - The view fits the curve from 41 of its points, the site from 180, so it can be up to 0.13% of its width tighter. The
+    pad keeps the whole curve inside.
+  - Lines end square, not round, so the two radii meet cleanly at the touch point.
+  - On a phone, the element keeps k and the readout behind its menu: the readout doesn't fit beside the menu's button at
+    375 px. The site shows both under the figure.
+- **Checked** (`crates/pencil-core/tests/corpus.rs`), at k from 0.05 to 0.92 (seven values, both ends included) and z's angle
+  at nine places round the curve, both axis crossings and both ends of its range included, each against the curve found
+  apart from the figure, by bisection along the ray from 1:
+  - Every point the curve is drawn through has |z − 1| = k(|z| + 1), to a part in 10¹² of |z| + 1, and is bisection's point
+    at its parameter; the line is one closed loop, and its chords stay within 0.07 px of the curve (under 0.1 is asserted).
+    The axis crossings are (1 + k)/(1 − k) and its reciprocal, where their dots are, and the far one's number is that
+    crossing.
+  - The circle at 1 has radius k and the circle at z radius k|z|, and they touch from outside: their centers are k + k|z|
+    apart, the touch point is on both and on the segment from 1 to z, and the side from z to 1 is drawn as the two radii. To
+    a part in 10¹².
+  - The curve meets the unit circle at angle ±2 asin k, to 1e-12, found by bisection on the figure's own curve, where the
+    two dots are, and the circle at z there has radius k.
+  - A drag sets only the angle, to the pointer's angle about 1, and leaves the view as it was; as k changes z keeps that
+    angle on each k's curve, to 1e-12. The angle's binding reads no param, so setting k never hands it back. The view is the
+    curve, 0 and the circle at 1 with 7.5% around them, to 0.13% of its width, the same at every angle, and wider as k grows.
+  - At k = 0.3, 0.665 and 0.92, arrow keys take z to the curve at the angle of the moved pointer, as a drag would, two or
+    more of the four keys move it everywhere, and at the near crossing Down and Up go on across θ = ±π. As on the site,
+    that's by angle and not by the nearest point: where the curve runs nearly along the ray from 1, near its dimple at
+    k = 0.92, a 4.4 px key can carry z 3.6 px the other way.
+  - The readout says (|z| + 1)/|z − 1| and its quotient, which is 1/k to 1e-12, as written at three places.
+  - The four lengths sit clear of the lines, at least 0.78 px at 520 × 440, each outside its own side, at 23 angles for
+    each k. Not where z is on the axis, where the triangle is flat and has no outside.
+
+  `pencil check` agrees with the oracle to 1/255 at six settings, k from 0.05 to 0.92 with z on both sides and on both axis
+  crossings, light and dark. Drawn in the playground at 1633 × 919 and 375 × 812 (793 × 671 and 359 × 304 of its 520 × 440),
+  light and dark, with a drag that left the view and a change of k that refit it, and on a bare `<pencil-figure controls>`,
+  672 × 569 and 343 × 290 to the site's 673 × 570 and 343 × 291.
 
 **`LevelCurve`** (supporting): see "The three 3D figures". Slider k, drag to turn.
 
@@ -836,10 +882,10 @@ replaced that.
 
 **Coverage today, of 31 sources:**
 
-- **Done: 11.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
-  `UnwrapMorph`, `ArmColors`, `CameraLog` and `FloorCell`, which are corpus figures.
-- **Port: 5.** Everything they need exists, and they aren't written yet: `circumcircle.glsl` (by extending `011`), `CircumCot`,
-  `TriangleLayers`, `MedianConstruction` and `LimaconTangency`.
+- **Done: 12.** `Unroll`, `BoundsConstruction`, `SquareZ`, `LatticeMapping`, `RollTube`, `ScaledCopy`, `LogNearest`,
+  `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell` and `LimaconTangency`, which are corpus figures.
+- **Port: 4.** Everything they need exists, and they aren't written yet: `circumcircle.glsl` (by extending `011`), `CircumCot`,
+  `TriangleLayers` and `MedianConstruction`.
 - **One feature: 4.** `CircumcircleDemo`, `CircumNormals`, `NewtonLine` and `DoyleFlower`.
 - **Two features: 3.** `FollowPixel`, `PowerViews` and `DigitsChart`.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
@@ -849,9 +895,9 @@ replaced that.
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 10 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
-`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`), 3 stay GLSL, 1 is a
-port (`LimaconTangency`), 2 need one feature (`DoyleFlower`, `NewtonLine`), 3 need two (`FollowPixel`, `PowerViews`,
+**In the Doyle series,** which goes first: 23 sources. 11 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+`BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`),
+3 stay GLSL, none is a port, 2 need one feature (`DoyleFlower`, `NewtonLine`), 3 need two (`FollowPixel`, `PowerViews`,
 `DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`, `NewtonDoyle`).
 
 **Missing features, by how many figures need each.** The table counts the 31 sources plus the hero and logo. "Alone" means the figure
