@@ -68,6 +68,7 @@ below can ship when it's done.
       `021-follow-pixel`, its close-up across both panels under them, following z by a `fit` in a panel with no handle,
       and `PowerViews` is `022-power-views`, its strip over the pair, with z dragged by a handle in each view of the plane.
    5. `ZoomLoop`, which needs design: a clock that doesn't loop, and a chart whose axis rescales. Its spiral half is a port.
+      **Done 2026-12-02:** `023-zoom-loop`, with `duration ∞` and the element's `start-time` (see the figure's notes).
 3. **`doyle-spiral-period`.** `LatticeMapping` and `RollTube` are done, and `ArmColors` comes from step 2. That leaves one port,
    `CameraLog`. It's the first post that can be all Pencil, and it can be done before the shader post's later steps. **Done
    2026-11-24:** `CameraLog` is `018-camera-log`, so every figure of the post is a corpus figure. Placing them waits on the
@@ -216,7 +217,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `LogNearest` | doyle-spiral-shader | supporting | Same: `015-log-nearest` | Nothing | Done |
 | `FloorCell` | doyle-spiral-shader | supporting | Same: `019-floor-cell` | Nothing | Done |
 | `ArmColors` | doyle-spiral-shader, doyle-spiral-period | primary | Same: `017-arm-colors` | Nothing | Done |
-| `ZoomLoop` | doyle-spiral-shader | primary | None | A clock that doesn't loop, and a chart | Design |
+| `ZoomLoop` | doyle-spiral-shader | primary | Same: `023-zoom-loop` | Nothing | Done |
 | `LatticeMapping` | doyle-spiral-period | primary | Same: `007-lattice` | Nothing | Done |
 | `RollTube` | doyle-spiral-period | primary | Same: `013-tube` | Nothing | Done |
 | `CameraLog` | doyle-spiral-period | primary | Same: `018-camera-log` | Nothing | Done |
@@ -834,6 +835,15 @@ replaced that.
   - A clock that doesn't loop. A figure without a `duration` loops on 10 s.
   - Tick labels that vary in number.
   - A chart's axis that rescales with time. A `fit` view could do the rescaling, since it is a function of time.
+- **Done 2026-12-02** as `023-zoom-loop`:
+  - The clock is `duration ∞`, and a page runs it on the page's clock with `start-time="0"`, after the Web Animations API's
+    `duration: Infinity` and an animation's `startTime` (`decisions.md`).
+  - The chart is drawn in its own units, time as a fraction of its axis and doublings of the 64, so its viewport holds while
+    the axis doubles, which is an expression of `time`, and it needs no unequal scales.
+  - Its five tick labels are written out, each shown while the axis reaches it, in minutes only. A phone shows every other
+    one once there are three.
+  - The sawtooth's 60 teeth are a `curves` collection while they're wide enough to see, and a band after.
+  - The spiral is eight starts along 1 and their steps along 1 + ω, every circle once: 88 circles, under the cap.
 
 ### doyle-spiral-period
 
@@ -1031,10 +1041,10 @@ replaced that.
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 13 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+**In the Doyle series,** which goes first: 23 sources. 14 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
 `BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`,
-`FollowPixel`, `PowerViews`), 3 stay GLSL, none is a port, 2 need one
-feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 4 need design (`ZoomLoop`, `LevelCurve`, `SkewSliders`,
+`FollowPixel`, `PowerViews`, `ZoomLoop`), 3 stay GLSL, none is a port, 2 need one
+feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 3 need design (`LevelCurve`, `SkewSliders`,
 `NewtonDoyle`).
 
 **Missing features, by how many figures need each.** The table counts the 31 sources plus the hero and logo. "Alone" means the figure
@@ -1048,12 +1058,12 @@ is ported once this exists and nothing else does.
 | Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: **built 2026-11-30**, a panel that spans columns (see Order). `FollowPixel` and `PowerViews` are done with it |
 | 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Design |
 | A fill that reads the pixel's position | 0, now that `gradient.glsl` and `circle-distance.glsl` stay GLSL | 0 | Style: not planned |
-| A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (maybe `ZoomLoop`, if its circles pass the cap) | 0 | Core and shader: not planned |
+| A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (`ZoomLoop` needs 88 circles) | 0 | Core and shader: not planned |
 | Unequal axis scales | 2: `NewtonLine`, `DigitsChart` | 1 | Viewport: decided against on 2026-11-06, unless asked for |
 | Hover, or the pointer as an input outside a drag | 2: `DigitsChart`, hero | 0 | Design: a frame stays a function of its inputs |
 | A color per instance in `curves` and `dots` | 1: `ArmColors` (and `RollTube`, `CameraLog` more simply) | 1 | Style: **built 2026-11-24**, a collection's `stroke` and a `dots` fill read its variables |
 | Separate beats per panel | 1: `LimaconConstruction` | 1 | Design, or linked elements |
-| A clock that doesn't loop, and axes whose ticks vary | 1: `ZoomLoop` | 0 | Design |
+| A clock that doesn't loop, and axes whose ticks vary | 1: `ZoomLoop` | 0 | Language: **built 2026-12-02**, `duration ∞` and the element's `start-time`. Ticks are written out |
 | Moving between two views along a path | 1: `NewtonDoyle` | 0 | Not built, chosen in `lab/zoom` |
 | Buttons that run a step and write params | 1: `SkewSliders` | 0 | Design: actions |
 | SVG output | 1: the logo | 0 | Host |

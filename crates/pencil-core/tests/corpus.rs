@@ -7141,3 +7141,97 @@ fn follow_pixels_panels_are_drawn_wherever_the_pixel_is() {
         }
     }
 }
+
+fn zoom_loop() -> pencil_core::Composition {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("023-zoom-loop/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(&square_read("023-zoom-loop/zoom-loop.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn zoom_loop_ir_matches_golden() {
+    let composition = zoom_loop();
+    let scenes: Vec<_> = composition
+        .panels
+        .iter()
+        .map(|p| p.figure.scene.to_json())
+        .collect();
+    assert!(composition.panels[0].figure.scene.endless);
+    let actual = golden_text(&serde_json::Value::Array(scenes));
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/023-zoom-loop/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+#[test]
+fn a_step_along_one_plus_omega_is_a_pure_zoom_so_the_loop_has_no_seam() {
+    use pencil_core::{eval::frame_env, frame::Inputs, stroke::Instance};
+    let composition = zoom_loop();
+    let figure = &composition.panels[0].figure;
+    let circle = |time: f64, a: f64, n: f64| {
+        let env = frame_env(figure, &Inputs::at(time)).unwrap();
+        match instance_of(figure, &env, "spiral_circles", &[("a", a), ("n", n)]).1 {
+            Some(Instance::Circle(c, r)) => (c, r),
+            other => panic!("circle {a}, {n} is {other:?}"),
+        }
+    };
+    let env = frame_env(figure, &Inputs::at(0.0)).unwrap();
+    let zoom = env.get("zoom").unwrap();
+    assert!((zoom - 2.558831).abs() < 1e-6, "a step zooms by {zoom}");
+    // Just before the zoom wraps, each circle is where the next one out along 1 + ω is at the
+    // start, at its size, so the picture it wraps to is the one it was about to be.
+    let end = 2.5 * (1.0 - 1e-12);
+    for a in 0..8 {
+        for n in -9..=0 {
+            let (a, n) = (a as f64, n as f64);
+            let (c, r) = circle(end, a, n);
+            let (d, s) = circle(0.0, a, n + 1.0);
+            assert!(
+                near(c, d, 1e-9 * (1.0 + d[0].hypot(d[1]))),
+                "{a}, {n}: {c:?} and {d:?}"
+            );
+            assert!((r - s).abs() < 1e-9 * (1.0 + s), "{a}, {n}: {r} and {s}");
+        }
+    }
+}
+
+#[test]
+fn the_charts_axis_doubles_whenever_now_reaches_its_end() {
+    use pencil_core::{eval::frame_env, frame::Inputs};
+    let composition = zoom_loop();
+    let figure = &composition.panels[1].figure;
+    let at = |time: f64, name: &str| {
+        frame_env(figure, &Inputs::at(time))
+            .unwrap()
+            .get(name)
+            .unwrap()
+    };
+    // With no reset, the zoom passes 2⁶⁴ when a float32's squares run out.
+    let limit_time = at(0.0, "limit_time");
+    let zoom = at(0.0, "zoom");
+    assert!((zoom.powf(limit_time / 2.5) - 2f64.powi(64)).abs() < 1e-6 * 2f64.powi(64));
+    assert!((limit_time - 118.04).abs() < 0.01, "{limit_time}");
+    // The axis starts a little past that, on a half minute, and its ticks stay five or fewer.
+    for (time, axis, every) in [
+        (0.0, 150.0, 1.0),
+        (150.0, 150.0, 1.0),
+        (151.0, 300.0, 1.0),
+        (301.0, 600.0, 2.0),
+        (1300.0, 2400.0, 10.0),
+        (5000.0, 9600.0, 60.0),
+    ] {
+        assert_eq!(at(time, "axis"), axis, "at {time}");
+        assert_eq!(at(time, "every"), every, "at {time}");
+        assert!(axis / 60.0 / every <= 5.0);
+    }
+    // Now sits on the line with no reset until it's gone black, and on the sawtooth always.
+    let now = at(61.0, "reset_now.y");
+    assert!((now - 0.4 * zoom.log2() / 64.0).abs() < 1e-12, "{now}");
+    assert!((at(400.0, "no_reset_now.y") - 1.0).abs() < 1e-12);
+}

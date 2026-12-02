@@ -426,6 +426,26 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'zoom-loop',
+    tier: 'primary',
+    number: '023',
+    title: 'A zoom that never ends',
+    about:
+      'For a spiral with q = 2p, a step along 1 + ω is a pure zoom, 2.56 times, that lands every circle on another of its arm, so the picture after one step is the one it started with, and the zoom can loop forever. Beside it, the same zoom in log space, in doublings against time: with no reset a straight line whose numbers overflow a 32-bit float at 2⁶⁴, and taken mod one step a sawtooth that never gets past one step. Its time runs on, and the axis doubles when now reaches its end.',
+    label:
+      'Left, a Doyle spiral zooming in toward its center without end, each circle colored by its arm. Right, the zoom in doublings over time: a straight line climbing to where 32-bit floats run out, a low sawtooth under it, and a dot for now on each.',
+    folder: 'corpus/023-zoom-loop',
+    looks: [
+      {
+        pen: 'corpus/023-zoom-loop/zoom-loop.pen',
+        sheets: [THEME, 'corpus/023-zoom-loop/plain.style'],
+        narrow: ['corpus/023-zoom-loop/narrow.style'],
+        dark: [DARK],
+        playground: 'zoom-loop',
+      },
+    ],
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

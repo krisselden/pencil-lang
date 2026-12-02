@@ -1,0 +1,96 @@
+// A zoom that never ends, and why it needs a reset. For q = 2p a step along 1 + ω is a pure zoom:
+// c(w + (1 + ω)) = c(w)·c(1 + ω), and c(1 + ω) is real, about 2.56 here. So after one step every
+// circle has landed on another circle of its arm, and the picture is the one it started with.
+//
+// Left, the spiral zooming in, its zoom taken mod one step, so it loops without a seam. Right, the
+// zoom in doublings against time. With no reset it's a straight line, since log turns a zoom into
+// a slide, and the numbers behind the picture grow until squaring them overflows a 32-bit float,
+// at 2⁶⁴, and the shader's picture goes black. Mod one step, it's a sawtooth that never gets past
+// one step.
+//
+// Time runs on and never loops, and a page starts it when the page opened (`start-time="0"`), so
+// the dots are how long the reader has been on the page. The chart's time axis doubles whenever
+// now reaches its end.
+doc zoom_loop
+
+duration ∞
+poster { time: 76 }
+
+let p = 4
+let q = 8
+let omega = -1 / 2 + sqrt(3) / 2·i
+fn grid(a, b) = a + b·omega
+let A = grid(-p, q - p)
+
+// The spiral's skew, from the two equations that say all six neighbors touch, as in the lattice.
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(v, m, n) = n·real(v) / (1 - i·m) + i·imag(v)
+fn center(w, m, n) = exp(skewed(to_turn(w), m, n))
+fn tangency(w, m, n) = abs(center(w, m, n) - 1)² / (abs(center(w, m, n)) + 1)²
+solve (mu, nu) from 0, exp(pi² / (6·abs(A)²)):
+  tangency(omega, mu, nu) = tangency(1 + omega, mu, nu),
+  tangency(1, mu, nu) = tangency(1 + omega, mu, nu)
+let k = sqrt(tangency(omega, mu, nu))
+fn spiral(w) = exp(skewed(to_turn(w), mu, nu))
+
+// One step along 1 + ω, and the seconds it takes. The zoom so far is taken mod one step.
+let zoom = abs(spiral(1 + omega))
+let per_step = 2.5
+let looped = zoom^mod(time / per_step, 1)
+
+panel spiral_view "Zooming in" "p = 4, q = 8" {
+  viewport { x: -1.2..1.2, y: -1.2..1.2 }
+  // A circle a step along 1 + ω further out is the same circle zoomed, so eight starts along 1,
+  // and their steps in and out, are every circle once. Each keeps its arm, b − a mod q, which for
+  // a + n(1 + ω) is −a.
+  circles spiral_circles = circle(looped·z, looped·(z + k·abs(z))) for a in 0..q - 1, n in -9..1 with z = spiral(a + n·(1 + omega)), arm = mod(-a, q)
+}
+
+// The chart is drawn in its own units: time as a fraction of its axis, and doublings as a
+// fraction of the 64 where a float32's squares run out. So its window holds while the axis
+// rescales, and its two scales can differ.
+let doublings = ln(zoom) / ln(2)
+let limit = 64
+// When the zoom passes 2⁶⁴ with no reset.
+let limit_time = limit / doublings·per_step
+// The time axis: a little past that to start, doubling whenever now reaches its end.
+let first_axis = ceil(limit_time·1.15 / 30)·30
+let axis = first_axis·2^max(0, ceil(ln(max(time, 1) / first_axis) / ln(2)))
+fn chart(s, d) = (s / axis, d / limit)
+// Minutes between the axis's ticks: a round number, with at most five ticks.
+let span = axis / 60
+fn over(v, edge) = clamp(ceil(v - edge), 0, 1)
+let every = 1 + over(span, 5) + 3·over(span, 10) + 5·over(span, 25) + 5·over(span, 50) + 15·over(span, 75) + 30·over(span, 150) + 60·over(span, 300)
+// A tooth of the sawtooth: up one step's doublings over one step's time, then straight down.
+fn tooth(j, u) = chart((j + min(u, 1))·per_step, (1 - abs(u - 1))·doublings)
+let teeth = first_axis / per_step
+// Now, on both. With no reset, it stays where the picture went black.
+let no_reset_now = chart(min(time, limit_time), min(time, limit_time) / per_step·doublings)
+let reset_now = chart(time, mod(time / per_step, 1)·doublings)
+
+panel chart_view "The zoom, in log space" "doublings over time" {
+  viewport { x: -0.12..1.04, y: -0.2..1.18 }
+  segment time_axis = (0, 0), (1, 0)
+  segment doubling_axis = (0, 0), (0, 1.12)
+  label tick_0 = "0" at (0, 0) away (-1, -0.4) tag tick
+  label tick_1 = "{every} min" at chart(60·every, 0) away (0, -1) tag tick
+  label tick_2 = "{2·every} min" at chart(120·every, 0) away (0, -1) tag tick
+  label tick_3 = "{3·every} min" at chart(180·every, 0) away (0, -1) tag tick
+  label tick_4 = "{4·every} min" at chart(240·every, 0) away (0, -1) tag tick
+  label tick_5 = "{5·every} min" at chart(300·every, 0) away (0, -1) tag tick
+  // Where a float32 runs out.
+  segment float_limit = (0, 1), (1, 1)
+  label limit_note = "squared, past float32: $2^{64}$" at (0.5, 1) away (0, 1)
+  // With no reset: a straight line in log space.
+  segment no_reset = (0, 0), chart(limit_time, limit)
+  label no_reset_note = "no reset" at chart(0.45·limit_time, 0.45·limit) away (1, 0)
+  // Mod one step: a sawtooth, one step tall, while its teeth are wide enough to see, and then the
+  // band they'd fill.
+  curves sawtooth = parametric (u): tooth(j, u) for u in 0..2 for j in 0..teeth - 1
+  region saw_band = (0, 0), (1, 0), chart(axis, doublings), chart(0, doublings)
+  label reset_note = "mod one step" at chart(axis / 2, doublings) away (0, 1)
+  dot no_reset_now, reset_now
+  label black_note = "black" at chart(limit_time, limit) away (1, -1)
+}
+
+label zoom_readout = "×{zoom} per step ({doublings} doublings); with no reset, float32 runs out in {floor(limit_time / 60)} min {round(mod(limit_time, 60))} s"

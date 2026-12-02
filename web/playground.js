@@ -56,6 +56,7 @@ const FIGURES = [
   ['020 limaçon tangency', 'corpus/020-limacon-tangency/limacon-tangency.pen', [['limacon-tangency', [THEME, 'corpus/020-limacon-tangency/plain.style']]]],
   ['021 follow a pixel', 'corpus/021-follow-pixel/follow-pixel.pen', [['follow-pixel', [THEME, 'corpus/021-follow-pixel/plain.style']]]],
   ['022 power views', 'corpus/022-power-views/power-views.pen', [['power-views', [THEME, 'corpus/022-power-views/plain.style']]]],
+  ['023 zoom loop', 'corpus/023-zoom-loop/zoom-loop.pen', [['zoom-loop', [THEME, 'corpus/023-zoom-loop/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {
