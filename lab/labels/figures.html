@@ -4,7 +4,7 @@
 <script src="../../web/imports.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Settling and Sides on Two Figures</title>
+<title>Labels as Placed Now and Taking Sides, on Two Figures</title>
 <style>
   :root { color-scheme: light dark; --ink: #1c1b19; --paper: #fbfaf7; --muted: #6b675f; --line: #a29d93; --accent: #2e62a8; --bad: #b5443c; }
   @media (prefers-color-scheme: dark) { :root { --ink: #ece9e2; --paper: #1a1917; --muted: #a29d93; --line: #6b675f; --accent: #8ab2e6; --bad: #e58a80; } }
@@ -24,17 +24,17 @@
 </head>
 <body>
 <main>
-  <h1>Settling and sides, on two figures</h1>
-  <p>Each figure twice: on the left as its labels are placed now, settling, and on the right with every label taking a side, <code>place: sides</code>, which is being tried in <a href="https://github.com/krisselden/pencil-lang/issues/53">#53</a>. A label that takes a side sits on the side of its point that <code>away</code> names, a gap from its dot, unless something is in the way. Then it turns 45° at a time to the first side that's clear. Dragging a point in either figure moves it in both. <a href="index.html">The moving construction, placed every way</a>.</p>
+  <h1>Labels as placed now and taking sides, on two figures</h1>
+  <p>Each figure twice: on the left as its labels are placed now, and on the right with every label taking a side, <code>place: sides</code>, which is being tried in <a href="https://github.com/krisselden/pencil-lang/issues/53">#53</a>. A label that takes a side sits on the side of its point that <code>away</code> names, a gap from its dot, unless something is in the way. Then it turns 45° at a time to the first side that's clear. Dragging a point in either figure moves it in both. <a href="index.html">The moving construction, placed every way</a>.</p>
 
   <h2>FloorCell</h2>
-  <p>Drag P within a cell, then across its diagonal and into the next one, and x along the line past a whole number. Settling, the corner labels drift by a few pixels as P moves, and the numbers under the gap's ends drop. Taking sides, a label moves only when its dot grows, by the 1.5 px that keeps its gap, or when its side is blocked.</p>
+  <p>Drag P within a cell, then across its diagonal and into the next one, and x along the line past a whole number. Its labels are fixed now: each corner's side is its place in the cell, and a tick's is under the line. Taking sides, a label still moves when a candidate's larger dot comes or goes under it, by the 1.5 to 2 px that keeps its gap, though that dot is only emphasis.</p>
   <div class="pair">
     <section>
-      <h3>Settling, as now</h3>
+      <h3>Fixed, as now</h3>
       <pencil-figure data-pair="floor" src="../../corpus/019-floor-cell/floor-cell.pen"
         sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style"
-        aria-label="FloorCell with its labels settling: a number line with x in a gap above a triangular grid with P in a cell.">
+        aria-label="FloorCell with its labels fixed: a number line with x in a gap above a triangular grid with P in a cell.">
         <source media="(prefers-color-scheme: dark)" sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style ../../corpus/dark.style"></pencil-figure>
     </section>
     <section>

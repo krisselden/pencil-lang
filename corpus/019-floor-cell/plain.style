@@ -3,6 +3,14 @@
 // +ω in red and +ω+1 in the ink. The line over the grid, as the site stacks its two plots.
 style figure { width: 560px; height: 436px }
 
+// Every label is fixed. A corner's side is its place in the cell and a tick's is under the line, so
+// nothing should move one. Settling, and taking sides (#53), moved them a pixel or two whenever a
+// candidate's larger dot came or went under one, and that dot is only emphasis. +ω sits off its
+// side, and the hollow candidate there is wider than its text leaves room for at the theme's
+// distance.
+style label { place: fixed }
+style name_add_omega { distance: 1.2em }
+
 // 1 for the gap's two ends, 0 for the other whole numbers.
 fn candidate(k) = clamp(1.5 - abs(k - n - 0.5), 0, 1)
 
