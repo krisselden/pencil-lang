@@ -138,6 +138,7 @@ export function shape(info) {
   const text = JSON.stringify([
     info.usesTime,
     info.duration,
+    info.endless,
     info.beats,
     timed(info),
     info.params.map((p) => [p.id, p.min, p.max, p.step, p.choice, handled(info, p), p.caption, p.control]),
@@ -279,15 +280,19 @@ function rows({ info, moment, paused, disabled }) {
   const out = [];
 
   if (usesTime) {
+    // Time that runs on, `duration ∞`, has no end for a slider to reach, so it only plays.
     const duration = info.duration ?? LOOP;
+    const slider = info.endless
+      ? ''
+      : `<input${attrs({ type: 'range', id: 'time', part: 'slider time', 'data-time': true, min: 0, max: duration, step: 0.001, value: time, 'aria-label': 'Time', 'aria-valuetext': timeText(time), disabled })}>`;
     out.push({
       kind: 'time',
       html:
         `<div class="row time" part="row time">` +
         `<button${attrs({ type: 'button', class: 'play', part: 'button play', 'data-play': true, disabled })}>` +
         `<span${attrs({ 'data-on': paused })}>Play</span><span${attrs({ 'data-on': !paused })}>Pause</span></button>` +
-        `<input${attrs({ type: 'range', id: 'time', part: 'slider time', 'data-time': true, min: 0, max: duration, step: 0.001, value: time, 'aria-label': 'Time', 'aria-valuetext': timeText(time), disabled })}>` +
-        `<output${attrs({ for: 'time', part: 'value time', 'data-time': true, 'aria-live': 'off', style: room(timeText(duration)) })}>${timeText(time)}</output>` +
+        slider +
+        `<output${attrs({ for: info.endless ? undefined : 'time', part: 'value time', 'data-time': true, 'aria-live': 'off', style: room(timeText(info.endless ? 3600 : duration)) })}>${timeText(time)}</output>` +
         `</div>`,
     });
   }

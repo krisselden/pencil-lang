@@ -233,6 +233,9 @@ struct Lowerer {
 /// The name an expression reads the figure's `duration` by, unless the figure takes the name.
 pub const DURATION: &str = "duration";
 
+/// What `duration ∞` says, as the lexer names it.
+const INFINITY: &str = "∞";
+
 /// What the figure's length is, for an expression that reads `duration`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 enum Length {
@@ -245,10 +248,20 @@ enum Length {
     Adding,
     /// What the statement says, or what the beats and pauses came to.
     Known(f64),
+    /// `duration ∞`: time runs on, and there's no length.
+    Endless,
 }
 
 /// A figure with nothing to say how long it is.
 pub const NO_DURATION: &str = "this figure has no `duration` statement, and no beat with a name or a length to add up to one, so there's no `duration` to read";
+
+/// A figure whose time runs on.
+const ENDLESS_DURATION: &str =
+    "this figure's time runs on, as `duration ∞` says, so there's no `duration` to read";
+
+/// `∞` anywhere but a `duration` statement.
+const INFINITY_ONLY_DURATION: &str =
+    "`∞` is only a `duration`: `duration ∞` is a clock that runs on and never loops";
 
 /// A length that would be part of the sum it reads.
 const DURATION_FROM_ITSELF: &str = "this figure has no `duration` statement, so `duration` is what its beats and pauses add up to, and a beat's length or a pause that reads it, itself or through a `let`, is working it out from itself";
@@ -662,7 +675,10 @@ impl Lowerer {
                         }
                         Length::Adding => return Err(Error::new(DURATION_FROM_ITSELF)),
                         Length::Unstated => return Err(Error::new(NO_DURATION)),
+                        Length::Endless => return Err(Error::new(ENDLESS_DURATION)),
                     }
+                } else if s == INFINITY {
+                    return Err(Error::new(INFINITY_ONLY_DURATION));
                 } else if let Some((base, axis)) = s.split_once('.') {
                     match (locals.get(base), axis) {
                         // A number is a point on the real axis.
@@ -1488,6 +1504,8 @@ fn finish_story(scene: &mut Scene, story: &Story) -> Result<(), Error> {
         binding.expr = Expr::app("Timeline", windows);
     }
     match scene.duration {
+        // A clock that runs on plays the beats once and holds the last.
+        None if scene.endless => {}
         // The same sum `duration` read as, added in the same order.
         None => scene.duration = Some(story.length()),
         Some(d) if d + 1e-9 < now => {
@@ -3668,6 +3686,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
         marks: Vec::new(),
         viewport: Viewport::default(),
         duration: None,
+        endless: false,
         beats: Vec::new(),
         beat_lengths: Vec::new(),
         handles: Vec::new(),
@@ -3999,11 +4018,25 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 // Anything that reads `duration` comes after this, so only the statement itself
                 // can find it being worked out.
                 lowerer.duration = Length::Working;
-                let duration = lowerer
-                    .constant_that(&scene, e, "`duration`", POSITIVE)
-                    .map_err(at_line(*line))?;
-                lowerer.duration = Length::Known(duration);
-                scene.duration = Some(duration);
+                // `∞`, or `infinity` where the figure hasn't taken the word: time runs on, as an
+                // animation's `duration: Infinity` does on a page.
+                let endless = match e {
+                    Expr::Sym(s) if s == INFINITY => true,
+                    Expr::Sym(s) if s == "infinity" => lowerer
+                        .constant_that(&scene, e, "`duration`", POSITIVE)
+                        .is_err(),
+                    _ => false,
+                };
+                if endless {
+                    lowerer.duration = Length::Endless;
+                    scene.endless = true;
+                } else {
+                    let duration = lowerer
+                        .constant_that(&scene, e, "`duration`", POSITIVE)
+                        .map_err(at_line(*line))?;
+                    lowerer.duration = Length::Known(duration);
+                    scene.duration = Some(duration);
+                }
             }
             Item::Poster { values, line } => {
                 if scene.poster.is_some() {
@@ -5310,6 +5343,49 @@ mod tests {
         // A beat's length can't push past the duration it reads.
         let got = message("duration 4\nbeat a for duration\nbeat b for 1");
         assert!(got.contains("more than the `duration` of 4"), "{got}");
+    }
+
+    #[test]
+    fn a_duration_of_infinity_is_time_that_runs_on() {
+        for src in [
+            "duration ∞",
+            "duration infinity",
+            "duration ∞\nlet a = time",
+        ] {
+            let s = scene(src).unwrap();
+            assert!(s.endless, "{src}");
+            assert_eq!(s.duration, None, "{src}");
+        }
+        // A figure that names something `infinity` reads its own.
+        let s = scene("let infinity = 5\nduration infinity").unwrap();
+        assert!(!s.endless);
+        assert_eq!(s.duration, Some(5.0));
+        // There's no length to read, and `∞` is a duration and nothing else.
+        let message = |src: &str| scene(src).unwrap_err().message;
+        for src in [
+            "duration ∞\nlet a = duration",
+            "let a = duration\nduration ∞",
+        ] {
+            let got = message(src);
+            assert!(got.contains(ENDLESS_DURATION), "{src}\n{got}");
+        }
+        let got = message("let a = ∞");
+        assert!(got.contains(INFINITY_ONLY_DURATION), "{got}");
+        // Beats that are moves play once and hold, and add up to no length.
+        let s = scene("duration ∞\nbeat a for 2\nbeat b for 1").unwrap();
+        assert!(s.endless);
+        assert_eq!(s.duration, None);
+        assert_eq!(s.beat_lengths, vec![2.0, 1.0]);
+        assert_eq!(at_time(&s, 100.0, &Expr::sym(BEAT_PARAM)), 2.0);
+        // The IR says so only for such a figure.
+        assert_eq!(s.to_json()["endless"], serde_json::json!(true));
+        assert!(
+            scene("duration 3")
+                .unwrap()
+                .to_json()
+                .get("endless")
+                .is_none()
+        );
     }
 
     #[test]

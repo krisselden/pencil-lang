@@ -496,6 +496,7 @@ impl Composition {
                 "id": p.id, "title": p.title, "formula": p.formula, "rect": p.rect,
             })).collect::<Vec<_>>(),
             "duration": figure.scene.duration,
+            "endless": figure.scene.endless,
             "viewport": {
                 "x": figure.scene.viewport.x,
                 "y": figure.scene.viewport.y,

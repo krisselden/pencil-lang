@@ -520,6 +520,15 @@ fn lex(src: &str) -> Result<Vec<Lexed>, Error> {
                 });
                 advance(2, &mut i, &mut col);
             }
+        } else if c == '∞' {
+            // Not a letter, but a name by itself, as `duration ∞` writes a clock that runs on.
+            out.push(Lexed {
+                spaced: false,
+                tok: Tok::Ident("∞".to_string()),
+                line: start_line,
+                col: start_col,
+            });
+            advance(1, &mut i, &mut col);
         } else if c.is_alphabetic() || c == '_' {
             let start = i;
             // A constant's own glyph is a name by itself, so `iπ` and `2πr` are products. It can

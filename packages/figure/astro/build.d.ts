@@ -57,6 +57,8 @@ export interface FigureInfo {
   size: [number, number];
   panels: { id: string; title: string | null; formula: string | null; rect: [number, number, number, number] }[];
   duration: number | null;
+  /** Whether its time runs on and never loops, as `duration ∞` says. */
+  endless: boolean;
   viewport: { x: [number, number]; y: [number, number]; width: number; height: number };
   beats: string[];
   beatLengths: number[];

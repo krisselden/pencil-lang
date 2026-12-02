@@ -1,0 +1,5 @@
+// Time that runs on: a dot going round once every 2π seconds, with no loop for time to wrap at.
+duration ∞
+viewport { x: -2..2, y: -2..2 }
+let P = (cos(time), sin(time))
+dot P

@@ -44,3 +44,28 @@ test.describe('no motion preference', () => {
     expect(await onFigure(page, (f) => f.time)).toBe(t);
   });
 });
+
+test.describe('time that runs on', () => {
+  test.use({ reducedMotion: 'no-preference' });
+
+  test('a figure with `duration ∞` never loops', async ({ page }) => {
+    await open(page, 'endless');
+    await drawn(page);
+    expect(await onFigure(page, (f) => [f.info.endless, f.duration])).toEqual([true, Infinity]);
+    // Past the 10 s a figure with no `duration` would loop at, time carries on from where it's set.
+    await onFigure(page, (f) => (f.time = 25));
+    await expect.poll(() => onFigure(page, (f) => f.time)).toBeGreaterThan(25.1);
+  });
+
+  test('`start-time="0"` runs it on the page\'s clock, until a reader pauses it', async ({ page }) => {
+    await open(page, 'page-clock');
+    await drawn(page);
+    // How long the page has been open, as the document's timeline counts it.
+    const behind = () => onFigure(page, (f) => document.timeline.currentTime / 1000 - f.time);
+    await expect.poll(() => behind().then(Math.abs)).toBeLessThan(0.25);
+    await onFigure(page, (f) => f.pause());
+    await page.waitForTimeout(400); // negative check: paused, it's let go of the page's clock
+    await onFigure(page, (f) => f.play());
+    await expect.poll(behind).toBeGreaterThan(0.3);
+  });
+});

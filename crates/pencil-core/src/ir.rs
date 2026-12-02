@@ -434,6 +434,8 @@ pub struct Scene {
     pub viewport: Viewport,
     /// How long one pass of the time bindings takes, for looping and video.
     pub duration: Option<f64>,
+    /// Whether time runs on and never loops, as `duration ∞` says. Such a figure has no length.
+    pub endless: bool,
     pub beats: Vec<String>,
     /// How long each beat takes in seconds, written or not, when the beats are moves, and empty
     /// when they're steps.
@@ -662,6 +664,10 @@ impl Scene {
                 "time": poster.time,
                 "params": poster.params.iter().map(|(name, value)| json!([name, value])).collect::<Vec<_>>(),
             });
+        }
+        // Likewise a figure whose time runs on.
+        if self.endless {
+            scene["endless"] = json!(true);
         }
         scene
     }

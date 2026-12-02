@@ -33,8 +33,10 @@
 // answers `prefers-color-scheme` in those `media` with the page's scheme (`scheme.js`).
 //
 // Attributes: `src` and `sheets` (space-separated URLs, in order), or `compiled`, `params`
-// (`a: 0.5; beat: 2`, held as if a reader set them), `paused` to start paused, and `gl` to skip
-// WebGPU. A page can also pick its sheets in script, by setting `sheets` as soon as the element
+// (`a: 0.5; beat: 2`, held as if a reader set them), `paused` to start paused, `start-time` to
+// run on the page's clock, and `gl` to skip WebGPU. With `start-time="0"` the figure's time is
+// how long the page has been open, as an animation's `startTime` of 0 on the document's timeline
+// is, wherever the figure was out of view, until a reader pauses it or sets its time. A page can also pick its sheets in script, by setting `sheets` as soon as the element
 // is defined: changes made before that script finishes are fetched once.
 // Its labels are an em of the text where it sits, and follow when a reader changes their text size.
 // `reload()` fetches the sources again, for a page that watches them change.
@@ -187,6 +189,8 @@ export class PencilFigure extends HTMLElement {
   #rate = 1;
   #time = 0;
   #paused = null;
+  // Whether time is the page's, from `start-time`, until a reader pauses or seeks.
+  #tied = null;
   #visible = false;
   #raf = 0;
   #idle = true;
@@ -319,6 +323,7 @@ export class PencilFigure extends HTMLElement {
 
   connectedCallback() {
     this.#paused ??= this.hasAttribute('paused') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.#tied ??= this.hasAttribute('start-time');
     if (!this.#clock) {
       this.#clock = this.animate([], { id: this.#clockName(), duration: this.duration * 1000, iterations: Infinity });
       this.#clock.pause();
@@ -1015,8 +1020,10 @@ export class PencilFigure extends HTMLElement {
 
   // ---- Time ----
 
-  /** The figure's loop length in seconds: its `duration`, or 10 s for one that says none. */
+  /** The figure's loop length in seconds: its `duration`, 10 s for one that says none, or
+   * `Infinity` for one whose time runs on, `duration ∞`. */
   get duration() {
+    if (this.#info?.endless) return Infinity;
     return this.#info?.duration ?? LOOP;
   }
 
@@ -1027,6 +1034,7 @@ export class PencilFigure extends HTMLElement {
   }
 
   set time(seconds) {
+    this.#tied = false;
     this.#seek(seconds);
     for (const name of [...this.#held.keys()]) if (this.#driven.has(name)) this.#release(name);
     this.#invalidate();
@@ -1060,6 +1068,7 @@ export class PencilFigure extends HTMLElement {
   pause() {
     const was = this.#paused;
     this.#paused = true;
+    this.#tied = false;
     this.#sync();
     this.#wiring.paintPlay();
     if (was !== true) this.dispatchEvent(new Event('pause'));
@@ -1081,7 +1090,18 @@ export class PencilFigure extends HTMLElement {
   }
 
   #clockTime() {
-    return (this.#clock?.effect.getComputedTiming().progress ?? 0) * this.duration;
+    const clock = this.#clock;
+    if (!clock) return 0;
+    // A clock that runs on has one pass that never ends, whose progress stays 0, as an
+    // animation's `duration: Infinity` does.
+    if (!Number.isFinite(this.duration)) return (clock.currentTime ?? 0) / 1000;
+    return (clock.effect.getComputedTiming().progress ?? 0) * this.duration;
+  }
+
+  /** `start-time`: when, in seconds since the page opened, the figure's time is 0. */
+  #startTime() {
+    const start = Number(this.getAttribute('start-time'));
+    return Number.isFinite(start) ? start : 0;
   }
 
   #seek(seconds) {
@@ -1105,8 +1125,15 @@ export class PencilFigure extends HTMLElement {
     const run = this.#paused === false && this.#visible && this.#installed && !!this.#info?.usesTime;
     const running = clock.playState === 'running';
     if (run && !running) {
-      clock.currentTime = this.#time * 1000;
-      clock.play();
+      if (this.#tied) {
+        // The page's clock, as an animation's `startTime` on the document's timeline: wherever
+        // the figure was, its time is how long the page has been open, less the start.
+        clock.play();
+        clock.startTime = this.#startTime() * 1000;
+      } else {
+        clock.currentTime = this.#time * 1000;
+        clock.play();
+      }
       this.#schedule();
     } else if (!run && running) {
       this.#time = this.#clockTime();
@@ -1134,7 +1161,8 @@ export class PencilFigure extends HTMLElement {
     if (!this.#installed) return;
     // A beat that follows time is taken to only count up, so the first moment it reaches the
     // target is found by halving. Sampling, as `time_for` does, lands just short of it.
-    let [lo, hi] = [0, this.duration];
+    // A clock that runs on plays its beats once, well within an hour.
+    let [lo, hi] = [0, Number.isFinite(this.duration) ? this.duration : 3600];
     for (let k = 0; k < 40; k++) {
       const mid = (lo + hi) / 2;
       if (this.#valueAt('beat', mid) >= target - 1e-9) hi = mid;

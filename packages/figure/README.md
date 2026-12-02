@@ -248,7 +248,7 @@ import Figure from '@pencil-lang/figure/Figure.astro';
 - **`controls` writes the default controls,** at the poster's moment and disabled, with every size reserved, so nothing
   moves when the figure loads (see Controls). What a page puts in the component's `controls` slot comes after them.
 - **`alt` is required.** It's the poster's text and the figure's name.
-- Anything else, such as `id`, `class`, `params`, `paused` or `data-*`, goes on `<pencil-figure>`.
+- Anything else, such as `id`, `class`, `params`, `paused`, `start-time` or `data-*`, goes on `<pencil-figure>`.
 
 `build({ src, sheets, time, params, size, card })` is what the component calls. A page can call it too, for a
 figure's `info` (its size, params with their ranges, captions and controls, beats and captions, readouts with the room

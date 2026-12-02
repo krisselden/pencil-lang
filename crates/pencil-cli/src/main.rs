@@ -672,10 +672,12 @@ fn video(args: &Args) -> Result<(), Box<dyn Error>> {
     if let Some(parent) = out.parent() {
         fs::create_dir_all(parent)?;
     }
-    let seconds = args
-        .seconds
-        .or(composition.panels[0].figure.scene.duration)
-        .ok_or("video needs --seconds, or a `duration` in the document")?;
+    let scene = &composition.panels[0].figure.scene;
+    let seconds = args.seconds.or(scene.duration).ok_or(if scene.endless {
+        "this figure's time runs on, as `duration ∞` says, so a video needs --seconds"
+    } else {
+        "video needs --seconds, or a `duration` in the document"
+    })?;
     let (width, height) = (args.size, height_for(&composition, args.size));
     let frames = (seconds * args.fps as f64).round() as u32;
 

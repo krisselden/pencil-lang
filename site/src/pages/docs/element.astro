@@ -79,6 +79,7 @@ const headings = [
         <tr><td><code>compiled</code></td><td>A compiled figure, a <code>.pfig</code>, in place of <code>src</code> and <code>sheets</code>.</td></tr>
         <tr><td><code>params</code></td><td>Values to start at, as <code>a: 5; s: 1</code>, held as if a reader had set them.</td></tr>
         <tr><td><code>paused</code></td><td>Starts the clock paused.</td></tr>
+        <tr><td><code>start-time</code></td><td>Runs on the page’s clock: the figure’s time is how long the page has been open, less this many seconds, as an animation’s <code>startTime</code> is. So <code>start-time="0"</code> starts the figure where the page started, and it keeps that time while out of view, until a reader pauses it or sets its time.</td></tr>
         <tr><td><code>controls</code></td><td>Shows the default controls under the figure.</td></tr>
         <tr><td><code>gl</code></td><td>Draws with WebGL2 even where there’s WebGPU.</td></tr>
       </tbody>
@@ -168,7 +169,7 @@ import Figure from '@pencil-lang/figure/Figure.astro';
         <tr><td><code>poster</code></td><td>Another moment for the poster than the document’s own <code>poster</code>, as <code>&#123; time, params &#125;</code>.</td></tr>
         <tr><td><code>priority</code></td><td>For a figure in view when the page opens: its poster is fetched first. One or two a page.</td></tr>
         <tr><td><code>controls</code></td><td>The default controls, written into the page at build with their sizes kept, and turned on when the figure loads, so nothing moves.</td></tr>
-        <tr><td>Anything else</td><td>Goes on <code>&lt;pencil-figure&gt;</code>: <code>params</code>, <code>paused</code>, <code>id</code>, <code>class</code>.</td></tr>
+        <tr><td>Anything else</td><td>Goes on <code>&lt;pencil-figure&gt;</code>: <code>params</code>, <code>paused</code>, <code>start-time</code>, <code>id</code>, <code>class</code>.</td></tr>
       </tbody>
     </table>
   </div>

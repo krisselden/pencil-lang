@@ -40,6 +40,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 |---|---|
 | `doc name` | Names the document. |
 | `duration 13` | How long one pass of the time bindings takes, for looping and video. Any constant will do (see Constants): `duration 2·π` loops once per turn of `time`. An expression reads it as `duration`. |
+| `duration ∞` | Time runs on and never loops, as an animation's `duration: Infinity` does on a page. `duration infinity` is the same, unless the figure names something `infinity`. Such a figure has no length, so reading `duration` is an error, a video needs `--seconds`, and beats that are moves play once and hold. `∞` is only written here. Where a page starts its time is the page's: the element's `start-time`. |
 | `poster { time: 3.5, roll: 0.6 }` | The moment a still of the figure shows: a time, and params held at values, as a reader could set them. A build draws it for a page to show until the figure runs (see Posters). |
 | `viewport { … }` | The world window (see below). |
 | `let x = expr` | A named value: a number, point, circle or line. |
@@ -591,7 +592,8 @@ Anything that can change isn't a constant, even where it hasn't yet: `time`, a p
 depends on: `` `duration` must be constant, and `period` depends on the param `a` ``.
 
 A constant is a finite number, since nothing that draws a figure can take anything else: `duration 0/0`, `pause 1/0` and
-`poster { time: (1, 2) }` are errors. `duration` is more: a number above 0, so `duration 0` is an error too. A pause and a
+`poster { time: (1, 2) }` are errors. `duration` is more: a number above 0, so `duration 0` is an error too, or `∞` for time
+that runs on, which isn't a constant and isn't read. A pause and a
 beat's length can't be below 0, a step has to be above 0, and a viewport's bounds have to increase.
 
 ### MathJSON
