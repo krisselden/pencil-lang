@@ -4,7 +4,7 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::compile::SIGNALS;
-use crate::ir::{Arc, Expr, Form, Scene, Shape, Shown};
+use crate::ir::{Arc, Expr, Form, Scene, Shape, Shown, Subject};
 use crate::style::{CaptionStyle, MarkStyle, PanelStyle, Styled};
 use crate::{Composition, Figure};
 
@@ -205,10 +205,7 @@ fn scene_exprs(scene: &Scene, f: &mut impl FnMut(&Expr)) {
                 ..
             } => {
                 values.iter().flat_map(Shown::exprs).for_each(&mut *f);
-                subject
-                    .iter()
-                    .flat_map(|s| s.value.exprs())
-                    .for_each(&mut *f);
+                subject.iter().flat_map(Subject::exprs).for_each(&mut *f);
                 at.iter().for_each(|p| pair(p, f));
                 pair(offset, f);
                 away.iter().for_each(|p| pair(p, f));

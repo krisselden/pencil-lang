@@ -62,7 +62,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `region r = A, f(t) for t in 0..1` | A filled area bounded by points and arcs. |
 | `dot P, Q` | Draws point bindings. A dot takes its point's name, so a style can target it. |
 | `label n = "−{q}" at P away D` | Text at a point, on the side `D` points to, in the figure's own coordinates. Its style's `distance` says how far. `{expr}` in the text is a value: a number, written to the style's `digits` and whole if it's whole, or a point, written as its style's `format` says. `$…$` in the text is mathematics, laid out (see Mathematics in labels). What a label says about a value is its style's `text`. Without text, each panel gives it (see Panels). A figure without panels needs text, unless the label is a value's. |
-| `label root at P` | A label named after a value is that value's label, as a dot is its point's, so one rule styles both. It's about that value, and its style's `text` says what it shows of it: with no text of its own, the value. A value has one label. A label whose text is one value, `"{q - 1}"`, is about that value in the same way. |
+| `label root at P` | A label named after a value is that value's label, as a dot is its point's, so one rule styles both. It's about that value, and its style's `text` says what it shows of it: with no text of its own, its image, which is the value unless a group is drawn through a map (see Panels). A value has one label. A label whose text is one value, `"{q - 1}"`, is about that value in the same way. |
 | `label n = "P" at P offset (12, -12)` | The same, at a fixed shift in `px` with y down. A sheet can't change it, so prefer `away`. |
 | `label ratio = "ratio {q / p}"`, `label k` | A label with no place is a readout: said as text beside the figure, and not drawn in it, with everything a label has (see Controls and readouts). |
 | `arrow v = A, B` | A shaft and a head, as one line. |
@@ -384,14 +384,24 @@ panel log "Log space" "T(w) = 2πi·w / A" {
 - **What goes through:** parametric curves, two-point segments, dots, labels, and `dots` and `curves` collections. A segment becomes the map's
   image of it, so it can bend. A construction or a `circles` collection can't, since the image of a circle isn't a circle: map a
   center in its `with` instead.
-- **Only marks move.** A `let` stays what was written, in the group's coordinates, so one point has one value, and what a panel
-  shows is its image.
+- **`use` brings a group's names in as they're written, and `through` maps what it draws.** A `let` stays what was written, in
+  the group's coordinates, wherever it's read, so one point has one value, and what a panel shows is its image. A dot named
+  after a point is drawn at its image, and a panel that wants that point there writes the map: `spiral(zero)`.
+- **A label on its own point says where it's drawn.** `label zero at zero` in a group drawn through `spiral` is drawn at
+  `spiral(zero)` and says it, as its style's `text: image`, the default for a label with no words of its own, so it says 1 where
+  the group's 0 lands. It's still about `zero`: `text: value` says 0, which lattice point landed there. An equation with the
+  image holds only through the map, so `text: name = image` writes what's beside it through it, `spiral(zero) = 1`, and maps that
+  compose are written outer last, `twice(shift(val))`. A label that isn't on the value it's about, as `label k at P` for a count
+  `k`, says the value: the map moves places, and a count isn't one. `"{zero}" at zero` is about `zero` too, and says its words, as
+  written, unless its style says `image`.
 - **A label's `away` goes through too,** exactly, by the map's derivative at that point. A direction worked out once in the
   group's coordinates keeps its side of a curve in every panel, as long as the map doesn't flip orientation.
 - **Maps compose:** a group can `use` another `through` a map, and the outer one applies last.
 - **`use … as up` draws a group again:** what it declares becomes `up_side`, and each mark is tagged with its plain name and `up`,
   so `style side` reaches every copy and `style .up` reaches one set.
 - **A group's parameters are values,** and they're its own, so two groups can both have a `k`.
+- **A label's `{expr}` reads names where it's written,** so in a group, its parameters and, under `as`, its own names, as a
+  `text` in a group does. It's said as it was written: `"{k + 1}"` with `text: expr = value` says `k + 1 = 3`.
 
 **What a thing is called is up to each panel.** `label n at P` declares where a name goes, and `text n = "1"` says what it is here,
 with `{expr}` for values. A panel with no text for a label doesn't show it, since that space has no name for it. `text` for a
@@ -853,7 +863,7 @@ pixels, so they can't be in `em`.
 | `place` | Labels | `settle` (default), tied to its `offset` by a spring and pushed off what's drawn and other labels, or `fixed`, exactly at its `offset`. A label written on its own point, as `label z at z` is, starts a little up and to the right of it, and settles from there. Being tried in place of `settle` ([#53](https://github.com/krisselden/pencil-lang/issues/53)): `sides`, on the side of its point that `away` names, or else the nearest side that's clear, turning 45° at a time, clockwise first. Clear means in the frame, off other labels, dots and strokes, and nearer its own point than any other. With none clear, it covers another label last and a stroke first. It fades as its point leaves the view, over an em past its dot. |
 | `format` | Labels | How a point in its text is written: `point` (default) as `(−0.50, −0.87)`, `complex` as `−0.50 − 0.87i`, or `polar` as `e^(−2πi/3)`, with an angle that's a fraction of π up to twelfths written as one. A point and a complex number are one thing in Pencil, so which it reads as is the sheet's. |
 | `kind` | Controls | Which control a param gets: `slider`, `radios`, `select` or `checkbox` (see Controls and readouts). |
-| `text` | Labels, controls | What a label says about the value it's about, as parts joined by `=`: `caption` (its own words, or the value's name if it has none), `name`, `expr` (the expression as written: a `let`'s right side, or what's between the braces) and `value`. `text: expr = value` is `σ(2) = −0.50 − 0.87i`, `text: name = value` is `root = −0.50 − 0.87i`, and `text: caption` is the words alone. Parts that come out the same are said once, so a param's `expr = value` is `q = 3`. Without it, a label says its own words, or its value if it has none. A label that isn't about one value says its words whatever this is. A readout with none says which value it is (see Controls and readouts). On a control, what it says (see Controls and readouts). |
+| `text` | Labels, controls | What a label says about the value it's about, as parts joined by `=`: `caption` (its own words, or the value's name if it has none), `name`, `expr` (the expression as written: a `let`'s right side, or what's between the braces), `value`, and `image`, where it's drawn: for a label on its own point in a group drawn through a map, the value through the map, and otherwise the value (see Panels). `text: expr = value` is `σ(2) = −0.50 − 0.87i`, `text: name = value` is `root = −0.50 − 0.87i`, and `text: caption` is the words alone. Parts that come out the same are said once, so a param's `expr = value` is `q = 3`. With `image` among them, what's beside a mapped image is written through the map, so `text: name = image` is `spiral(zero) = 1`. Without it, a label says its own words, or its image if it has none. A control's value isn't drawn, so its text has no `image`. A label that isn't about one value says its words whatever this is. A readout with none says which value it is (see Controls and readouts). On a control, what it says (see Controls and readouts). |
 | `digits` | Labels | How many decimal places its values are written to. Defaults to 2. A whole number is written whole, and a part that rounds to zero is left out of a complex number. |
 | `head` | Arrows | The head's length. Defaults to 14 px. |
 | `distance` | Labels | How far a label written with `away` sits from its point. Defaults to 16/17 em. With `place: sides`, the gap from its dot's edge to its text's nearest edge, 0.3 em by default. |

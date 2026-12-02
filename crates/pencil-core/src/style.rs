@@ -158,6 +158,9 @@ pub enum TextPart {
     Expr,
     /// What it comes to.
     Value,
+    /// Where it's drawn: for a label on its own point in a group drawn through a map, its value
+    /// through the map. Anywhere else, its value.
+    Image,
 }
 
 /// How a label's text writes a point it shows.
@@ -739,8 +742,12 @@ fn text_parts(value: &Expr, what: &str) -> Result<Vec<TextPart>, String> {
                 "name" => Ok(TextPart::Name),
                 "expr" => Ok(TextPart::Expr),
                 "value" => Ok(TextPart::Value),
+                "image" if what == "a label" => Ok(TextPart::Image),
+                "image" => Err(format!(
+                    "{what}'s value isn't drawn through a map, so its text has no `image`"
+                )),
                 other => Err(format!(
-                    "{what}'s text is made of `caption`, `name`, `expr` and `value`, not `{other}`"
+                    "{what}'s text is made of `caption`, `name`, `expr`, `value` and `image`, not `{other}`"
                 )),
             },
             _ => Err("`text` is parts joined by `=`, as `expr = value`".into()),

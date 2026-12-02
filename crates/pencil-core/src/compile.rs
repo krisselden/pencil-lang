@@ -8,12 +8,12 @@ use crate::diff::derivative;
 use crate::error::Error;
 use crate::eval::{self, Env};
 use crate::ir::{
-    Arc, Binding, Choice, Expr, Expression, Form, Handle, Hang, Mark, Param, Part, Piece, Scene,
-    Shown, Spot, Subject, System, Viewport,
+    Arc, Binding, Choice, Expr, Expression, Form, Handle, Hang, Image, Mark, Param, Part, Piece,
+    Scene, Shown, Spot, Subject, System, Viewport,
 };
 use crate::parse::{
-    CONTROL, CurveSyntax, Document, Item, MINUS_PLUS, ManyKind, Over, PLUS_MINUS, PartSyntax,
-    reserved_control,
+    CONTROL, CurveSyntax, Document, Item, MINUS_PLUS, ManyKind, Mapped, Over, PLUS_MINUS,
+    PartSyntax, Scope, reserved_control,
 };
 
 /// Names every expression can use without declaring them.
@@ -2218,6 +2218,23 @@ fn prefixed(items: &[Item], prefix: &str, out: &mut Vec<Item>, line: usize) -> R
     renamed_items(items, &names, Some(prefix), out, line)
 }
 
+/// What a label's `{…}` read, after these names change: a name it was already reading by another
+/// name follows that one, and any other it wrote follows these.
+fn rescoped(scope: &[(String, String)], names: &HashMap<String, String>) -> Scope {
+    let mut out: Vec<(String, String)> = scope
+        .iter()
+        .map(|(written, now)| (written.clone(), rename_name(now, names)))
+        .collect();
+    let mut more: Vec<(String, String)> = names
+        .iter()
+        .filter(|(written, _)| !scope.iter().any(|(w, _)| w == *written))
+        .map(|(written, now)| (written.clone(), now.clone()))
+        .collect();
+    more.sort();
+    out.extend(more);
+    out
+}
+
 /// Statements, with these names changed throughout.
 fn renamed_items(
     items: &[Item],
@@ -2343,6 +2360,8 @@ fn renamed_items(
                 at,
                 offset,
                 away,
+                mapped,
+                scope,
                 line,
             } => {
                 let tag = name.clone();
@@ -2353,6 +2372,11 @@ fn renamed_items(
                         at: at.as_ref().map(|at| rename(at, names)),
                         offset: offset.as_ref().map(|o| rename(o, names)),
                         away: away.as_ref().map(|d| rename(d, names)),
+                        mapped: mapped.map(|m| Mapped {
+                            at: rename(&m.at, names),
+                            maps: m.maps.iter().map(|map| rename_name(map, names)).collect(),
+                        }),
+                        scope: rescoped(&scope, names),
                         line,
                     },
                     Some(tag),
@@ -2397,10 +2421,16 @@ fn renamed_items(
                     Some(tag),
                 )
             }
-            Item::Text { name, text, line } => (
+            Item::Text {
+                name,
+                text,
+                scope,
+                line,
+            } => (
                 Item::Text {
                     name: renamed(&name),
                     text,
+                    scope: rescoped(&scope, names),
                     line,
                 },
                 None,
@@ -2554,6 +2584,8 @@ fn through(items: Vec<Item>, map: &str) -> Result<Vec<Item>, Error> {
                 at,
                 offset,
                 away,
+                mapped,
+                scope,
                 line,
             } => out.push(Item::Label {
                 name,
@@ -2562,8 +2594,21 @@ fn through(items: Vec<Item>, map: &str) -> Result<Vec<Item>, Error> {
                     at.as_ref()
                         .map(|at| Expr::app(PUSHED, vec![Expr::sym(map), at.clone(), d]))
                 }),
+                // Where the group wrote it, so a label on its own point can say where it's drawn.
+                mapped: match (mapped, &at) {
+                    (Some(mut mapped), _) => {
+                        mapped.maps.push(map.to_string());
+                        Some(mapped)
+                    }
+                    (None, Some(at)) => Some(Mapped {
+                        at: at.clone(),
+                        maps: vec![map.to_string()],
+                    }),
+                    (None, None) => None,
+                },
                 at: at.map(&image),
                 offset,
+                scope,
                 line,
             }),
             Item::Many {
@@ -2718,17 +2763,23 @@ fn refers(e: &Expr, out: &mut Vec<String>) {
 }
 
 /// The names in a label's `{expr}`s.
-fn refers_in_text(text: &str, out: &mut Vec<String>) {
+fn refers_in_text(text: &str, scope: &[(String, String)], out: &mut Vec<String>) {
+    let scope = scoped(scope);
     let mut rest = text;
     while let Some((_, after)) = rest.split_once('{') {
         let Some((inner, tail)) = after.split_once('}') else {
             return;
         };
         if let Ok(e) = crate::parse::parse_expression(inner) {
-            refers(&e, out);
+            refers(&rename(&e, &scope), out);
         }
         rest = tail;
     }
+}
+
+/// A label's scope, to rename what its `{…}` read by.
+fn scoped(scope: &[(String, String)]) -> HashMap<String, String> {
+    scope.iter().cloned().collect()
 }
 
 /// The name a collection's sign has: 1 for its first branch, where `±` is + and `∓` is −, and
@@ -2876,18 +2927,19 @@ fn needs(item: &Item) -> Vec<String> {
             at,
             offset,
             away,
+            scope,
             ..
         } => {
             all(&mut at.iter().chain(offset).chain(away), &mut out);
             if let Some(text) = text {
-                refers_in_text(text, &mut out);
+                refers_in_text(text, scope, &mut out);
             }
             // A label named after a value with no text shows it.
             if text.is_none() {
                 out.push(name.clone());
             }
         }
-        Item::Text { text, .. } => refers_in_text(text, &mut out),
+        Item::Text { text, scope, .. } => refers_in_text(text, scope, &mut out),
         Item::DotAt { at, .. } => refers(at, &mut out),
         Item::ArcSegment { point, .. } => refers(point, &mut out),
         Item::Solve {
@@ -3225,14 +3277,19 @@ fn value_names(items: &[Item]) -> HashSet<&str> {
 /// for, so it isn't drawn, and the tags written after it go with it.
 fn with_texts(items: &[Item]) -> Result<Vec<Item>, Error> {
     let values = value_names(items);
-    let texts: HashMap<&str, (&str, usize)> = items
+    let texts: HashMap<&str, (&str, &Scope, usize)> = items
         .iter()
         .filter_map(|item| match item {
-            Item::Text { name, text, line } => Some((name.as_str(), (text.as_str(), *line))),
+            Item::Text {
+                name,
+                text,
+                scope,
+                line,
+            } => Some((name.as_str(), (text.as_str(), scope, *line))),
             _ => None,
         })
         .collect();
-    for (name, (_, line)) in &texts {
+    for (name, (_, _, line)) in &texts {
         let found = items
             .iter()
             .any(|item| matches!(item, Item::Label { name: n, .. } if n == name));
@@ -3252,12 +3309,15 @@ fn with_texts(items: &[Item]) -> Result<Vec<Item>, Error> {
                 at,
                 offset,
                 away,
+                mapped,
+                scope,
                 line,
             } => {
-                let text = texts
-                    .get(name.as_str())
-                    .map(|(text, _)| text.to_string())
-                    .or_else(|| text.clone());
+                // A panel's text reads names where it was written, as the label's own does.
+                let (text, scope) = match texts.get(name.as_str()) {
+                    Some((text, scope, _)) => (Some(text.to_string()), (*scope).clone()),
+                    None => (text.clone(), scope.clone()),
+                };
                 // A value's label has something to show without any text.
                 dropping = text.is_none() && !values.contains(name.as_str());
                 if !dropping {
@@ -3267,6 +3327,8 @@ fn with_texts(items: &[Item]) -> Result<Vec<Item>, Error> {
                         at: at.clone(),
                         offset: offset.clone(),
                         away: away.clone(),
+                        mapped: mapped.clone(),
+                        scope,
                         line: *line,
                     });
                 }
@@ -4125,6 +4187,8 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 at,
                 offset,
                 away,
+                mapped,
+                scope,
                 line,
             } => {
                 // A label can be its value's: `label root at P` shares `root`'s name.
@@ -4146,10 +4210,15 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     .as_ref()
                     .map(|e| lowerer.point(e, &none).map_err(&fail))
                     .transpose()?;
-                // `{expr}` in the text is a value, worked out each frame.
-                let shown = |source: &str| -> Result<Shown, Error> {
+                // `{expr}` in the text is a value, worked out each frame. It reads names where
+                // the label was written, so in a group, its parameters and its own names.
+                let scope = scoped(scope);
+                let read = |source: &str| -> Result<Expr, Error> {
                     let value = crate::parse::parse_expression(source).map_err(&fail)?;
-                    match lowerer.lower(&value, &none, 0).map_err(&fail)? {
+                    Ok(rename(&value, &scope))
+                };
+                let shown = |value: &Expr| -> Result<Shown, Error> {
+                    match lowerer.lower(value, &none, 0).map_err(&fail)? {
                         Val::Scalar(v) => Ok(Shown::Number(v)),
                         Val::Point(x, y) => Ok(Shown::Point([x, y])),
                         other => Err(fail(Error::new(format!(
@@ -4166,7 +4235,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     let Some((inner, tail)) = after.split_once('}') else {
                         return Err(fail(Error::new("a `{` in a label's text isn't closed")));
                     };
-                    values.push(shown(inner)?);
+                    values.push(shown(&read(inner)?)?);
                     sources.push(inner.trim());
                     written.push_str(before);
                     written.push_str("{}");
@@ -4175,26 +4244,50 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 written.push_str(rest);
                 crate::formula::check(&written).map_err(|e| fail(Error::new(e)))?;
                 // What the label is about, which its style can write as a name, an expression,
-                // a value, or an equation of them: the value it's named after, or else the one
-                // thing its text shows.
-                let subject = if value_names.contains(name.as_str()) {
-                    let expr = match written_as.get(name.as_str()) {
-                        Some(text) if !text.is_empty() => text.to_string(),
-                        _ => name.clone(),
-                    };
-                    Some(Subject {
-                        name: name.clone(),
-                        expr,
-                        value: shown(name)?,
-                    })
+                // a value, its image, or an equation of them: the value it's named after, or else
+                // the one thing its text shows.
+                let about = if value_names.contains(name.as_str()) {
+                    Some(Expr::sym(name))
                 } else if written == "{}" {
-                    Some(Subject {
+                    Some(read(sources[0])?)
+                } else {
+                    None
+                };
+                // A label on the value it's about, in a group drawn through a map, is drawn at
+                // that value's image, so that's what it says of where it is. A value it isn't on
+                // stays as it is: the map moves places, and a count isn't one.
+                let image = match (&about, mapped) {
+                    (Some(about), Some(mapped)) if *about == mapped.at => Some(Image {
+                        value: shown(
+                            &mapped
+                                .maps
+                                .iter()
+                                .fold(about.clone(), |e, map| Expr::app(map, vec![e])),
+                        )?,
+                        maps: mapped.maps.clone(),
+                    }),
+                    _ => None,
+                };
+                let subject = match about {
+                    Some(about) if value_names.contains(name.as_str()) => {
+                        let expr = match written_as.get(name.as_str()) {
+                            Some(text) if !text.is_empty() => text.to_string(),
+                            _ => name.clone(),
+                        };
+                        Some(Subject {
+                            name: name.clone(),
+                            expr,
+                            value: shown(&about)?,
+                            image,
+                        })
+                    }
+                    Some(_) => Some(Subject {
                         name: sources[0].to_string(),
                         expr: sources[0].to_string(),
                         value: values[0].clone(),
-                    })
-                } else {
-                    None
+                        image,
+                    }),
+                    None => None,
                 };
                 let readout = at.is_none();
                 mark!(
@@ -6344,6 +6437,26 @@ mod tests {
         let segment = s.marks.iter().find(|m| m.id == "s").unwrap();
         assert!(segment.tags.contains(&"segment".to_string()));
         assert!(!segment.tags.contains(&"curve".to_string()));
+    }
+
+    /// `use` brings a group's lets in as they're written, and `through` maps what it draws: the
+    /// dot named after a point is at its image, and the point is still what the group wrote.
+    #[test]
+    fn a_group_s_lets_come_in_as_written_through_a_map() {
+        let s = scene(
+            "fn twice(w) = 2·w
+             group g() {
+               let val = (1, 2)
+               dot val
+             }
+             use g() through twice as up
+             let beside = up_val + (1, 0)",
+        )
+        .unwrap();
+        assert_eq!(mark_point(&s, "up_val", 0.0), (2.0, 4.0));
+        let env = env_of(&s, 0.0);
+        assert_eq!(env.get("up_val.x"), Some(1.0));
+        assert_eq!(env.get("beside.x"), Some(2.0));
     }
 
     #[test]

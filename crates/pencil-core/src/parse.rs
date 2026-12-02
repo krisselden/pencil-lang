@@ -137,12 +137,20 @@ pub enum Item {
         offset: Option<Expr>,
         /// Which way from its point, with the distance in its style.
         away: Option<Expr>,
+        /// Where a group drawn through a map wrote it, before the map. See `Mapped`.
+        mapped: Option<Mapped>,
+        /// The names its text's `{…}` read: each as written, and what it's called where the
+        /// label is now. A group's parameters and `use … as` rename what a group declares, and
+        /// its text is still said as it was written.
+        scope: Scope,
         line: usize,
     },
     /// What a label says in this panel: a thing's name, in this space.
     Text {
         name: String,
         text: String,
+        /// As a label's: the names its `{…}` read, as written and as they're called here.
+        scope: Scope,
         line: usize,
     },
     /// A point's dot, after a map.
@@ -347,6 +355,18 @@ pub struct Selector {
     pub target: String,
     pub tags: Vec<String>,
     pub facet: Option<String>,
+}
+
+/// The names a label's text reads: each as written, and what it's called where the label is.
+pub type Scope = Vec<(String, String)>;
+
+/// A label in a group drawn through maps: its place as the group wrote it, and the maps, innermost
+/// first. A label on the value it's about says where it's drawn, which is that value through
+/// these.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mapped {
+    pub at: Expr,
+    pub maps: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -934,7 +954,12 @@ impl Parser {
                         return Err(Error::at(line, 1, format!("expected text, found {other}")));
                     }
                 };
-                items.push(Item::Text { name, text, line });
+                items.push(Item::Text {
+                    name,
+                    text,
+                    scope: Vec::new(),
+                    line,
+                });
             }
             "solve" => {
                 let mut unknowns = Vec::new();
@@ -1804,6 +1829,8 @@ impl Parser {
             at,
             offset,
             away,
+            mapped: None,
+            scope: Vec::new(),
             line,
         })
     }

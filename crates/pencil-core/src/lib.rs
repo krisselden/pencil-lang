@@ -559,6 +559,7 @@ fn part_word(part: style::TextPart) -> &'static str {
         style::TextPart::Name => "name",
         style::TextPart::Expr => "expr",
         style::TextPart::Value => "value",
+        style::TextPart::Image => "image",
     }
 }
 

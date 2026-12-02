@@ -9,7 +9,7 @@ use std::collections::HashSet;
 
 use crate::error::Error;
 use crate::eval::{self, Env};
-use crate::ir::{Expr, Form, Mark, Part, Scene, Shape, Shown};
+use crate::ir::{Expr, Form, Mark, Part, Scene, Shape, Shown, Subject};
 use crate::style::{MarkStyle, Styled};
 
 /// Whether an expression could be absent, given the names that could be. It errs toward
@@ -98,7 +98,7 @@ fn form_exprs(form: &Form) -> Vec<&Expr> {
             out.extend(offset);
             out.extend(away.iter().flatten());
             out.extend(values.iter().flat_map(Shown::exprs));
-            out.extend(subject.iter().flat_map(|s| s.value.exprs()));
+            out.extend(subject.iter().flat_map(Subject::exprs));
         }
     }
     out
@@ -203,7 +203,7 @@ pub fn present(mark: &Mark, style: &MarkStyle, env: &Env) -> Result<bool, Error>
                 .chain(offset)
                 .chain(away.iter().flatten())
                 .chain(values.iter().flat_map(Shown::exprs))
-                .chain(subject.iter().flat_map(|s| s.value.exprs())),
+                .chain(subject.iter().flat_map(Subject::exprs)),
             env,
         ),
     }

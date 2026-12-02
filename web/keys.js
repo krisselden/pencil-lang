@@ -139,7 +139,7 @@ export const PROPERTIES = [
 /** What a property's value can read, besides names. */
 export const STYLE_VALUES = [
   'self.dist', 'self.t', 'self.life', 'self.focus', 'self.age', 'self.pixel', 'self.curvature', 'self.z', 'px', 'em', 'none',
-  'round', 'butt', 'field', 'line', 'add', 'linear', 'tanh', 'math', 'sans', 'settle', 'complex', 'polar', 'caption', 'name', 'expr', 'value',
+  'round', 'butt', 'field', 'line', 'add', 'linear', 'tanh', 'math', 'sans', 'settle', 'complex', 'polar', 'caption', 'name', 'expr', 'value', 'image',
 ];
 
 /** What a selector can name besides the document's marks. */

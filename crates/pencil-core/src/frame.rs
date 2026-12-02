@@ -910,12 +910,24 @@ fn label_text(
             _ => filled(text, values, style, digits, env),
         }
     };
+    // With no words of its own, a label says where its point is: its image, which is its value
+    // unless a group is drawn through a map.
     let default = [if text.is_empty() {
-        TextPart::Value
+        TextPart::Image
     } else {
         TextPart::Caption
     }];
     let parts = style.text.as_deref().unwrap_or(&default);
+    // An equation with the image holds only through the map, so what's beside it is written
+    // through it: `twice(val) = 2`, where `val = 1`.
+    let maps = subject
+        .and_then(|s| s.image.as_ref())
+        .filter(|_| parts.contains(&TextPart::Image))
+        .map_or(&[][..], |image| &image.maps[..]);
+    let through = |piece: String| {
+        maps.iter()
+            .fold(piece, |piece, map| format!("{map}({piece})"))
+    };
     // Each part, and whether it's mathematics rather than the label's own words.
     let mut said: Vec<(String, bool)> = Vec::new();
     for part in parts {
@@ -924,10 +936,14 @@ fn label_text(
             (TextPart::Caption, _) => (caption(subject)?, false),
             // A label that isn't about a value just says what it says.
             (_, None) => (caption(None)?, false),
-            (TextPart::Name, Some(subject)) => (subject.name.replace('-', "−"), true),
-            (TextPart::Expr, Some(subject)) => (subject.expr.replace('-', "−"), true),
+            (TextPart::Name, Some(subject)) => (through(subject.name.replace('-', "−")), true),
+            (TextPart::Expr, Some(subject)) => (through(subject.expr.replace('-', "−")), true),
             (TextPart::Value, Some(subject)) => {
-                (written(&subject.value, style, digits, env)?, true)
+                (through(written(&subject.value, style, digits, env)?), true)
+            }
+            (TextPart::Image, Some(subject)) => {
+                let value = subject.image.as_ref().map_or(&subject.value, |i| &i.value);
+                (written(value, style, digits, env)?, true)
             }
         };
         if said.last().map(|(last, _)| last) != Some(&piece.0) {
@@ -1670,6 +1686,105 @@ mod tests {
         // With no label beside it, a dot still can't take a label's property.
         let err = crate::build("let P = (1, 2)\ndot P", &["style P { text: name }"]).unwrap_err();
         assert!(err.message.contains("isn't a label"), "{err}");
+    }
+
+    /// Kris's report: in a group drawn through a map, `label val at val` was drawn at the image
+    /// and said the value. A label on its own point says its image, where it's drawn. What it's
+    /// about is still the value as the group wrote it, which `text: value` says, and an equation
+    /// with the image is written through the map, so that it holds.
+    #[test]
+    fn a_label_through_a_map_says_its_image() {
+        let doc = "fn twice(w) = 2·w\nfn shift(w) = w + 1\n\
+                   group g() {\n  let val = 1\n  let k = 3\n  label val at val\n  \
+                   label n = \"{val}\" at val\n  label k at 1\n}\n";
+        let shown = |uses: &str, sheet: &str| -> Vec<String> {
+            let figure = crate::build(&format!("{doc}{uses}"), &[sheet]).unwrap();
+            let prepared = prepare(&figure, &Inputs::at(0.0), 100, 100, 1.0).unwrap();
+            prepared.labels.iter().map(|l| l.words()).collect()
+        };
+        let mapped = "use g() through twice";
+        // With no words of its own, a label on its point says its image. One with words says
+        // them, its values as written. A label that isn't on the value it's about says that
+        // value: the map moves places, and `k` is a count.
+        assert_eq!(shown(mapped, ""), ["2", "1", "3"]);
+        assert_eq!(
+            shown(mapped, "style label { text: image }"),
+            ["2", "2", "3"]
+        );
+        assert_eq!(
+            shown(mapped, "style label { text: value }"),
+            ["1", "1", "3"]
+        );
+        assert_eq!(
+            shown(mapped, "style label { text: name = image }"),
+            ["twice(val) = 2", "twice(val) = 2", "k = 3"]
+        );
+        assert_eq!(
+            shown(mapped, "style label { text: name = value = image }"),
+            [
+                "twice(val) = twice(1) = 2",
+                "twice(val) = twice(1) = 2",
+                "k = 3"
+            ]
+        );
+        // Without the image, nothing is written through the map.
+        assert_eq!(
+            shown(mapped, "style label { text: name = value }"),
+            ["val = 1", "val = 1", "k = 3"]
+        );
+        // Maps compose, the outer one last.
+        assert_eq!(
+            shown(
+                "group outer() { use g() through shift }\nuse outer() through twice",
+                "style label { text: name = image }"
+            ),
+            ["twice(shift(val)) = 4", "twice(shift(val)) = 4", "k = 3"]
+        );
+        // Drawn as it is, the image is the value, and it's said once.
+        assert_eq!(shown("use g()", ""), ["1", "1", "3"]);
+        assert_eq!(
+            shown("use g()", "style label { text: name = value = image }"),
+            ["val = 1", "val = 1", "k = 3"]
+        );
+        // A copy has its own names, and a text's `{…}` is said as it was written.
+        assert_eq!(
+            shown(
+                "use g() through twice as up",
+                "style label { text: name = image }"
+            ),
+            ["twice(up_val) = 2", "twice(val) = 2", "up_k = 3"]
+        );
+        // A control's value isn't drawn through anything.
+        let err =
+            crate::build("param q = 1 in 0..2", &["style q.control { text: image }"]).unwrap_err();
+        assert!(err.message.contains("image"), "{err}");
+    }
+
+    /// A label's `{…}` is read where the label is written: in a group, its parameters and, under
+    /// `as`, its own names. It's still said as it was written.
+    #[test]
+    fn a_label_in_a_group_reads_the_group_s_names() {
+        let shown = |doc: &str, sheet: &str| -> Vec<String> {
+            let figure = crate::build(doc, &[sheet]).unwrap();
+            let prepared = prepare(&figure, &Inputs::at(0.0), 100, 100, 1.0).unwrap();
+            prepared.labels.iter().map(|l| l.words()).collect()
+        };
+        let param = "group g(k) {\n  label n = \"{k + 1}\" at 0\n}\nuse g(2)";
+        assert_eq!(shown(param, ""), ["3"]);
+        assert_eq!(
+            shown(param, "style label { text: expr = value }"),
+            ["k + 1 = 3"]
+        );
+        let copy = "group g() {\n  let val = 1\n  label n = \"{val}\" at val\n}\n\
+                    use g() as up\nuse g() as down";
+        assert_eq!(shown(copy, ""), ["1", "1"]);
+        // So is a panel's text written in a group.
+        let doc = "group g(k) {\n  label n at 0\n  text n = \"{k}\"\n}\n\
+                   panel a {\n  viewport { x: 0..1, y: 0..1 }\n  use g(5)\n}";
+        let composition = crate::compose(doc, &[]).unwrap();
+        let figure = &composition.panels[0].figure;
+        let prepared = prepare(figure, &Inputs::at(0.0), 100, 100, 1.0).unwrap();
+        assert_eq!(prepared.labels[0].words(), "5");
     }
 
     #[test]

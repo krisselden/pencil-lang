@@ -252,6 +252,27 @@ pub struct Subject {
     /// The expression as written: a `let`'s right side, or what's between a text's braces.
     pub expr: String,
     pub value: Shown,
+    /// Where it's drawn, for a label on its own point in a group drawn through a map. Without
+    /// one, its image is its value.
+    pub image: Option<Image>,
+}
+
+impl Subject {
+    /// Every expression it says: its value, and its image.
+    pub fn exprs(&self) -> impl Iterator<Item = &Expr> {
+        self.value
+            .exprs()
+            .iter()
+            .chain(self.image.iter().flat_map(|image| image.value.exprs()))
+    }
+}
+
+/// A value through the maps a group is drawn through, and the maps, innermost first, so that an
+/// equation with it can be written through them: `twice(val) = 2`.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Image {
+    pub value: Shown,
+    pub maps: Vec<String>,
 }
 
 /// Something drawn, in document order.
@@ -552,6 +573,12 @@ impl Scene {
                             "expr": subject.expr,
                             "value": subject.value.to_mathjson(),
                         });
+                        if let Some(image) = &subject.image {
+                            label["subject"]["image"] = json!({
+                                "value": image.value.to_mathjson(),
+                                "maps": image.maps,
+                            });
+                        }
                     }
                     label
                 }
