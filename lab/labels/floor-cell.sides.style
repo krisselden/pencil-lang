@@ -1,0 +1,4 @@
+// FloorCell with every label taking a side (#53), after the theme and `plain.style`. The theme's
+// distance is to a label's center, as settling measures it, so this sets the gap from the dot's
+// edge to the text's nearest edge, as taking a side does.
+style label { place: sides; distance: 0.3em }

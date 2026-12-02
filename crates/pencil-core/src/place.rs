@@ -7,6 +7,10 @@
 //! filter over the past, which `spring` computes from earlier times alone, keeping a frame
 //! a pure function of its inputs. A page has a clock and a reader's history instead, so it
 //! runs the same spring itself. `lab/labels` has the comparison that chose this.
+//!
+//! Being tried in its place (#53): `place: sides`, where a label takes the first clear side of its
+//! point, from the one `away` names, and nothing pushes it. See `sides`, and `lab/labels`, where
+//! it's the fifth way and placed on two figures.
 
 use std::collections::HashMap;
 
@@ -14,10 +18,11 @@ use crate::Figure;
 use crate::error::Error;
 use crate::eval::{self, Env, MIN_GRADIENT};
 use crate::frame::{self, Inputs, Label, Prepared};
-use crate::ir::Form;
+use crate::ir::{Form, Shape, Viewport};
 use crate::nearest;
-use crate::stroke::FLOATS_PER_SEGMENT;
+use crate::stroke::{self, FLOATS_PER_SEGMENT, Instance};
 use crate::style::{Place, SELF_DIST, SELF_PIXEL};
+use crate::terms::TextWidths;
 
 /// How far a bump reaches, in multiples of a label's size.
 const REACH: f64 = 2.4;
@@ -51,7 +56,10 @@ enum Obstacle {
         segments: Vec<[f64; 4]>,
         bounds: [f64; 4],
     },
-    Point([f64; 2]),
+    /// A dot, and its radius.
+    Point([f64; 2], f64),
+    /// A circle's stroke, by its center and radius. Only taking a side counts collections.
+    Ring([f64; 2], f64),
     /// A curve drawn per pixel, which is only known by its distance. An index among them.
     Field(usize),
 }
@@ -65,6 +73,38 @@ struct Edge {
     normal: [f64; 2],
 }
 const EDGE_EVERY: usize = 8;
+
+/// A field's curve near `at`, in a frame `frame` style pixels across, as its tangent there.
+fn edge_at(
+    figure: &Figure,
+    env: &mut Env,
+    mark: usize,
+    view: &Viewport,
+    frame: [f64; 2],
+    at: [f64; 2],
+) -> Result<Option<Edge>, Error> {
+    let Form::Field {
+        vars, field, grad, ..
+    } = &figure.scene.marks[mark].form
+    else {
+        return Ok(None);
+    };
+    let (sx, sy) = (view.x[1] - view.x[0], view.y[1] - view.y[0]);
+    let pixel = (sx / frame[0] + sy / frame[1]) / 2.0;
+    env.set(&vars[0], view.x[0] + at[0] / frame[0] * sx);
+    env.set(&vars[1], view.y[1] - at[1] / frame[1] * sy);
+    let (gx, gy) = (eval::real(&grad[0], env)?, eval::real(&grad[1], env)?);
+    let glen = gx.hypot(gy);
+    if glen < MIN_GRADIENT {
+        return Ok(None);
+    }
+    // Distance in style pixels, along a normal with y pointing down.
+    Ok(Some(Edge {
+        at,
+        distance: eval::real(field, env)? / glen / pixel,
+        normal: [gx / glen, -gy / glen],
+    }))
+}
 
 /// How opaque a mark is where it's drawn. One whose stroke is drawn per pixel can fade with its
 /// distance, as a glow does, and a drawn frame gives it `self.pixel` and `self.dist` there: the
@@ -108,6 +148,7 @@ fn obstacles(
     prepared: &Prepared,
     width: u32,
     height: u32,
+    collections: bool,
 ) -> Result<(Vec<Obstacle>, Vec<usize>), Error> {
     let dpr = prepared.dpr;
     let mut out = Vec::new();
@@ -126,14 +167,51 @@ fn obstacles(
         let this_trace = measured;
         measured += usize::from(nearest::measures(mark, style));
         if !prepared.shown[i]
-            // A collection is a backdrop, as lattice points and a spiral's circles are, and
-            // pushing against thousands of pieces of it would be slow and look unsettled.
+            // To settling, a collection is a backdrop, as lattice points and a spiral's circles
+            // are, and pushing against thousands of pieces of it would be slow and look
+            // unsettled. Taking a side, a label only checks it.
             || matches!(
                 mark.form,
-                Form::Label { .. } | Form::Term { .. } | Form::Many { .. } | Form::Outline { .. }
+                Form::Label { .. } | Form::Term { .. } | Form::Outline { .. }
             )
+            || (!collections && matches!(mark.form, Form::Many { .. }))
             || opacity_of(style, env, prepared.pixel)? < 0.01
         {
+            continue;
+        }
+        // Each dot of a collection, which is drawn as a line of points, and each circle that
+        // isn't.
+        if let Form::Many {
+            vars,
+            lets,
+            shape: shape @ (Shape::Dots(_) | Shape::Circles { .. }),
+        } = &mark.form
+            && (matches!(shape, Shape::Dots(_)) || !is_line)
+        {
+            let per_px = width as f64 / (prepared.view.x[1] - prepared.view.x[0]) / dpr;
+            let mut local = env.clone();
+            let mut count = 0;
+            let mut found = Vec::new();
+            stroke::for_each(vars, &mut local, &mut count, &mut |env| {
+                let Some(instance) = stroke::instance(lets, shape, env)? else {
+                    return Ok(());
+                };
+                let at = |p: [f64; 2]| {
+                    let (x, y) = frame::device(p[0], p[1], &prepared.view, width, height);
+                    [x / dpr, y / dpr]
+                };
+                match instance {
+                    Instance::Dot(p) => {
+                        found.push(Obstacle::Point(at(p), frame::dot_radius(style, env)? / dpr))
+                    }
+                    Instance::Circle(c, r) if style.stroke.is_some() => {
+                        found.push(Obstacle::Ring(at(c), r * per_px))
+                    }
+                    _ => {}
+                }
+                Ok(())
+            })?;
+            out.extend(found);
             continue;
         }
         if is_line {
@@ -152,8 +230,10 @@ fn obstacles(
                     width,
                     height,
                 );
-                out.push(Obstacle::Point([x / dpr, y / dpr]));
+                let radius = frame::dot_radius(style, env)?;
+                out.push(Obstacle::Point([x / dpr, y / dpr], radius / dpr));
             }
+
             // A curve whose stroke is drawn per pixel, from its trace: the same segments the
             // frame measures its distance to.
             Form::Parametric(_) if style.stroke.is_some() => {
@@ -179,14 +259,17 @@ pub fn settle(
     prepared: &mut Prepared,
     width: u32,
     height: u32,
+    widths: &dyn TextWidths,
 ) -> Result<(), Error> {
+    sides(figure, env, prepared, width, height, widths)?;
     if !prepared.labels.iter().any(|l| l.place == Place::Settle) {
         return Ok(());
     }
     let dpr = prepared.dpr;
-    let (found, fields) = obstacles(figure, env, prepared, width, height)?;
+    let (found, fields) = obstacles(figure, env, prepared, width, height, false)?;
     let view = prepared.view.clone();
     let (frame_w, frame_h) = (width as f64 / dpr, height as f64 / dpr);
+    let frame = [frame_w, frame_h];
     let extent = |l: &Label| {
         let size = l.size / dpr;
         let line = size * LINE_PER_EM / 2.0;
@@ -220,9 +303,9 @@ pub fn settle(
         .iter()
         .zip(&moves)
         .map(|(&[x, y], &moves)| {
-            let on_point = found
-                .iter()
-                .any(|o| matches!(o, Obstacle::Point(p) if (p[0] - x).hypot(p[1] - y) < ON_POINT));
+            let on_point = found.iter().any(
+                |o| matches!(o, Obstacle::Point(p, _) if (p[0] - x).hypot(p[1] - y) < ON_POINT),
+            );
             match moves && on_point {
                 true => [x + ON_POINT, y - ON_POINT],
                 false => [x, y],
@@ -237,30 +320,8 @@ pub fn settle(
                 if !moves[i] {
                     continue;
                 }
-                let [x, y] = at[i];
-                let (sx, sy) = (view.x[1] - view.x[0], view.y[1] - view.y[0]);
-                let pixel = (sx / frame_w + sy / frame_h) / 2.0;
                 for (k, mark) in fields.iter().enumerate() {
-                    let Form::Field {
-                        vars, field, grad, ..
-                    } = &figure.scene.marks[*mark].form
-                    else {
-                        continue;
-                    };
-                    env.set(&vars[0], view.x[0] + x / frame_w * sx);
-                    env.set(&vars[1], view.y[1] - y / frame_h * sy);
-                    let (gx, gy) = (eval::real(&grad[0], &env)?, eval::real(&grad[1], &env)?);
-                    let glen = gx.hypot(gy);
-                    edges[i][k] = if glen < MIN_GRADIENT {
-                        None
-                    } else {
-                        // Distance in style pixels, along a normal with y pointing down.
-                        Some(Edge {
-                            at: [x, y],
-                            distance: eval::real(field, &env)? / glen / pixel,
-                            normal: [gx / glen, -gy / glen],
-                        })
-                    };
+                    edges[i][k] = edge_at(figure, &mut env, *mark, &view, frame, at[i])?;
                 }
             }
         }
@@ -287,7 +348,8 @@ pub fn settle(
             };
             for obstacle in &found {
                 match obstacle {
-                    Obstacle::Point(p) => push(qx - p[0] / a, qy - p[1] / b),
+                    Obstacle::Point(p, _) => push(qx - p[0] / a, qy - p[1] / b),
+                    Obstacle::Ring(..) => {}
                     // One curve is one obstacle: its nearest point pushes, not every piece.
                     Obstacle::Line { segments, bounds } => {
                         let (rx, ry) = (REACH * a, REACH * b);
@@ -367,6 +429,234 @@ pub fn settle(
     Ok(())
 }
 
+/// The sides a label tries, as turns of 45° from the one it prefers: that one, then each way
+/// in turn, nearest first and clockwise first.
+const TURNS: [f64; 8] = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0, 4.0];
+/// Room a label's text keeps from a stroke or a dot, in style pixels.
+const CLEAR: f64 = 2.0;
+/// How near another point can come to a label's text, as a share of its own point's gap, before
+/// the label reads as that point's. Under 1, so that a point about as near as its own, which
+/// still reads as its own, doesn't flip it to another side.
+const NEARER: f64 = 0.75;
+
+/// A box `[x0, y0, x1, y1]` around `at`, `half` its size each way and `grow` more.
+fn around(at: [f64; 2], half: [f64; 2], grow: f64) -> [f64; 4] {
+    [
+        at[0] - half[0] - grow,
+        at[1] - half[1] - grow,
+        at[0] + half[0] + grow,
+        at[1] + half[1] + grow,
+    ]
+}
+
+/// How far a point is from a box, 0 inside it.
+fn to_box(p: [f64; 2], b: [f64; 4]) -> f64 {
+    let dx = (b[0] - p[0]).max(p[0] - b[2]).max(0.0);
+    let dy = (b[1] - p[1]).max(p[1] - b[3]).max(0.0);
+    dx.hypot(dy)
+}
+
+/// Whether a segment `x0 y0 x1 y1` crosses a box.
+fn crosses(s: [f64; 4], b: [f64; 4]) -> bool {
+    if s[0].max(s[2]) < b[0]
+        || s[0].min(s[2]) > b[2]
+        || s[1].max(s[3]) < b[1]
+        || s[1].min(s[3]) > b[3]
+    {
+        return false;
+    }
+    let (dx, dy) = (s[2] - s[0], s[3] - s[1]);
+    let (mut t0, mut t1) = (0.0_f64, 1.0_f64);
+    for (p, q) in [
+        (-dx, s[0] - b[0]),
+        (dx, b[2] - s[0]),
+        (-dy, s[1] - b[1]),
+        (dy, b[3] - s[1]),
+    ] {
+        if p == 0.0 {
+            if q < 0.0 {
+                return false;
+            }
+        } else if p < 0.0 {
+            t0 = t0.max(q / p);
+        } else {
+            t1 = t1.min(q / p);
+        }
+    }
+    t0 <= t1
+}
+
+/// How far along `u` a box `half` its size each way goes from a point, for its nearest edge or
+/// corner to be `gap` from it.
+fn reach(u: [f64; 2], half: [f64; 2], gap: f64) -> f64 {
+    let (ux, uy) = (u[0].abs(), u[1].abs());
+    let [w, h] = half;
+    let mut t = f64::INFINITY;
+    if ux > 0.0 {
+        t = t.min((w + gap) / ux);
+    }
+    if uy > 0.0 {
+        t = t.min((h + gap) / uy);
+    }
+    // Off a corner: both edges are past the point.
+    let along = ux * w + uy * h;
+    let room = along * along - (w * w + h * h - gap * gap);
+    if room >= 0.0 {
+        let c = along + room.sqrt();
+        if ux * c >= w && uy * c >= h {
+            t = t.min(c);
+        }
+    }
+    t
+}
+
+/// Each label with `place: sides` goes on the side of its point that `away` names, if that's
+/// clear, or else on the first side that is, turning 45° at a time, nearer turns first. A side
+/// is clear when the text, `gap` from its dot's edge, is in the frame, keeps clear of what's
+/// drawn and of the labels placed before it, and is nearer its own point than any other dot or
+/// labeled point. With none clear, it takes the side with the fewest things in the way. In
+/// document order, so an earlier label keeps its side.
+fn sides(
+    figure: &Figure,
+    env: &Env,
+    prepared: &mut Prepared,
+    width: u32,
+    height: u32,
+    widths: &dyn TextWidths,
+) -> Result<(), Error> {
+    if !prepared.labels.iter().any(|l| l.place == Place::Sides) {
+        return Ok(());
+    }
+    let dpr = prepared.dpr;
+    let (found, fields) = obstacles(figure, env, prepared, width, height, true)?;
+    let view = prepared.view.clone();
+    let frame = [width as f64 / dpr, height as f64 / dpr];
+    let half: Vec<[f64; 2]> = prepared
+        .labels
+        .iter()
+        .map(|l| l.half(widths).map(|v| v / dpr))
+        .collect();
+    let anchors: Vec<[f64; 2]> = prepared
+        .labels
+        .iter()
+        .map(|l| l.anchor.map(|v| v / dpr))
+        .collect();
+    // The text of each label that doesn't take a side, where it is.
+    let mut taken: Vec<[f64; 4]> = prepared
+        .labels
+        .iter()
+        .zip(&half)
+        .filter(|(l, _)| l.place != Place::Sides)
+        .map(|(l, h)| around([l.x / dpr, l.y / dpr], *h, 0.0))
+        .collect();
+    let mut env = env.clone();
+    for i in 0..prepared.labels.len() {
+        if prepared.labels[i].place != Place::Sides {
+            continue;
+        }
+        let p = anchors[i];
+        let on = |q: &[f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]) < ON_POINT;
+        let own = found
+            .iter()
+            .filter_map(|o| match o {
+                Obstacle::Point(q, r) if on(q) => Some(*r),
+                _ => None,
+            })
+            .fold(0.0, f64::max);
+        let gap = own + prepared.labels[i].gap / dpr;
+        let apart = |q: &[f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]) >= gap;
+        let toward = prepared.labels[i].toward;
+        let [w, h] = half[i];
+        let mut best: Option<([usize; 3], [f64; 2])> = None;
+        for turn in TURNS {
+            let (sin, cos) = (turn * std::f64::consts::FRAC_PI_4).sin_cos();
+            let u = [
+                toward[0] * cos - toward[1] * sin,
+                toward[0] * sin + toward[1] * cos,
+            ];
+            let t = reach(u, half[i], gap);
+            let c = [p[0] + u[0] * t, p[1] + u[1] * t];
+            let text = around(c, half[i], 0.0);
+            let near = around(c, half[i], CLEAR);
+            // What's in the way, worst first: another label or the frame's edge, then a dot or
+            // a point it would read as labeling, then a stroke.
+            let mut blocked = [0usize; 3];
+            blocked[0] += usize::from(
+                text[0] < MARGIN
+                    || text[1] < MARGIN
+                    || text[2] > frame[0] - MARGIN
+                    || text[3] > frame[1] - MARGIN,
+            );
+            let spaced = around(c, half[i], MARGIN);
+            blocked[0] += taken
+                .iter()
+                .filter(|o| {
+                    spaced[0] < o[2] && spaced[2] > o[0] && spaced[1] < o[3] && spaced[3] > o[1]
+                })
+                .count();
+            for obstacle in &found {
+                let (tier, hit) = match obstacle {
+                    Obstacle::Line { segments, bounds } => (
+                        2,
+                        !(bounds[2] < near[0]
+                            || bounds[0] > near[2]
+                            || bounds[3] < near[1]
+                            || bounds[1] > near[3])
+                            && segments.iter().any(|s| crosses(*s, near)),
+                    ),
+                    // A dot under the text, or one that the text would be nearer than its own.
+                    // One nearer than its gap to its own point can't be told apart from it.
+                    Obstacle::Point(q, r) => {
+                        let d = to_box(*q, text);
+                        (
+                            1,
+                            !on(q) && (d < r + CLEAR || (apart(q) && d < NEARER * gap)),
+                        )
+                    }
+                    Obstacle::Ring(q, r) => {
+                        let far = ((q[0] - c[0]).abs() + w).hypot((q[1] - c[1]).abs() + h);
+                        (2, to_box(*q, text) < r + CLEAR && far > r - CLEAR)
+                    }
+                    Obstacle::Field(k) => (
+                        2,
+                        match edge_at(figure, &mut env, fields[*k], &view, frame, c)? {
+                            Some(edge) => {
+                                let [nx, ny] = edge.normal;
+                                edge.distance.abs()
+                                    < nx.abs() * (w + CLEAR) + ny.abs() * (h + CLEAR)
+                            }
+                            None => false,
+                        },
+                    ),
+                };
+                blocked[tier] += usize::from(hit);
+            }
+            // A labeled point that the text would be nearer than its own, dot or not.
+            blocked[1] += anchors
+                .iter()
+                .enumerate()
+                .filter(|(j, q)| *j != i && apart(q) && to_box(**q, text) < NEARER * gap)
+                .count();
+            if best.is_none_or(|(n, _)| blocked < n) {
+                best = Some((blocked, c));
+            }
+            if blocked == [0; 3] {
+                break;
+            }
+        }
+        let Some((_, c)) = best else { continue };
+        let label = &mut prepared.labels[i];
+        label.x = c[0] * dpr;
+        label.y = c[1] * dpr;
+        // A point out of view takes its label with it, fading over an em past its dot's edge,
+        // as CSS's `position-visibility: anchors-visible` hides a box whose anchor is gone.
+        let out = (-p[0]).max(p[0] - frame[0]).max(-p[1]).max(p[1] - frame[1]) - own;
+        label.opacity *= (1.0 - out / (label.size / dpr)).clamp(0.0, 1.0);
+        taken.push(around(c, half[i], 0.0));
+    }
+    Ok(())
+}
+
 /// Each settling label's offset from its point at a past time, by label id. A figure's
 /// past doesn't change, so a caller may keep these for as long as the inputs hold.
 pub type SpringCache = HashMap<i64, Vec<(String, [f64; 2])>>;
@@ -383,7 +673,7 @@ pub fn spring(
     prepared: &mut Prepared,
     cache: &mut SpringCache,
 ) -> Result<(), Error> {
-    if !prepared.labels.iter().any(|l| l.place == Place::Settle) {
+    if !prepared.labels.iter().any(|l| l.place.moves()) {
         return Ok(());
     }
     let now = (inputs.time * SPRING_SAMPLES_PER_SECOND).floor() as i64;
@@ -415,7 +705,7 @@ pub fn spring(
         }
     }
     for label in &mut prepared.labels {
-        if label.place != Place::Settle {
+        if !label.place.moves() {
             continue;
         }
         // Back through time until the label didn't exist. It appeared at rest, so all the
@@ -471,6 +761,99 @@ mod tests {
 
     fn label_x(f: &Figure, a: f64) -> f64 {
         prepare(f, &with(a), 400, 400, 1.0).unwrap().labels[0].x
+    }
+
+    /// A dot at 0 with a label, in a frame 100 px to a unit.
+    fn side_of(extra: &str, away: &str, sheet: &str) -> (Label, [f64; 2]) {
+        let doc = format!(
+            "viewport {{ x: -2..2, y: -2..2 }} style figure {{ width: 400px; height: 400px }}
+             let P = (0, 0)
+             dot P
+             {extra}
+             label n = \"P\" at P away {away}"
+        );
+        let sheet = format!(
+            "style P {{ fill: black; radius: 4px }}
+             style n {{ place: sides; size: 16px; distance: 5px }}
+             {sheet}"
+        );
+        let f = build(&doc, &[&sheet]).unwrap();
+        let p = prepare(&f, &Inputs::at(0.0), 400, 400, 1.0).unwrap();
+        let label = p.labels[0].clone();
+        let half = label.half(&crate::terms::Estimate);
+        (label, half)
+    }
+
+    #[test]
+    fn a_label_with_nothing_in_the_way_takes_its_side_at_its_gap() {
+        // Its gap is from the dot's edge to the text's nearest edge, however wide the text.
+        let (l, [w, _]) = side_of("", "(1, 0)", "");
+        assert!((l.x - (200.0 + 4.0 + 5.0 + w)).abs() < 1e-9, "{}", l.x);
+        assert!((l.y - 200.0).abs() < 1e-9, "{}", l.y);
+        // Off a corner, the text's center is along `away`, and its corner is that far.
+        let (l, [w, h]) = side_of("", "(1, 1)", "");
+        assert!(
+            ((l.x - 200.0) - (200.0 - l.y)).abs() < 1e-9,
+            "{} {}",
+            l.x,
+            l.y
+        );
+        let corner = [l.x - w - 200.0, 200.0 - (l.y + h)];
+        assert!(
+            (corner[0].hypot(corner[1]) - 9.0).abs() < 1e-9,
+            "{corner:?}"
+        );
+    }
+
+    #[test]
+    fn a_label_takes_the_next_clear_side() {
+        // A line 12 px to the right is in the way of the right and both sides next to it, so the
+        // label goes below, clockwise first.
+        let (l, _) = side_of(
+            "segment s = (0.12, -2), (0.12, 2)",
+            "(1, 0)",
+            "style s { stroke: black; width: 2px }",
+        );
+        assert!((l.x - 200.0).abs() < 1e-9, "{}", l.x);
+        assert!(l.y > 200.0, "{}", l.y);
+    }
+
+    #[test]
+    fn a_label_stays_nearer_its_own_point_than_another() {
+        // Q is 24 px right of P, nearer the right side than P is, so P's label goes elsewhere.
+        let (l, [w, h]) = side_of(
+            "let Q = (0.24, 0)\ndot Q",
+            "(1, 0)",
+            "style Q { fill: black; radius: 4px }",
+        );
+        let text = around([l.x, l.y], [w, h], 0.0);
+        assert!(
+            to_box([224.0, 200.0], text) > to_box([200.0, 200.0], text),
+            "{text:?}"
+        );
+    }
+
+    #[test]
+    fn a_label_fades_with_its_point_out_of_view() {
+        let opacity = |x: f64| {
+            let doc = format!(
+                "viewport {{ x: -2..2, y: -2..2 }} style figure {{ width: 400px; height: 400px }}
+                 let P = ({x}, 0)
+                 dot P
+                 label n = \"P\" at P away (-1, 0)"
+            );
+            let f = build(
+                &doc,
+                &["style P { fill: black; radius: 4px }
+                   style n { place: sides; size: 16px; distance: 5px }"],
+            )
+            .unwrap();
+            prepare(&f, &Inputs::at(0.0), 400, 400, 1.0).unwrap().labels[0].opacity
+        };
+        assert_eq!(opacity(1.9), 1.0);
+        // Its dot's edge is 4 px past the frame's, half an em.
+        assert!((opacity(2.12) - 0.5).abs() < 1e-9, "{}", opacity(2.12));
+        assert_eq!(opacity(2.3), 0.0);
     }
 
     #[test]

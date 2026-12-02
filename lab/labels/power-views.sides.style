@@ -1,0 +1,6 @@
+// PowerViews at a phone's width with every label taking a side (#53), after the theme,
+// `plain.style` and `narrow.style`. The distances there are to a label's center, so this sets
+// gaps from the dot's edge to the text's nearest edge, as taking a side does.
+style label { place: sides; distance: 0.3em }
+// arg z clears its arc, 20 px at the site's size and 168/360 of that here.
+style angle_name { distance: 14px }

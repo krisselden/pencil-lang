@@ -20,6 +20,7 @@
   .controls input[type=range] { flex: 1; min-width: 12rem; }
   output, td { font-variant-numeric: tabular-nums; }
   button { font: inherit; }
+  a { color: var(--accent); }
   .table { overflow-x: auto; margin-top: 14px; }
   table { border-collapse: collapse; width: 100%; }
   th, td { padding: 4px 10px 4px 0; text-align: right; border-bottom: 1px solid color-mix(in srgb, var(--line) 35%, transparent); white-space: nowrap; }
@@ -30,7 +31,7 @@
 <body>
 <main>
   <h1>How should a label get out of the way?</h1>
-  <p>The same moving construction, placed four ways. The slider plays the role of dragging a param. Everything is computed from the time alone, so scrubbing and playing agree.</p>
+  <p>The same moving construction, placed three ways, each on its own and with a spring on top. The slider plays the role of dragging a param. Everything is computed from the time alone, so scrubbing and playing agree. <a href="figures.html">Sides and settling on FloorCell and PowerViews</a>.</p>
   <div class="controls">
     <button id="play" type="button">Pause</button>
     <label>speed <select id="speed"><option value="1">1×</option><option value="0.5" selected>½×</option><option value="0.25">¼×</option></select></label>
@@ -206,6 +207,64 @@
     return x;
   }
 
+  /**
+   * Sides, as `place: sides` in the core's place.rs: each label goes on the side of its point
+   * it prefers, if that's clear, or else the first side that is, turning 45° at a time,
+   * clockwise first. Its text's nearest edge is a gap from its dot's edge. Clear means in the
+   * frame, off labels placed before it, off dots and lines, and with no other point nearer its
+   * text than three quarters of its own gap. With none clear, it takes the side that covers
+   * the least: another label or the frame's edge counts most, then a point, then a line.
+   */
+  const SIDE_GAP = 0.3 * 16, DOT = 3.5, CLEAR = 2, NEARER = 0.75, MARGIN = 3, HALF_H = LINE * 0.4;
+  const TURNS = [0, 1, -1, 2, -2, 3, -3, 4];
+  const toBox = (p, r) => Math.hypot(Math.max(r.x0 - p[0], 0, p[0] - r.x1), Math.max(r.y0 - p[1], 0, p[1] - r.y1));
+  /** How far along u a box goes from a point, for its nearest edge or corner to be `gap` from it. */
+  function reach([ux, uy], w, h, gap) {
+    ux = Math.abs(ux); uy = Math.abs(uy);
+    let t = Infinity;
+    if (ux > 0) t = Math.min(t, (w + gap) / ux);
+    if (uy > 0) t = Math.min(t, (h + gap) / uy);
+    const along = ux * w + uy * h, room = along * along - (w * w + h * h - gap * gap);
+    if (room >= 0) { const c = along + Math.sqrt(room); if (ux * c >= w && uy * c >= h) t = Math.min(t, c); }
+    return t;
+  }
+  function sides(s) {
+    const out = [], taken = [];
+    const box = (c, w, h, g = 0) => ({ x0: c[0] - w - g, y0: c[1] - h - g, x1: c[0] + w + g, y1: c[1] + h + g });
+    s.at.forEach((p, i) => {
+      const w = WIDTHS[i] / 2, h = HALF_H, gap = DOT + SIDE_GAP;
+      const apart = (q) => Math.hypot(q[0] - p[0], q[1] - p[1]) >= gap;
+      const len = Math.hypot(...s.prefer[i]);
+      const toward = len > 0 ? [s.prefer[i][0] / len, s.prefer[i][1] / len] : [Math.SQRT1_2, -Math.SQRT1_2];
+      let best = null;
+      for (const turn of TURNS) {
+        const a = (turn * Math.PI) / 4, cos = Math.cos(a), sin = Math.sin(a);
+        const u = [toward[0] * cos - toward[1] * sin, toward[0] * sin + toward[1] * cos];
+        const t = reach(u, w, h, gap);
+        const c = [p[0] + u[0] * t, p[1] + u[1] * t];
+        const text = box(c, w, h), near = box(c, w, h, CLEAR), spaced = box(c, w, h, MARGIN);
+        const blocked = [0, 0, 0];
+        if (text.x0 < MARGIN || text.y0 < MARGIN || text.x1 > W - MARGIN || text.y1 > H - MARGIN) blocked[0]++;
+        for (const o of taken) if (spaced.x0 < o.x1 && spaced.x1 > o.x0 && spaced.y0 < o.y1 && spaced.y1 > o.y0) blocked[0]++;
+        for (const [a, b] of s.segments) if (segHitsRect(a, b, near)) blocked[2]++;
+        if (CIRCLE.some((q, k) => k > 0 && segHitsRect(CIRCLE[k - 1], q, near))) blocked[2]++;
+        s.at.forEach((q, j) => {
+          if (j === i) return;
+          const d = toBox(q, text);
+          // A dot under the text, and then the same point as a labeled point, as the core counts both.
+          if (d < DOT + CLEAR || (apart(q) && d < NEARER * gap)) blocked[1]++;
+          if (apart(q) && d < NEARER * gap) blocked[1]++;
+        });
+        const worse = (x, y) => x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+        if (!best || worse(blocked, best.blocked) < 0) best = { blocked, c };
+        if (!blocked[0] && !blocked[1] && !blocked[2]) break;
+      }
+      taken.push(box(best.c, w, h));
+      out.push(best.c);
+    });
+    return out;
+  }
+
   const LABELS = NAMES.length;
   const SCENES = Array.from({ length: FRAMES }, (_, f) => scene(f / FPS));
   const table = (place) => {
@@ -290,6 +349,8 @@
     { id: 'placerSpring', title: 'Placer, with a spring on top' },
     { id: 'settle', title: 'Where springs settle' },
     { id: 'settleSpring', title: 'Where springs settle, with a spring on top' },
+    { id: 'sides', title: 'Sides, the first clear one' },
+    { id: 'sidesSpring', title: 'Sides, with a spring on top' },
   ];
   const $ = (id) => document.getElementById(id);
   $('panels').innerHTML = METHODS.map((m) => `<section><h2>${m.title}</h2><svg id="${m.id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${m.title}"></svg></section>`).join('');
@@ -308,11 +369,18 @@
     tables.placer = p;
     const s = table((sc) => settle(sc, firmness));
     tables.settle = s;
-    const out = { placer: p.out, placerSpring: tables.placerSpringOut ??= springOf(p.out), settle: s.out, settleSpring: springOf(s.out) };
+    const d = tables.sides ?? table(sides);
+    tables.sides = d;
+    const out = {
+      placer: p.out, placerSpring: tables.placerSpringOut ??= springOf(p.out),
+      settle: s.out, settleSpring: springOf(s.out),
+      sides: d.out, sidesSpring: tables.sidesSpringOut ??= springOf(d.out),
+    };
     tables.out = out;
-    for (const m of METHODS) results[m.id] = (m.id.startsWith('placer') && results[m.id]) || measure(out[m.id]);
+    // Only settling reads the firmness.
+    for (const m of METHODS) results[m.id] = (!m.id.startsWith('settle') && results[m.id]) || measure(out[m.id]);
     report();
-    $('status').textContent = `CPU per frame in this browser, for ${LABELS} labels: placer ${p.ms.toFixed(2)} ms, settling ${s.ms.toFixed(2)} ms. A jump is a step more than 6 px beyond what its point moved. Fastest point: ${results.placer.anchorStep.toFixed(1)} px a frame.`;
+    $('status').textContent = `CPU per frame in this browser, for ${LABELS} labels: placer ${p.ms.toFixed(2)} ms, settling ${s.ms.toFixed(2)} ms, sides ${d.ms.toFixed(2)} ms. A jump is a step more than 6 px beyond what its point moved. Fastest point: ${results.placer.anchorStep.toFixed(1)} px a frame.`;
   }
 
   const fmt = (v) => v.toFixed(1);
@@ -351,7 +419,7 @@
   compute(Number($('firm').value));
   draw(frame);
   requestAnimationFrame((now) => { last = now; tick(now); });
-  window.lab = { iterations(n) { ITERATIONS = n; }, settle, table, springOf, measure, compute, results, tables, SCENES, draw, stop() { playing = false; } };
+  window.lab = { iterations(n) { ITERATIONS = n; }, settle, sides, table, springOf, measure, compute, results, tables, SCENES, draw, stop() { playing = false; } };
 </script>
 </body>
 </html>

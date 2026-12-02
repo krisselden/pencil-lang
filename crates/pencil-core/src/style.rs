@@ -181,6 +181,16 @@ pub enum Place {
     /// with nothing said doesn't sit on its own dot.
     #[default]
     Settle,
+    /// On the side of its point that `away` names, if that's clear, or else the nearest side
+    /// that is, in 45° steps. Being tried, #53.
+    Sides,
+}
+
+impl Place {
+    /// Whether it can move away from its offset, so that a page or a video springs it there.
+    pub fn moves(self) -> bool {
+        matches!(self, Place::Settle | Place::Sides)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1569,7 +1579,8 @@ fn apply(
         let label_only = matches!(
             prop.as_str(),
             "text" | "format" | "digits" | "leader" | "leader_gap"
-        ) || (prop == "place" && matches!(value, Expr::Sym(w) if w == "settle"));
+        ) || (prop == "place"
+            && matches!(value, Expr::Sym(w) if w == "settle" || w == "sides"));
         if label_only && beside_label {
             continue;
         }
@@ -1606,11 +1617,14 @@ fn apply(
                 ("font", "sans") => target.font = Font::Sans,
                 ("font", "math") => target.font = Font::Math,
                 ("place", "fixed") => target.place = Place::Fixed,
-                ("place", "settle") => {
+                ("place", "settle" | "sides") => {
                     if !matches!(form, Form::Label { .. }) {
                         return Err(format!("`{id}` isn't a label, so it can't use `place`"));
                     }
-                    target.place = Place::Settle;
+                    target.place = match word {
+                        "settle" => Place::Settle,
+                        _ => Place::Sides,
+                    };
                 }
                 ("format", "point" | "complex" | "polar") => {
                     if !matches!(form, Form::Label { .. }) {

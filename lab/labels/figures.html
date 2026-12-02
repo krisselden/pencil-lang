@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<script src="../../web/imports.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settling and Sides on Two Figures</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1c1b19; --paper: #fbfaf7; --muted: #6b675f; --line: #a29d93; --accent: #2e62a8; --bad: #b5443c; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #ece9e2; --paper: #1a1917; --muted: #a29d93; --line: #6b675f; --accent: #8ab2e6; --bad: #e58a80; } }
+  body { margin: 0; padding: 24px 16px; background: var(--paper); color: var(--ink); font: 15px/1.45 ui-sans-serif, system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; }
+  h1 { font-size: 16px; font-weight: 600; margin: 0 0 4px; }
+  h2 { font-size: 15px; font-weight: 600; margin: 28px 0 2px; }
+  h3 { font-size: 14px; font-weight: 600; margin: 0 0 6px; color: var(--muted); }
+  p { margin: 2px 0 10px; color: var(--muted); max-width: 46rem; }
+  a { color: var(--accent); }
+  code { font: 0.92em ui-monospace, monospace; }
+  .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 16px 24px; align-items: start; }
+  .pair.narrow { grid-template-columns: repeat(auto-fit, minmax(min(100%, 344px), 400px)); }
+  pencil-figure { display: block; }
+  #error { color: var(--bad); white-space: pre-wrap; font-family: ui-monospace, monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Settling and sides, on two figures</h1>
+  <p>Each figure twice: on the left as its labels are placed now, settling, and on the right with every label taking a side, <code>place: sides</code>, which is being tried in <a href="https://github.com/krisselden/pencil-lang/issues/53">#53</a>. A label that takes a side sits on the side of its point that <code>away</code> names, a gap from its dot, unless something is in the way. Then it turns 45° at a time to the first side that's clear. Dragging a point in either figure moves it in both. <a href="index.html">The moving construction, placed every way</a>.</p>
+
+  <h2>FloorCell</h2>
+  <p>Drag P within a cell, then across its diagonal and into the next one, and x along the line past a whole number. Settling, the corner labels drift by a few pixels as P moves, and the numbers under the gap's ends drop. Taking sides, a label moves only when its dot grows, by the 1.5 px that keeps its gap, or when its side is blocked.</p>
+  <div class="pair">
+    <section>
+      <h3>Settling, as now</h3>
+      <pencil-figure data-pair="floor" src="../../corpus/019-floor-cell/floor-cell.pen"
+        sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style"
+        aria-label="FloorCell with its labels settling: a number line with x in a gap above a triangular grid with P in a cell.">
+        <source media="(prefers-color-scheme: dark)" sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style ../../corpus/dark.style"></pencil-figure>
+    </section>
+    <section>
+      <h3>Sides, being tried</h3>
+      <pencil-figure data-pair="floor" src="../../corpus/019-floor-cell/floor-cell.pen"
+        sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style floor-cell.sides.style"
+        aria-label="FloorCell with its labels taking sides: a number line with x in a gap above a triangular grid with P in a cell.">
+        <source media="(prefers-color-scheme: dark)" sheets="../../corpus/theme.style ../../corpus/019-floor-cell/plain.style floor-cell.sides.style ../../corpus/dark.style"></pencil-figure>
+    </section>
+  </div>
+
+  <h2>PowerViews, at a phone's width</h2>
+  <p>Near 0 the powers crowd together. Fixed where the site puts them, z⁻¹ and z⁻² read as “z⁻²z⁻¹”. Taking sides, each takes the first side nearer its own point than any other. Drag z toward 1 and toward 0 to crowd them more.</p>
+  <div class="pair narrow">
+    <section>
+      <h3>Settling and fixed, as now</h3>
+      <pencil-figure data-pair="power" src="../../corpus/022-power-views/power-views.pen"
+        sheets="../../corpus/theme.style ../../corpus/022-power-views/plain.style ../../corpus/022-power-views/narrow.style"
+        aria-label="PowerViews at a phone's width, as its labels are placed now: the powers of z three ways.">
+        <source media="(prefers-color-scheme: dark)" sheets="../../corpus/theme.style ../../corpus/022-power-views/plain.style ../../corpus/022-power-views/narrow.style ../../corpus/dark.style"></pencil-figure>
+    </section>
+    <section>
+      <h3>Sides, being tried</h3>
+      <pencil-figure data-pair="power" src="../../corpus/022-power-views/power-views.pen"
+        sheets="../../corpus/theme.style ../../corpus/022-power-views/plain.style ../../corpus/022-power-views/narrow.style power-views.sides.style"
+        aria-label="PowerViews at a phone's width, with its labels taking sides: the powers of z three ways.">
+        <source media="(prefers-color-scheme: dark)" sheets="../../corpus/theme.style ../../corpus/022-power-views/plain.style ../../corpus/022-power-views/narrow.style power-views.sides.style ../../corpus/dark.style"></pencil-figure>
+    </section>
+  </div>
+  <p id="error" role="alert"></p>
+</main>
+<script type="module">
+  import '@pencil-lang/figure';
+
+  const figures = [...document.querySelectorAll('pencil-figure')];
+  // A drag in one figure of a pair holds the same params in the other. Holding doesn't send
+  // `input`, so the two don't echo.
+  for (const figure of figures) {
+    figure.addEventListener('input', (e) => {
+      for (const other of figures) {
+        if (other === figure || other.dataset.pair !== figure.dataset.pair) continue;
+        for (const [name, value] of Object.entries(e.detail.values)) other.hold(name, value);
+      }
+    });
+    figure.addEventListener('error', (e) => {
+      document.getElementById('error').textContent = String(e.detail.error?.message ?? e.detail.error);
+    });
+  }
+</script>
+</body>
+</html>

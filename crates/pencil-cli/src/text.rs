@@ -430,6 +430,8 @@ mod tests {
             font: FontRole::Sans,
             anchor: [x, y],
             place: Default::default(),
+            toward: [0.0; 2],
+            gap: 0.0,
             leader: None,
             laid: None,
         }

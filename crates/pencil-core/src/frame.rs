@@ -28,6 +28,13 @@ const MAX_REGION_FLATNESS_PX: f64 = 0.8;
 /// A label's size and distance when its style doesn't say, in ems: the reader's text size.
 pub const DEFAULT_LABEL_SIZE: f64 = 1.0;
 const DEFAULT_LABEL_DISTANCE: f64 = 16.0 / 17.0;
+/// With `place: sides`, the gap from its dot's edge to its text's nearest edge, in `em`.
+const DEFAULT_SIDE_GAP: f64 = 0.3;
+/// Where a label goes with no side said: up and to the right, where labels usually go.
+const UP_RIGHT: [f64; 2] = [
+    std::f64::consts::FRAC_1_SQRT_2,
+    -std::f64::consts::FRAC_1_SQRT_2,
+];
 pub const DEFAULT_DOT_RADIUS: f64 = 3.0;
 pub const DEFAULT_STROKE_WIDTH: f64 = 1.0;
 /// How many pieces a curve is cut into to fit a view around it.
@@ -67,6 +74,10 @@ pub struct Label {
     /// The point it labels, in device pixels. `x` and `y` are its offset from this.
     pub anchor: [f64; 2],
     pub place: Place,
+    /// The side it prefers, as a unit direction in device pixels with y down, and how far its
+    /// text's nearest edge is from its point's dot, in device pixels. `place: sides` reads them.
+    pub toward: [f64; 2],
+    pub gap: f64,
     /// A line from near its point to near its text, in its color, where it finally sits.
     pub leader: Option<Leader>,
     /// Its text laid out, if it has mathematics in it. `text` then still has the `$` around
@@ -1428,6 +1439,14 @@ pub fn prepare_with(
         }
         let (x, y) = pair(at, &env)?;
         let (dx, dy) = device(x, y, view, width, height);
+        let gap = length_or_em(
+            &style.distance,
+            match style.place {
+                Place::Sides => DEFAULT_SIDE_GAP,
+                _ => DEFAULT_LABEL_DISTANCE,
+            },
+            &env,
+        )?;
         let (ox, oy) = match away {
             // An offset is in design pixels.
             None => {
@@ -1440,13 +1459,17 @@ pub fn prepare_with(
                 let (sx, sy) = device(x + ax, y + ay, view, width, height);
                 let (along_x, along_y) = (sx - dx, sy - dy);
                 let length = along_x.hypot(along_y);
-                let distance = length_or_em(&style.distance, DEFAULT_LABEL_DISTANCE, &env)?;
+                let distance = gap;
                 if length > 0.0 {
                     (along_x / length * distance, along_y / length * distance)
                 } else {
                     (0.0, 0.0)
                 }
             }
+        };
+        let toward = match ox.hypot(oy) {
+            0.0 => UP_RIGHT,
+            length => [ox / length, oy / length],
         };
         let text = label_text(text, values, subject.as_ref(), style, &env, false)?;
         let size = length_or_em(&style.size, DEFAULT_LABEL_SIZE, &env)?;
@@ -1469,6 +1492,8 @@ pub fn prepare_with(
             font: style.font,
             anchor: [dx, dy],
             place: style.place,
+            toward,
+            gap,
             leader: match &style.leader {
                 Some(w) => Some(Leader {
                     width: length(w, &env)?,
@@ -1523,7 +1548,7 @@ pub fn prepare_with(
         pixel,
         view: view_now,
     };
-    place::settle(figure, &env, &mut prepared, width, height)?;
+    place::settle(figure, &env, &mut prepared, width, height, widths)?;
     Ok(prepared)
 }
 

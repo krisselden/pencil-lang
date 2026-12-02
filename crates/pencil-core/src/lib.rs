@@ -879,6 +879,8 @@ impl Composition {
                         font,
                         anchor: at,
                         place: style::Place::Fixed,
+                        toward: [0.0; 2],
+                        gap: 0.0,
                         leader: None,
                     });
                     x += wide + size * 0.6;
@@ -984,6 +986,8 @@ impl Composition {
                     font: style.font,
                     anchor: at,
                     place: style::Place::Fixed,
+                    toward: [0.0; 2],
+                    gap: 0.0,
                     leader: None,
                 });
             }

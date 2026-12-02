@@ -351,6 +351,8 @@ pub fn labels(
                 font: style.font,
                 anchor: *at,
                 place: Place::Fixed,
+                toward: [0.0; 2],
+                gap: 0.0,
                 leader: None,
             });
         }
