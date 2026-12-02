@@ -93,8 +93,11 @@ label edges = "${d_low}, {d_middle}, {d_high}$ · grid’s pick ${grid_distance}
 let close_half = min(1.3·k·abs(z), max(0.15·k·abs(z), 3·abs(nearest_distance)))
 let close_frame = circle(z, z + close_half)
 
-// The window's edge, on the grid.
+// The window's edge, on the grid, and 0, which says where each panel draws it: 1 in the spiral.
 group window() {
+  let zero = 0
+  dot zero
+  label zero at zero away (-0.6, -1)
   segment window_bottom = (-window_x, -window_y), (window_x, -window_y) tag window
   segment window_right = (window_x, -window_y), (window_x, window_y) tag window
   segment window_top = (window_x, window_y), (-window_x, window_y) tag window
@@ -155,7 +158,6 @@ panel grid "Unwrapped onto the grid" {
   region triangle = cell, third, across
   use diagonal()
   dots grid_points = grid(m, n) for n in -rows..rows, m in ceil(n / 2 - reach_x)..floor(n / 2 + reach_x)
-  label name_zero = "0" at 0 away (-0.6, -1)
   dot cell, third, across
   dot nearest_corner
   curve grid_pick = circle(grid_nearest, grid_nearest + 0.22)

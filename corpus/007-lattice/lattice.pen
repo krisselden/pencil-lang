@@ -83,7 +83,8 @@ group names() {
   label count_omega at mid_omega away out_of(mid_omega, omega) tag tick, red
   label count_up at mid_up away out_of(mid_up, step_diagonal) tag tick, green
   label count_down at mid_down away out_of(mid_down, step_diagonal) tag tick, accent
-  label name_zero at zero away zero - centroid
+  // 0's own label, which says where 0 is drawn: 1 in the spiral, where exp sends it.
+  label zero at zero away zero - centroid
   // Straight down in the lattice: between the triangle's third side and the period line, for any
   // p below q. A fixed direction here can't flip as they change.
   label name_end at end_point away -i
@@ -103,10 +104,9 @@ group signed_counts() {
   text count_omega = "+{q}"
   text count_up = "+{q - p}"
   text count_down = "−{p}"
-  text name_zero = "0"
 }
 
-// The spiral, and its circles. 0 and A are one point here, and it's called 1.
+// The spiral, and its circles. 0 and A are one point here, 1, which 0's label says.
 group spiral_view() {
   circles spiral_circles = circle(z, z + k·abs(z)) for a in -q - 2..q + 2, b in -2..q + 2 with z = spiral(grid(a, b))
   use triangle() through spiral
@@ -116,7 +116,6 @@ group spiral_view() {
   text count_omega = "{q}"
   text count_up = "{q - p}"
   text count_down = "{p}"
-  text name_zero = "1"
 }
 
 panel flat "Lattice" "w = a + bω" {

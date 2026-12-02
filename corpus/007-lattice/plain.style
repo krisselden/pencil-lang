@@ -26,10 +26,12 @@ style .accent.up, .accent.down { stroke: accent_soft; fill: accent_soft }
 style .strip { stroke: muted; width: 1px; dash: 5px; gap: 4px }
 
 style period_line { stroke: ink; width: 1.5px; dash: 5px; gap: 4px }
-style zero { fill: paper_color; stroke: ink; width: 2.5px; radius: 5px }
+style zero.dot { fill: paper_color; stroke: ink; width: 2.5px; radius: 5px }
 style end_point { fill: ink; radius: 5px }
 // In the spiral they're one point, drawn as a ring, so what meets there stays visible.
-style zero.whole, zero.detail { fill_opacity: 0; width: 1.5px; radius: 6px }
+style zero.dot.whole, zero.dot.detail { fill_opacity: 0; width: 1.5px; radius: 6px }
+// 0's label says where it's drawn, a point of the plane, written as a number: 1 in the spiral.
+style zero.label { format: complex }
 style end_point.whole, end_point.detail { show: 0 }
 style close_up { stroke: ink; width: 1.25px; dash: 4px; gap: 4px; radius: 9px }
 

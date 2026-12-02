@@ -215,6 +215,10 @@
         "id": "rows"
       },
       {
+        "expr": 0.0,
+        "id": "zero"
+      },
+      {
         "expr": "nearest_center.x",
         "id": "nearest_circle.x"
       },
@@ -276,6 +280,37 @@
         },
         "id": "edges",
         "tags": ["label","readout","spiral"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Cos",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Sin",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]]],
+          "kind": "dot"
+        },
+        "id": "zero",
+        "tags": ["dot","spiral"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": [["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Cos",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Sin",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]]],
+          "away": [["Add",["Multiply",["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Divide",["Multiply",["Multiply","nu",["Divide",["Multiply",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Power",["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]],2.0]]],["Cos",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Negate",["Multiply",["Sin",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]],["Add",["Divide",["Multiply",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Power",["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]],2.0]],["Divide",["Multiply",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]]]]]],["Add",["Multiply",["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Divide",["Multiply",["Multiply","nu",["Divide",["Multiply",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Power",["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]],2.0]]],["Sin",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Multiply",["Cos",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],["Add",["Multiply",0.0,-0.6],"zero"]],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],["Multiply",0.0,-1.0]]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]],["Add",["Divide",["Multiply",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Add",["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.x"],["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Power",["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]],2.0]],["Divide",["Multiply",["Subtract",["Multiply",["Multiply",["Multiply",2.0,"Pi"],-0.6],"A.x"],["Multiply",["Negate",["Multiply",["Multiply",2.0,"Pi"],-1.0]],"A.y"]],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]],["Power",["Add",["Power","A.x",2.0],["Power","A.y",2.0]],2.0]]]]]]],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "subject": {
+            "expr": "0",
+            "image": {
+              "maps": ["spiral"],
+              "value": ["Tuple",["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Cos",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],["Multiply",["Exp",["Divide",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]]],["Sin",["Add",["Divide",["Negate",["Multiply",["Multiply","nu",["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.y"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]],["Negate","mu"]]],["Add",["Power",1.0,2.0],["Power",["Negate","mu"],2.0]]],["Divide",["Multiply",["Multiply","zero",["Multiply",2.0,"Pi"]],"A.x"],["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]]]
+            },
+            "name": "zero",
+            "value": "zero"
+          },
+          "text": "",
+          "values": []
+        },
+        "id": "zero",
+        "tags": ["label","spiral"]
       },
       {
         "beat": null,
@@ -806,6 +841,10 @@
         "id": "rows"
       },
       {
+        "expr": 0.0,
+        "id": "zero"
+      },
+      {
         "expr": "grid_nearest.x",
         "id": "grid_pick.x"
       },
@@ -856,6 +895,33 @@
         },
         "id": "window_area",
         "tags": ["region","grid"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["zero",0.0],
+          "kind": "dot"
+        },
+        "id": "zero",
+        "tags": ["dot","grid"]
+      },
+      {
+        "beat": null,
+        "form": {
+          "at": ["zero",0.0],
+          "away": [-0.6,-1.0],
+          "kind": "label",
+          "offset": [0.0,0.0],
+          "subject": {
+            "expr": "0",
+            "name": "zero",
+            "value": "zero"
+          },
+          "text": "",
+          "values": []
+        },
+        "id": "zero",
+        "tags": ["label","grid"]
       },
       {
         "beat": null,
@@ -955,19 +1021,6 @@
         },
         "id": "grid_points",
         "tags": ["dots","grid"]
-      },
-      {
-        "beat": null,
-        "form": {
-          "at": [0.0,0.0],
-          "away": [-0.6,-1.0],
-          "kind": "label",
-          "offset": [0.0,0.0],
-          "text": "0",
-          "values": []
-        },
-        "id": "name_zero",
-        "tags": ["label","grid"]
       },
       {
         "beat": null,

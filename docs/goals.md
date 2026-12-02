@@ -641,7 +641,8 @@ from one file. `docs/language.md` has the rules.
 - **A thing is the same thing in every panel.** Kris's point: 0 and 1 in the spiral aren't two things but one point, and only
   the name is the space's. So each thing is one declaration in the lattice's coordinates, each panel draws it `through` its
   map, and `text` says what the panel calls it. `zero` and `end_point` are dots in every panel, and the spiral's ring around 1 is
-  `zero` itself, in a style for that panel. Not built yet: pointing at something in one panel and seeing it in the others, which
+  `zero` itself, in a style for that panel. Since 2026-12-02 0 is named by its own label, `label zero at zero`, which says where
+  each panel's map draws it (`text: image`), so no panel writes "1" by hand; `text` names only what a map can't, as `2πi` for A. Not built yet: pointing at something in one panel and seeing it in the others, which
   this makes possible, since marks in every panel now share one declaration and one name.
 - **What complex numbers cost, and what sharing bought back:** inlining copies arguments, so `coth` of something is about 400 nodes per coordinate, and Bipolar Hearts
   took 18 ms a frame. Now `fast.rs` works out each repeated piece once per sample, which took it to 2.4 ms at 1520×1292. The lattice, written as `T(w) = 2πi·w / A`, is

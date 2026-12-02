@@ -2165,7 +2165,7 @@ fn each_thing_in_the_lattice_is_declared_once() {
         "circles spiral_circles =",
         "segment period_line =",
         "label count_one at",
-        "label name_zero at",
+        "label zero at",
         "label name_end at",
         "dot zero, end_point",
     ] {
@@ -2343,8 +2343,9 @@ fn the_lattice_count_follows_q() {
     );
 }
 
-/// Kris's catch: exp sends 0 to 1, so the spiral's panels have to say so. The flat ones sign
-/// their step counts, and the spiral's leave that to the arrowheads.
+/// Kris's catch: exp sends 0 to 1, so the spiral's panels have to say so, and 0's label does,
+/// since it says where the map draws it. The flat ones sign their step counts, and the spiral's
+/// leave that to the arrowheads.
 #[test]
 fn each_panel_names_things_for_its_own_space() {
     use pencil_core::frame::Inputs;
@@ -2364,7 +2365,7 @@ fn each_panel_names_things_for_its_own_space() {
             .prepared
             .labels
             .iter()
-            .map(|l| l.text.clone())
+            .map(|l| l.words())
             .collect()
     };
     let has = |i: usize, text: &str| texts(i).iter().any(|t| t == text);
@@ -2420,7 +2421,8 @@ fn the_same_points_are_in_every_panel() {
             }
         }
     }
-    // The label on that one point keeps its identity across panels, with its space's name.
+    // The label on that one point keeps its identity across panels, and says where the map draws
+    // it, with no text written for any panel.
     let frames = composition
         .prepare(
             &Inputs::at(0.0),
@@ -2431,7 +2433,7 @@ fn the_same_points_are_in_every_panel() {
             &pencil_core::terms::Estimate,
         )
         .unwrap();
-    let names: Vec<(&str, &str)> = composition
+    let names: Vec<(&str, String)> = composition
         .panels
         .iter()
         .zip(&frames)
@@ -2440,14 +2442,19 @@ fn the_same_points_are_in_every_panel() {
                 .prepared
                 .labels
                 .iter()
-                .find(|l| l.id == "name_zero")
+                .find(|l| l.id == "zero")
                 .unwrap();
-            (panel.id.as_str(), label.text.as_str())
+            (panel.id.as_str(), label.words())
         })
         .collect();
     assert_eq!(
         names,
-        [("flat", "0"), ("log", "0"), ("whole", "1"), ("detail", "1")]
+        [
+            ("flat", "0".to_string()),
+            ("log", "0".to_string()),
+            ("whole", "1".to_string()),
+            ("detail", "1".to_string())
+        ]
     );
     // The spiral has no second name for the same point, so there's nothing to collide with it.
     for panel in composition

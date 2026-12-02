@@ -10,6 +10,7 @@ style title { size: 0.7em }
 style .window { width: 0.75px; dash: 5px; gap: 4px }
 style spiral_circles { width: 0.6px }
 style grid_points { radius: 1.75px }
+style zero.dot { radius: 1.75px }
 style cell_shape { width: 1px }
 style diagonal { width: 1px; dash: 5px; gap: 4px }
 style candidate_circles { width: 1px }

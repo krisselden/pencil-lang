@@ -9,6 +9,10 @@ style .window { stroke: muted; width: 1px; dash: 10px; gap: 8px }
 style window_area { fill: muted; fill_opacity: 0.06 }
 style spiral_circles { stroke: muted; width: 1px; opacity: 0.6 }
 style grid_points { fill: muted; radius: 2.5px; opacity: 0.7 }
+// 0 is a grid point, and in the spiral the center of the circle at 1. Its label is a tick on the
+// plane, so it stays where it's put, and says where it's drawn as a number.
+style zero.dot { fill: muted; radius: 2.5px }
+style zero.label { place: fixed; format: complex }
 
 style cell_shape { stroke: accent_soft; width: 1.25px; fill: accent_soft; fill_opacity: 0.12 }
 // At the close-up's zoom the cell's fill would cover the gap.
