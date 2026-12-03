@@ -17,6 +17,8 @@ style no_reset_now, reset_now { radius: 2.5px }
 style label { size: 0.7em; distance: 0.8em }
 style label.tick { size: 0.62em }
 style limit_note, reset_note { size: 0.66em }
+// Closer to its line, so 2⁶⁴'s exponent and its halo clear the panel's top edge.
+style limit_note { distance: 0.6em }
 style no_reset_note { size: 0.66em; distance: 2.2em }
 style black_note { size: 0.66em; distance: 1.4em }
 
