@@ -1,0 +1,267 @@
+{
+  "build": "af45c7ae49e68090",
+  "figure": "limacon-tangency.pfig",
+  "hash": "4bc18bf477fb003a",
+  "info": {
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "z",
+        "panel": 0,
+        "params": [
+          "angle"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "k",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "k",
+        "max": 0.92,
+        "min": 0.05,
+        "reads": [],
+        "step": 0.005
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "angle",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "angle",
+        "max": 3.141592653589793,
+        "min": -3.141592653589793,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "ratio",
+        "room": [
+          18.778555555555556,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      520.0,
+      440.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 440.0,
+      "width": 520.0,
+      "x": [
+        -2.0,
+        2.0
+      ],
+      "y": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 440,
+        "scale": 1,
+        "src": "limacon-tangency.png",
+        "webp": "limacon-tangency.webp",
+        "width": 520
+      },
+      {
+        "height": 880,
+        "scale": 2,
+        "src": "limacon-tangency-2x.png",
+        "webp": "limacon-tangency-2x.webp",
+        "width": 1040
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "angle": [
+        -3.141592653589793,
+        3.141592653589793
+      ],
+      "k": [
+        0.05,
+        0.92
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "ratio",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "(|𝑧",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "|",
+              "top": -0.5,
+              "x": 1.0190000000000001
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "+",
+              "top": -0.5,
+              "x": 1.4512222222222224
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "1)∕|𝑧",
+              "top": -0.5,
+              "x": 2.3214444444444444
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "−",
+              "top": -0.5,
+              "x": 4.503666666666667
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "1|",
+              "top": -0.5,
+              "x": 5.373888888888889
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 6.326666666666666
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "4.450∕2.959",
+              "top": -0.5,
+              "x": 7.252444444444444
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 12.217222222222222
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "1.504",
+              "top": -0.5,
+              "x": 13.143
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 15.50077777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "1∕𝑘",
+              "top": -0.5,
+              "x": 16.42655555555556
+            }
+          ]
+        },
+        "math": true,
+        "text": "$(|z| + 1)∕|z - 1| = 4.450∕2.959 = 1.504 = 1∕k$",
+        "width": 17.84855555555556,
+        "words": "(the absolute value of z + 1)∕ the absolute value of (z − 1) = 4.450∕2.959 = 1.504 = 1∕k"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "angle": 1.2,
+      "k": 0.665
+    }
+  },
+  "sources": [
+    "corpus/020-limacon-tangency/limacon-tangency.pen",
+    "corpus/theme.style",
+    "corpus/020-limacon-tangency/plain.style",
+    "corpus/dark.style"
+  ]
+}

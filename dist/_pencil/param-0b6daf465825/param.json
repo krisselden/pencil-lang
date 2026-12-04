@@ -1,0 +1,102 @@
+{
+  "build": "af45c7ae49e68090",
+  "figure": "param.pfig",
+  "hash": "313ef2be09342d04",
+  "info": {
+    "beatLengths": [],
+    "beats": [],
+    "colors": {},
+    "duration": null,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "a",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "a",
+        "max": 7.0,
+        "min": 1.0,
+        "reads": [],
+        "step": 1.0
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [],
+    "size": [
+      3.0,
+      3.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": null,
+      "width": null,
+      "x": [
+        -1.5,
+        1.5
+      ],
+      "y": [
+        -1.5,
+        1.5
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 512,
+        "scale": 1,
+        "src": "param.png",
+        "webp": "param.webp",
+        "width": 512
+      },
+      {
+        "height": 1024,
+        "scale": 2,
+        "src": "param-2x.png",
+        "webp": "param-2x.webp",
+        "width": 1024
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "a": [
+        1.0,
+        7.0
+      ]
+    },
+    "readouts": [],
+    "time": 0.0,
+    "values": {
+      "a": 3.0
+    }
+  },
+  "sources": [
+    "site/getting-started/param.pen"
+  ]
+}

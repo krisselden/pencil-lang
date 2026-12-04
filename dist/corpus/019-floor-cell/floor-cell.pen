@@ -1,0 +1,106 @@
+// floor finds your cell. On a line, floor(x) gives the gap [n, n + 1), and only its two dots can be
+// nearest. On the triangular grid of points a + bω, flooring the point's coefficients (a, b) gives
+// a parallelogram with corners ⌊a⌋ + ⌊b⌋ω, + 1, + ω and + 1 + ω. One cross product with its
+// diagonal, 1 + ω, says which half the point is in, leaving three candidates, and the nearest one
+// is filled. It's the shader's eisenstein_tri, step by step.
+//
+// One figure, as the blog's is: the line on top and the grid under it, in the same plane at the
+// same scale, so a step along 1 is as long on both, and one readout says both floors.
+doc floor_cell
+
+let omega = -1 / 2 + sqrt(3) / 2·i
+
+// Where the site starts both points.
+param x = 3.7 in 0.05..5.95
+param px = 0.35 in -2.6..2.6
+// Low enough that the cell, ⌊b⌋ + 1 rows up at most, stays under the line. Across, the site's
+// range: at the far left and right a corner, and its label, can leave the frame, as on the site,
+// for under a quarter of a percent of the rectangle.
+param py = 0.3 in -1.6..1.6
+
+viewport { x: -3.6..3.6, y: -2.17..3.44 }
+
+// 1 at and after 0, 0 before it.
+fn step(v) = clamp(floor(v) + 1, 0, 1)
+
+// --- The line ---------------------------------------------------------------------------------
+
+// The line sits above the grid, with its 0 three steps left of the grid's.
+let top = 2.76
+fn on_line(v) = (v - 3, top)
+
+let n = floor(x)
+// The nearer of the gap's two ends, n unless x is past its middle.
+let nearest_n = n + 1 - step(n + 0.5 - x)
+
+let X = on_line(x)
+let gap_lo = on_line(n)
+let gap_hi = on_line(n + 1)
+let line_nearest = on_line(nearest_n)
+
+segment gap = gap_lo, gap_hi
+segment number_line = on_line(-0.4), on_line(6.4)
+dots whole = on_line(k) for k in 0..6
+dot gap_lo, gap_hi
+dot line_nearest
+label name_0 = "0" at on_line(0) away (0, -1) tag tick
+label name_1 = "1" at on_line(1) away (0, -1) tag tick
+label name_2 = "2" at on_line(2) away (0, -1) tag tick
+label name_3 = "3" at on_line(3) away (0, -1) tag tick
+label name_4 = "4" at on_line(4) away (0, -1) tag tick
+label name_5 = "5" at on_line(5) away (0, -1) tag tick
+label name_6 = "6" at on_line(6) away (0, -1) tag tick
+dot X
+label name_x = "x" at X away (1, 1)
+
+// --- The triangular grid ----------------------------------------------------------------------
+
+let P = px + py·i
+// 1, 2. Count steps along 1 and ω, and round down: the cell's corner.
+let a = px + py / sqrt(3)
+let b = 2·py / sqrt(3)
+let cell = floor(a) + floor(b)·omega
+// 3. The other corners.
+let step_1 = cell + 1
+let step_omega = cell + omega
+let across = cell + 1 + omega
+// 4. Which side of the diagonal: the cross product of P − cell with 1 + ω. Below 0 is above the
+// diagonal, the half with + ω, and otherwise the half with + 1.
+let side = imag(conj(P - cell)·(1 + omega))
+let upper = 1 - step(side)
+let third = cell + 1 + (omega - 1)·upper
+
+// The nearest of the three corners, the first of any that tie.
+let to_cell = abs(P - cell)
+let to_third = abs(P - third)
+let to_across = abs(P - across)
+let first = step(to_third - to_cell)·step(to_across - to_cell)
+let second = (1 - first)·step(to_across - to_third)
+let grid_nearest = cell + (third - cell)·second + (across - cell)·(1 - first - second)
+
+// For the readout.
+let coefficients = (a, b)
+let floors = (floor(a), floor(b))
+
+region parallelogram = cell, step_1, across, step_omega
+region triangle = cell, third, across
+// The grid's points, rows of b, each as wide as the figure.
+dots grid_points = k + j·omega for j in -2..2, k in ceil(j / 2 - 3.5)..floor(j / 2 + 3.5)
+// The steps from the cell's corner, as the shader adds them: 1, ω, and the diagonal 1 + ω that
+// picks the half, under the corners.
+arrow add_1 = cell, step_1
+arrow add_omega = cell, step_omega
+arrow add_across = cell, across
+dot cell, third, across
+dot grid_nearest
+label name_floor = "floor" at cell away (-1, -1)
+label name_add_1 = "+1" at step_1 away (0.3, -1)
+label name_add_omega = "+ω" at step_omega away (-1, 0)
+label name_add_across = "+ω+1" at across away (0, 1)
+dot P
+
+label floor_x = "floor({x}) = {n}"
+label floor_p = "floor{coefficients} = {floors}"
+
+handle X sets x = pointer.x + 3
+handle P sets px = pointer.x, py = pointer.y

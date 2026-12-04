@@ -1,0 +1,242 @@
+{
+  "build": "af45c7ae49e68090",
+  "figure": "follow-pixel.pfig",
+  "hash": "f815997c1aac7be8",
+  "info": {
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(96 66 166)",
+      "accent_soft": "rgb(157 144 200)",
+      "blue": "rgb(0 104 181)",
+      "blue_soft": "rgb(124 166 208)",
+      "green": "rgb(22 123 38)",
+      "green_soft": "rgb(130 176 127)",
+      "ink": "rgb(18 17 15)",
+      "muted": "rgb(110 106 99)",
+      "paper_color": "rgb(242 240 235)",
+      "red": "rgb(171 58 51)",
+      "red_soft": "rgb(209 142 131)",
+      "rule": "rgb(214 212 207)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "z",
+        "panel": 0,
+        "params": [
+          "wx",
+          "wy"
+        ]
+      },
+      {
+        "mark": "w",
+        "panel": 1,
+        "params": [
+          "wx",
+          "wy"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "spiral",
+        "rect": [
+          -0.0,
+          0.057870370370370364,
+          0.4883720930232558,
+          0.4629629629629629
+        ],
+        "title": "The spiral"
+      },
+      {
+        "formula": null,
+        "id": "grid",
+        "rect": [
+          0.5116279069767442,
+          0.057870370370370364,
+          0.4883720930232558,
+          0.4629629629629629
+        ],
+        "title": "Unwrapped onto the grid"
+      },
+      {
+        "formula": null,
+        "id": "close",
+        "rect": [
+          -0.0,
+          0.6018518518518519,
+          1.0,
+          0.3981481481481481
+        ],
+        "title": "Close up on the pixel"
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "wx",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "wx",
+        "max": 1.25,
+        "min": -1.25,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "wy",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "wy",
+        "max": 1.1,
+        "min": -1.1,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "edges",
+        "room": [
+          13.63933299001058,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      344.0,
+      345.6
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 160.0,
+      "width": 168.0,
+      "x": [
+        -2.0,
+        2.0
+      ],
+      "y": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 346,
+        "scale": 1,
+        "src": "follow-pixel.png",
+        "webp": "follow-pixel.webp",
+        "width": 344
+      },
+      {
+        "height": 692,
+        "scale": 2,
+        "src": "follow-pixel-2x.png",
+        "webp": "follow-pixel-2x.webp",
+        "width": 688
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "wx": [
+        -1.25,
+        1.25
+      ],
+      "wy": [
+        -1.1,
+        1.1
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "edges",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "−0.09,",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.11,",
+              "top": -0.5,
+              "x": 2.6496666666666666
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.22",
+              "top": -0.5,
+              "x": 4.6513333333333335
+            },
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": " · grid’s pick ",
+              "top": -0.5,
+              "x": 6.266333333333334
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "−0.09",
+              "top": -0.5,
+              "x": 11.37633299001058
+            }
+          ]
+        },
+        "math": true,
+        "text": "$−0.09, 0.11, 0.22$ · grid’s pick $−0.09$",
+        "width": 13.63933299001058,
+        "words": "−0.09, 0.11, 0.22 · grid’s pick −0.09"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "wx": 0.55,
+      "wy": 0.42
+    }
+  },
+  "sources": [
+    "corpus/021-follow-pixel/follow-pixel.pen",
+    "corpus/theme.style",
+    "corpus/021-follow-pixel/plain.style",
+    "corpus/021-follow-pixel/narrow.style"
+  ]
+}

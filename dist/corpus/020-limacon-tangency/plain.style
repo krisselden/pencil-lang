@@ -1,0 +1,30 @@
+// The site's look. Red is the side 1 and the circle at 1, whose radius is k; purple is the side |z|
+// and the circle at z, whose radius is k|z|. So the side from z to 1 is the two radii end to end,
+// purple then red.
+style figure { width: 520px; height: 440px }
+
+style unit { stroke: muted; width: 1.25px; dash: 10px; gap: 8px }
+style limacon { stroke: ink; width: 1.5px }
+style circle_1 { stroke: red; width: 2px; fill_opacity: 0.2 }
+style circle_1::inside { fill: red }
+style circle_z { stroke: accent; width: 2px; fill_opacity: 0.2 }
+style circle_z::inside { fill: accent }
+
+style side_1, radius_1 { stroke: red; width: 2.5px }
+style side_z { stroke: accent_soft; width: 2.5px }
+style radius_z { stroke: accent; width: 2.5px }
+style length_k, length_1 { fill: red }
+style length_kz, length_z { fill: accent }
+
+// 0 and 1 are fixed, so their names stay put, clear of their dots, and the lengths settle around
+// them.
+style name_0, name_1 { place: fixed; distance: 1.25em }
+style zero, one, far_point, near_point { fill: ink; radius: 4.75px }
+// Plain dots, not rings: they follow k, and a ring reads as a handle.
+style crossings { fill: muted; radius: 5.25px }
+
+// The handle, a ring as the site draws one.
+style z { fill: paper_color; stroke: accent; width: 4px; radius: 6px }
+style name_z { fill: accent }
+
+style ratio { digits: 3 }
