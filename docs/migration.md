@@ -78,6 +78,7 @@ below can ship when it's done.
       drag, as the site's does.
    2. Newton's steps as values: `DoyleFlower`.
    3. A view that pitches and that the reader turns: `LevelCurve`. Turning it needs keys too.
+      **Done 2026-12-04:** `024-level-curve`, with `up: z`, `pitch` and `handle view` (see "The three 3D figures").
    4. `SkewSliders`, which needs design: a button that runs a step and writes params. It needs Newton's steps too.
 5. **`doyle-spiral-solve`.** Nothing is done and nothing is a port.
    1. `NewtonLine`, once unequal axis scales are settled one way or the other.
@@ -222,7 +223,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `RollTube` | doyle-spiral-period | primary | Same: `013-tube` | Nothing | Done |
 | `CameraLog` | doyle-spiral-period | primary | Same: `018-camera-log` | Nothing | Done |
 | `LimaconTangency` | doyle-spiral-touch | primary | Same: `020-limacon-tangency` | Nothing | Done |
-| `LevelCurve` | doyle-spiral-touch | supporting | None | 3D: a view the reader turns | Design |
+| `LevelCurve` | doyle-spiral-touch | supporting | Same: `024-level-curve` | Nothing | Done |
 | `DoyleFlower` | doyle-spiral-touch | primary | Related: `007-lattice`'s `solve`; `lab/zoom` (not Pencil) | Newton's steps as values | Feature |
 | `SkewSliders` | doyle-spiral-touch | primary | Related: `007-lattice` | A button that runs a step and writes params | Design |
 | `BoundsConstruction` | doyle-spiral-touch | primary | Same: `004-bounds` | Nothing | Done |
@@ -377,8 +378,10 @@ today as 2D curves of projected points, with yaw and pitch as params on sliders.
 - **A polygon clipped to a box** in 3D. In 2D after projection, a region can be clipped by writing its corners, but not generally.
 
 A 3D form (points with three coordinates and a camera in the viewport) replaces the hand projection. Built: `(x, y, z)`, drawn
-looking down z, with a viewport's `yaw`. Still to design for the other two: a pitch, with z up as `wire3d.ts` has it, and a view
-the reader turns.
+looking down z, with a viewport's `yaw`, and since 2026-12-04 a `pitch`, `up: z` as `wire3d.ts` has it, and `handle view`, the
+view's own handle, which a drag anywhere in the panel or the keys on it turn. `LevelCurve` is `024-level-curve`. A handle
+now sets two params, and the view's is on no mark, so the first item of the list above is built, and the third follows
+from it. `NewtonDoyle` still needs the polygon cut off at a box.
 
 ## Keyboard, hover and linked panels
 
@@ -946,6 +949,14 @@ replaced that.
 
 **`LevelCurve`** (supporting): see "The three 3D figures". Slider k, drag to turn.
 
+- **Done 2026-12-04** as `024-level-curve`. What differs from the site's:
+  - The plane covers the mesh below it and is covered by the mesh above, where the site drew it over all of the mesh.
+  - A drag turns it a radian for half the panel's shorter side, so it turns as if held at any size. The site's 0.01
+    radians a pixel is about twice that at its size.
+  - The window holds the patch however it's turned, so it's drawn a little smaller: 32.5 pixels a unit to the site's 35.
+  - The arrow keys turn it, and the level curve's ends at the patch's edge are exact, where the site's were the nearest
+    of 360 samples.
+
 **`DoyleFlower`** (primary)
 
 - **Draws:**
@@ -1037,14 +1048,15 @@ replaced that.
 - **Since 2026-11-18,** when dragging a point in two dimensions was built, `CircumcircleDemo`, `CircumNormals` and
   `FloorCell` are ports, and `FollowPixel` and `PowerViews` need one feature, panels of different sizes. Since 2026-11-30,
   when that was built, they're ports too. The counts above are as of the inventory, but for what's been done since.
-- **Design: 5.** `LimaconConstruction`, `ZoomLoop`, `LevelCurve`, `NewtonDoyle` and `SkewSliders`. The hero and the logo
+- **Design: 5.** `LimaconConstruction`, `ZoomLoop`, `LevelCurve`, `NewtonDoyle` and `SkewSliders` (`ZoomLoop` and
+  `LevelCurve` are done since). The hero and the logo
   are design too.
 - **Stays GLSL: 3.** `DoyleSpiral`, `gradient.glsl` and `circle-distance.glsl`.
 
-**In the Doyle series,** which goes first: 23 sources. 14 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
+**In the Doyle series,** which goes first: 23 sources. 15 are done (`SquareZ`, `LatticeMapping`, `RollTube`,
 `BoundsConstruction`, `ScaledCopy`, `LogNearest`, `UnwrapMorph`, `ArmColors`, `CameraLog`, `FloorCell`, `LimaconTangency`,
-`FollowPixel`, `PowerViews`, `ZoomLoop`), 3 stay GLSL, none is a port, 2 need one
-feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 3 need design (`LevelCurve`, `SkewSliders`,
+`FollowPixel`, `PowerViews`, `ZoomLoop`, `LevelCurve`), 3 stay GLSL, none is a port, 2 need one
+feature (`DoyleFlower`, `NewtonLine`), 1 needs two (`DigitsChart`), and 2 need design (`SkewSliders`,
 `NewtonDoyle`).
 
 **Missing features, by how many figures need each.** The table counts the 31 sources plus the hero and logo. "Alone" means the figure
@@ -1056,7 +1068,7 @@ is ported once this exists and nothing else does.
 | Dragging a point in two dimensions | 5: `CircumcircleDemo`, `CircumNormals`, `FloorCell`, `FollowPixel`, `PowerViews` | 3 | Language: **built 2026-11-18**, a handle that sets two params, each by its own expression in the pointer (see Order) |
 | Newton's steps as values (or derivatives a figure can name) | 4: `DoyleFlower`, `DigitsChart`, `NewtonDoyle`, `SkewSliders` | 1 | Language |
 | Panels of different sizes and layouts (a wide strip over two) | 3: `FollowPixel`, `PowerViews`, `NewtonDoyle` (`FloorCell` turned out not to need it: one plane, line over grid) | 0 | Sheet: **built 2026-11-30**, a panel that spans columns (see Order). `FollowPixel` and `PowerViews` are done with it |
-| 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Design |
+| 3D: a view that pitches and that the reader turns | 2: `LevelCurve`, `NewtonDoyle` | 1 | Language and element: **built 2026-12-04**, `up: z`, `pitch` and `handle view`. `LevelCurve` is done with it |
 | A fill that reads the pixel's position | 0, now that `gradient.glsl` and `circle-distance.glsl` stay GLSL | 0 | Style: not planned |
 | A field that names its nearest circle, or sides past the 256 cap | 0, now that `DoyleSpiral` stays GLSL and the hero is the site's (`ZoomLoop` needs 88 circles) | 0 | Core and shader: not planned |
 | Unequal axis scales | 2: `NewtonLine`, `DigitsChart` | 1 | Viewport: decided against on 2026-11-06, unless asked for |

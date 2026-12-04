@@ -7235,3 +7235,317 @@ fn the_charts_axis_doubles_whenever_now_reaches_its_end() {
     assert!((now - 0.4 * zoom.log2() / 64.0).abs() < 1e-12, "{now}");
     assert!((at(400.0, "no_reset_now.y") - 1.0).abs() < 1e-12);
 }
+
+fn level_curve_with(more: &str) -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("024-level-curve/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(
+        &(square_read("024-level-curve/level-curve.pen") + more),
+        &sheets,
+    )
+    .unwrap()
+}
+
+fn level_curve_at(params: &[(&str, f64)]) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: params.iter().map(|(n, v)| (n.to_string(), *v)).collect(),
+    }
+}
+
+/// The height the figure is about, worked out apart from it.
+fn tangency_ratio(z: C) -> f64 {
+    (z[0] - 1.0).hypot(z[1]) / (z[0].hypot(z[1]) + 1.0)
+}
+
+/// The patch's half-width, and how much taller a height is drawn than it is.
+const LEVEL_R: f64 = 4.0;
+const LEVEL_LIFT: f64 = 5.75;
+
+#[test]
+fn level_curve_ir_matches_golden() {
+    let figure = level_curve_with("");
+    // The reader turns the view, and its one slider is the height.
+    let [handle] = &figure.scene.handles[..] else {
+        panic!("one handle, the view's");
+    };
+    assert!(handle.view);
+    let actual = golden_text(&figure.scene.to_json());
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/024-level-curve/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// What the figure says: every point of the level curve is at exactly height k on the surface,
+/// so it's where the plane at k meets it, and it's the limaçon |z − 1| = k(|z| + 1).
+#[test]
+fn the_level_curve_is_where_the_plane_meets_the_surface() {
+    use pencil_core::eval::frame_env;
+    use std::f64::consts::TAU;
+    for theta in [0.0, 0.4, 1.3, 2.0, TAU / 2.0, 4.1, 5.9] {
+        let figure = level_curve_with(&format!(
+            "\nlet probe = limacon({theta})\nlet lifted = surface(probe)\nlet level_at = at_height(probe, k)"
+        ));
+        // The slider's steps, with the last before the curve reaches the patch's edge.
+        for k in [0.05, 0.3, 0.5, 0.66, 0.8] {
+            let env = frame_env(&figure, &level_curve_at(&[("k", k)])).unwrap();
+            let get = |name: &str| env.get(name).unwrap();
+            assert_eq!(get("k"), k);
+            let w = [get("probe.x"), get("probe.y")];
+            // The limaçon around 1, in polar form, by hand.
+            let r = 2.0 * k * (1.0 + k * theta.cos()) / (1.0 - k * k);
+            assert!(
+                near(w, [1.0 + r * theta.cos(), r * theta.sin()], 1e-12),
+                "k = {k}, θ = {theta}: {w:?}"
+            );
+            // It's at height k, so the surface over it is in the plane at k.
+            assert!(
+                (tangency_ratio(w) - k).abs() < 1e-12,
+                "k = {k}, θ = {theta}"
+            );
+            for part in ["x", "y", "z"] {
+                let (on_surface, on_plane) = (
+                    get(&format!("lifted.{part}")),
+                    get(&format!("level_at.{part}")),
+                );
+                assert!(
+                    (on_surface - on_plane).abs() < 1e-12,
+                    "k = {k}, θ = {theta}, {part}: {on_surface} and {on_plane}"
+                );
+            }
+            assert!((get("level_at.z") - get("plane_z")).abs() < 1e-12);
+            assert!((get("plane_z") - LEVEL_LIFT * (k - 0.5)).abs() < 1e-12);
+        }
+    }
+    // It crosses the real axis at (1 + k)/(1 − k) and at its reciprocal.
+    let figure = level_curve_with("\nlet right = limacon(0)\nlet left = limacon(π)");
+    let env = frame_env(&figure, &level_curve_at(&[("k", 0.5)])).unwrap();
+    assert!((env.get("right.x").unwrap() - 3.0).abs() < 1e-12);
+    assert!((env.get("left.x").unwrap() - 1.0 / 3.0).abs() < 1e-12);
+}
+
+/// The surface is a cone at 1, where it touches the floor, and is at its highest, exactly 1,
+/// along the real axis from 0 leftward. The patch is centered, so the view turns about its middle.
+#[test]
+fn the_level_curves_surface_touches_the_floor_at_one_and_is_highest_left_of_zero() {
+    use pencil_core::eval::frame_env;
+    let figure = level_curve_with(
+        "\nlet tip = surface(1)\nlet ridge = surface(-2)\nlet at_zero = surface(0)
+         let off = surface(2 + 3·i)\nlet floor_corner = at_height(corner_0, 0)
+         let plane_corner = at_height(corner_2, k)",
+    );
+    let env = frame_env(&figure, &level_curve_at(&[])).unwrap();
+    let at = |name: &str| ["x", "y", "z"].map(|f| env.get(&format!("{name}.{f}")).unwrap());
+    let floor = -LEVEL_LIFT / 2.0;
+    assert_eq!(at("tip"), [0.0, 0.0, floor]);
+    assert_eq!(at("one"), at("tip"));
+    assert_eq!(at("zero"), [-1.0, 0.0, floor]);
+    assert_eq!(at("ridge"), [-3.0, 0.0, LEVEL_LIFT / 2.0]);
+    assert_eq!(at("at_zero"), [-1.0, 0.0, LEVEL_LIFT / 2.0]);
+    let [x, y, z] = at("off");
+    assert_eq!([x, y], [1.0, 3.0]);
+    assert!((z - LEVEL_LIFT * (tangency_ratio([2.0, 3.0]) - 0.5)).abs() < 1e-12);
+    // Nowhere on the patch is higher than 1 or lower than 0.
+    for i in 0..=40 {
+        for j in 0..=40 {
+            let z = [-3.0 + 0.2 * i as f64, -4.0 + 0.2 * j as f64];
+            let h = tangency_ratio(z);
+            assert!((0.0..=1.0 + 1e-15).contains(&h), "{z:?}: {h}");
+        }
+    }
+    assert_eq!(at("floor_corner"), [-LEVEL_R, -LEVEL_R, floor]);
+    assert_eq!(at("plane_corner"), [LEVEL_R, LEVEL_R, 0.0]);
+}
+
+/// Past k = 2/3 the limaçon reaches beyond the patch, and is drawn only over it: each piece of
+/// the line starts and ends where the curve crosses the patch's edge, found here by walking the
+/// curve by hand. Around k = 0.76 it comes back across the patch's two right corners.
+#[test]
+fn the_level_curve_stops_at_the_patchs_edge() {
+    use pencil_core::{eval::frame_env, frame::view_for, ir::Form, stroke::sample_arc};
+    use std::f64::consts::TAU;
+    let figure = level_curve_with("");
+    let (w, h) = (520, 420);
+    let mut most = 0;
+    for step in 5..=80 {
+        let k = step as f64 / 100.0;
+        // The stretches of θ where the limaçon is over the patch.
+        let inside = |theta: f64| {
+            let r = 2.0 * k * (1.0 + k * theta.cos()) / (1.0 - k * k);
+            (r * theta.cos()).abs() <= LEVEL_R && (r * theta.sin()).abs() <= LEVEL_R
+        };
+        let n = 400_000;
+        let mut runs: Vec<[f64; 2]> = Vec::new();
+        let mut open = None;
+        for i in 0..=n {
+            let theta = TAU * i as f64 / n as f64;
+            match (inside(theta), open) {
+                (true, None) => open = Some(theta),
+                (false, Some(start)) => {
+                    runs.push([start, TAU * (i - 1) as f64 / n as f64]);
+                    open = None;
+                }
+                _ => {}
+            }
+        }
+        if let Some(start) = open {
+            runs.push([start, TAU]);
+        }
+        assert_eq!(
+            runs.len() == 1 && runs[0] == [0.0, TAU],
+            k <= 2.0 / 3.0,
+            "k = {k}"
+        );
+        most = most.max(runs.len());
+
+        let inputs = level_curve_at(&[("k", k)]);
+        let env = frame_env(&figure, &inputs).unwrap();
+        let view = view_for(&figure, &inputs, w, h).unwrap();
+        for name in ["level", "shadow"] {
+            let Form::Parametric(arc) = mark_form(&figure, name) else {
+                panic!("{name} is a parametric curve");
+            };
+            let sampled = sample_arc(arc, &env, &view, w, h).unwrap();
+            assert_eq!(sampled.complete, k <= 2.0 / 3.0, "k = {k}");
+            // A sliver narrower than the sampler looks, a 256th of the way round, can be missed.
+            // Nothing else is, and nothing is drawn that isn't one of them.
+            let found: Vec<[f64; 2]> = sampled
+                .params
+                .iter()
+                .map(|p| [p[0], p[p.len() - 1]])
+                .collect();
+            for piece in &found {
+                assert!(
+                    runs.iter().any(|run| near(*piece, *run, 1e-4)),
+                    "k = {k}, {name}: {piece:?} isn't one of {runs:?}"
+                );
+            }
+            for run in runs.iter().filter(|run| run[1] - run[0] > TAU / 256.0) {
+                assert!(
+                    found.iter().any(|piece| near(*piece, *run, 1e-4)),
+                    "k = {k}, {name}: {run:?} isn't drawn, of {found:?}"
+                );
+            }
+        }
+    }
+    assert_eq!(
+        most, 3,
+        "the corner pieces come and go within the slider's range"
+    );
+}
+
+/// The view is the one the site's `wire3d.ts` draws: z up, turned about it, the far side tilted
+/// up. And the plane's name stays at whichever corner is furthest right as it turns.
+#[test]
+fn the_level_curves_view_turns_about_the_height() {
+    use pencil_core::{eval::frame_env, ir::Form};
+    let figure = level_curve_with("");
+    let project = |p: [f64; 3], yaw: f64, pitch: f64| -> C {
+        let across = p[0] * yaw.cos() - p[1] * yaw.sin();
+        let away = p[0] * yaw.sin() + p[1] * yaw.cos();
+        [across, p[2] * pitch.cos() + away * pitch.sin()]
+    };
+    let floor = -LEVEL_LIFT / 2.0;
+    for (turn, tilt) in [
+        (-0.5, 0.55),
+        (0.2, 0.1),
+        (2.4, 1.45),
+        (-2.9, 0.9),
+        (1.0, 0.3),
+    ] {
+        let inputs = level_curve_at(&[("turn", turn), ("tilt", tilt)]);
+        let env = frame_env(&figure, &inputs).unwrap();
+        let drawn = |name: &str| {
+            let Form::Dot(at) = mark_form(&figure, name) else {
+                panic!("{name} is a dot");
+            };
+            [
+                pencil_core::eval::real(&at[0], &env).unwrap(),
+                pencil_core::eval::real(&at[1], &env).unwrap(),
+            ]
+        };
+        assert!(near(
+            drawn("one"),
+            project([0.0, 0.0, floor], turn, tilt),
+            1e-12
+        ));
+        assert!(near(
+            drawn("zero"),
+            project([-1.0, 0.0, floor], turn, tilt),
+            1e-12
+        ));
+        // The corner of the plane furthest right on the page, by trying all four.
+        let corners = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]
+            .map(|[x, y]| [LEVEL_R * x, LEVEL_R * y]);
+        let right = corners
+            .iter()
+            .copied()
+            .max_by(|a, b| {
+                let across = |c: &C| project([c[0], c[1], 0.0], turn, tilt)[0];
+                across(a).total_cmp(&across(b))
+            })
+            .unwrap();
+        let named = [
+            env.get("rightmost.x").unwrap() - 1.0,
+            env.get("rightmost.y").unwrap(),
+        ];
+        assert_eq!(named, right, "turned {turn}");
+    }
+    // Square on, two corners are as far right as each other, and the name is between them.
+    let env = frame_env(&figure, &level_curve_at(&[("turn", 0.0)])).unwrap();
+    assert_eq!(env.get("rightmost.x"), Some(1.0 + LEVEL_R));
+    assert_eq!(env.get("rightmost.y").map(f64::abs), Some(0.0));
+}
+
+/// A drag anywhere turns it: across goes round and round, and up and down stops at the tilt's
+/// limits. Keys do the same from how it stands.
+#[test]
+fn the_level_curves_view_is_turned_by_a_drag_and_by_keys() {
+    use pencil_core::frame::{handle_at, nudge_value, turn_value, view_turn};
+    use std::f64::consts::PI;
+    let figure = level_curve_with("");
+    let (w, h) = (520, 420);
+    let start = level_curve_at(&[]);
+    // No mark has a handle, so a press anywhere takes hold of the view.
+    for (px, py) in [(10.0, 10.0), (260.0, 210.0), (500.0, 400.0)] {
+        assert_eq!(
+            handle_at(&figure, &start, w, h, px, py, 24.0).unwrap(),
+            Some(0)
+        );
+    }
+    let from = view_turn(&figure, &start).unwrap();
+    assert_eq!(from, (-0.5, 0.55));
+    let value =
+        |values: &[(String, f64)], name: &str| values.iter().find(|(n, _)| n == name).unwrap().1;
+    // Half the panel's shorter side is a radian.
+    let turned = turn_value(&figure, &start, 0, w, h, from, 105.0, -42.0).unwrap();
+    assert!((value(&turned.values, "turn") - 0.0).abs() < 1e-12);
+    assert!((value(&turned.values, "tilt") - 0.35).abs() < 1e-12);
+    assert_eq!(turned.stopped, (false, false));
+    // Right round, and on: the turn is kept within a turn, and never stops.
+    let turned = turn_value(&figure, &start, 0, w, h, from, 210.0 * 7.0, 0.0).unwrap();
+    let wrapped = (-0.5 + 7.0 + PI).rem_euclid(2.0 * PI) - PI;
+    assert!((value(&turned.values, "turn") - wrapped).abs() < 1e-12);
+    assert_eq!(turned.stopped, (false, false));
+    // Tilted as far as it goes either way, it stops between side-on and straight down.
+    let turned = turn_value(&figure, &start, 0, w, h, from, 0.0, 900.0).unwrap();
+    assert_eq!(value(&turned.values, "tilt"), 1.45);
+    assert_eq!(turned.stopped, (false, true));
+    let turned = turn_value(&figure, &start, 0, w, h, from, 0.0, -900.0).unwrap();
+    assert_eq!(value(&turned.values, "tilt"), 0.1);
+
+    // A key is a short drag: right turns it, and up tilts it toward side-on.
+    let key = |dx: f64, dy: f64| {
+        nudge_value(&figure, &start, 0, w, h, dx, dy)
+            .unwrap()
+            .unwrap()
+    };
+    assert!((value(&key(4.2, 0.0), "turn") + 0.48).abs() < 1e-12);
+    assert!((value(&key(0.0, -42.0), "tilt") - 0.35).abs() < 1e-12);
+}

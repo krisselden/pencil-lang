@@ -1,0 +1,340 @@
+{
+  "beats": [],
+  "bindings": [
+    {
+      "expr": 0.5,
+      "id": "k"
+    },
+    {
+      "expr": -0.5,
+      "id": "turn"
+    },
+    {
+      "expr": 0.55,
+      "id": "tilt"
+    },
+    {
+      "expr": "turn",
+      "id": "view.yaw"
+    },
+    {
+      "expr": "tilt",
+      "id": "view.pitch"
+    },
+    {
+      "expr": 4.0,
+      "id": "R"
+    },
+    {
+      "expr": 5.75,
+      "id": "lift"
+    },
+    {
+      "expr": ["Subtract",1.0,"R"],
+      "id": "corner_0.x"
+    },
+    {
+      "expr": ["Negate","R"],
+      "id": "corner_0.y"
+    },
+    {
+      "expr": ["Add",1.0,"R"],
+      "id": "corner_1.x"
+    },
+    {
+      "expr": ["Negate","R"],
+      "id": "corner_1.y"
+    },
+    {
+      "expr": ["Add",1.0,"R"],
+      "id": "corner_2.x"
+    },
+    {
+      "expr": "R",
+      "id": "corner_2.y"
+    },
+    {
+      "expr": ["Subtract",1.0,"R"],
+      "id": "corner_3.x"
+    },
+    {
+      "expr": "R",
+      "id": "corner_3.y"
+    },
+    {
+      "expr": ["Subtract",0.0,1.0],
+      "id": "zero.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "zero.y"
+    },
+    {
+      "expr": ["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],
+      "id": "zero.z"
+    },
+    {
+      "expr": ["Subtract",1.0,1.0],
+      "id": "one.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "one.y"
+    },
+    {
+      "expr": ["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],
+      "id": "one.z"
+    },
+    {
+      "expr": ["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],
+      "id": "plane_z"
+    },
+    {
+      "expr": ["Add",1.0,["Multiply","R",["Sign",["Cos","turn"]]]],
+      "id": "rightmost.x"
+    },
+    {
+      "expr": ["Negate",["Multiply","R",["Sign",["Sin","turn"]]]],
+      "id": "rightmost.y"
+    }
+  ],
+  "doc": "level_curve",
+  "duration": null,
+  "expressions": [],
+  "handles": [
+    {
+      "mark": "view",
+      "sets": [
+        {
+          "inverse": ["Subtract",["Mod",["Add","pointer.yaw","Pi"],["Multiply",2.0,"Pi"]],"Pi"],
+          "param": "turn"
+        },
+        {
+          "inverse": "pointer.pitch",
+          "param": "tilt"
+        }
+      ],
+      "view": true
+    }
+  ],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "closed": true,
+        "kind": "polyline",
+        "points": [[["Add",["Multiply",["Subtract","corner_0.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_0.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_0.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_0.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_1.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_1.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_1.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_1.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_2.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_2.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_2.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_2.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_3.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_3.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_3.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_3.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
+      },
+      "id": "floor",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "arc": {
+          "depth": ["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],
+          "point": [["Add",["Multiply",["Subtract",["Add",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],["Subtract",["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]],["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]]]],1.0],["Cos","view.yaw"]],["Multiply",["Negate",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",0.0,["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],["Subtract",["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]],["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]]]],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "θ"
+        },
+        "kind": "parametric"
+      },
+      "id": "shadow",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Add",["Multiply","zero.x",["Cos","view.yaw"]],["Multiply",["Negate","zero.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","zero.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","zero.y"],["Cos","view.yaw"]],["Multiply","zero.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+        "kind": "dot"
+      },
+      "id": "zero",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Add",["Multiply","one.x",["Cos","view.yaw"]],["Multiply",["Negate","one.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","one.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","one.y"],["Cos","view.yaw"]],["Multiply","one.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+        "kind": "dot"
+      },
+      "id": "one",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Add",["Multiply","zero.x",["Cos","view.yaw"]],["Multiply",["Negate","zero.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","zero.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","zero.y"],["Cos","view.yaw"]],["Multiply","zero.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "0",
+        "values": []
+      },
+      "id": "name_zero",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Add",["Multiply","one.x",["Cos","view.yaw"]],["Multiply",["Negate","one.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","one.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","one.y"],["Cos","view.yaw"]],["Multiply","one.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "1",
+        "values": []
+      },
+      "id": "name_one",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "curves": {
+            "depth": ["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,"t"],1.0],2.0],["Power",["Divide","s",2.0],2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,"t"],2.0],["Power",["Divide","s",2.0],2.0]]],1.0]],["Divide",1.0,2.0]]],
+            "point": [["Add",["Multiply",["Subtract",["Add",1.0,"t"],1.0],["Cos","view.yaw"]],["Multiply",["Negate",["Divide","s",2.0]],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,"t"],1.0],2.0],["Power",["Divide","s",2.0],2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,"t"],2.0],["Power",["Divide","s",2.0],2.0]]],1.0]],["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate",["Divide","s",2.0]],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",1.0,"t"],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+            "range": [["Negate","R"],"R"],
+            "var": "t"
+          }
+        },
+        "vars": [
+          {
+            "range": [-8.0,8.0],
+            "var": "s"
+          }
+        ],
+        "with": []
+      },
+      "id": "across_below",
+      "tags": ["curves","mesh","below"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "curves": {
+            "depth": ["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],2.0],["Power","t",2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,["Divide","s",2.0]],2.0],["Power","t",2.0]]],1.0]],["Divide",1.0,2.0]]],
+            "point": [["Add",["Multiply",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],["Cos","view.yaw"]],["Multiply",["Negate","t"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],2.0],["Power","t",2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,["Divide","s",2.0]],2.0],["Power","t",2.0]]],1.0]],["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","t"],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+            "range": [["Negate","R"],"R"],
+            "var": "t"
+          }
+        },
+        "vars": [
+          {
+            "range": [-8.0,8.0],
+            "var": "s"
+          }
+        ],
+        "with": []
+      },
+      "id": "up_below",
+      "tags": ["curves","mesh","below"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "region",
+        "parts": [[["Add",["Multiply",["Subtract","corner_0.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_0.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_0.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_0.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_1.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_1.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_1.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_1.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_2.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_2.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_2.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_2.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Subtract","corner_3.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","corner_3.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_3.y"],["Cos","view.yaw"]],["Multiply",["Subtract","corner_3.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
+      },
+      "id": "plane",
+      "tags": ["region"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "curves": {
+            "depth": ["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,"t"],1.0],2.0],["Power",["Divide","s",2.0],2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,"t"],2.0],["Power",["Divide","s",2.0],2.0]]],1.0]],["Divide",1.0,2.0]]],
+            "point": [["Add",["Multiply",["Subtract",["Add",1.0,"t"],1.0],["Cos","view.yaw"]],["Multiply",["Negate",["Divide","s",2.0]],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,"t"],1.0],2.0],["Power",["Divide","s",2.0],2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,"t"],2.0],["Power",["Divide","s",2.0],2.0]]],1.0]],["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate",["Divide","s",2.0]],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",1.0,"t"],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+            "range": [["Negate","R"],"R"],
+            "var": "t"
+          }
+        },
+        "vars": [
+          {
+            "range": [-8.0,8.0],
+            "var": "s"
+          }
+        ],
+        "with": []
+      },
+      "id": "across_above",
+      "tags": ["curves","mesh","above"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "curves": {
+            "depth": ["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],2.0],["Power","t",2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,["Divide","s",2.0]],2.0],["Power","t",2.0]]],1.0]],["Divide",1.0,2.0]]],
+            "point": [["Add",["Multiply",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],["Cos","view.yaw"]],["Multiply",["Negate","t"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract",["Divide",["Sqrt",["Add",["Power",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],2.0],["Power","t",2.0]]],["Add",["Sqrt",["Add",["Power",["Add",1.0,["Divide","s",2.0]],2.0],["Power","t",2.0]]],1.0]],["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","t"],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",1.0,["Divide","s",2.0]],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+            "range": [["Negate","R"],"R"],
+            "var": "t"
+          }
+        },
+        "vars": [
+          {
+            "range": [-8.0,8.0],
+            "var": "s"
+          }
+        ],
+        "with": []
+      },
+      "id": "up_above",
+      "tags": ["curves","mesh","above"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "arc": {
+          "depth": ["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],
+          "point": [["Add",["Multiply",["Subtract",["Add",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],["Subtract",["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]],["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]]]],1.0],["Cos","view.yaw"]],["Multiply",["Negate",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]],["Cos","view.yaw"]],["Multiply",["Subtract",["Add",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],["Subtract",["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]],["Sqrt",["Min",["Subtract","R",["Abs",["Subtract",["Add",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Cos","θ"]]],1.0],1.0]]],["Subtract","R",["Abs",["Multiply",["Divide",["Multiply",["Multiply",2.0,"k"],["Add",1.0,["Multiply","k",["Cos","θ"]]]],["Subtract",1.0,["Power","k",2.0]]],["Multiply",["Exp",0.0],["Sin","θ"]]]]]]]]],1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "θ"
+        },
+        "kind": "parametric"
+      },
+      "id": "level",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": [["Add",["Multiply",["Subtract","rightmost.x",1.0],["Cos","view.yaw"]],["Multiply",["Negate","rightmost.y"],["Sin","view.yaw"]]],["Subtract",["Multiply",["Multiply","lift",["Subtract","k",["Divide",1.0,2.0]]],["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","rightmost.y"],["Cos","view.yaw"]],["Multiply",["Subtract","rightmost.x",1.0],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],
+        "away": [1.0,0.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "height $k$",
+        "values": []
+      },
+      "id": "name_plane",
+      "tags": ["label","note"]
+    }
+  ],
+  "params": [
+    {
+      "caption": "height",
+      "id": "k",
+      "range": [0.05,0.8],
+      "step": 0.01
+    },
+    {
+      "id": "turn",
+      "range": [-3.141592653589793,3.141592653589793]
+    },
+    {
+      "id": "tilt",
+      "range": [0.1,1.45]
+    }
+  ],
+  "places": [],
+  "systems": [],
+  "viewport": {
+    "fit": 0,
+    "pad": 0.1,
+    "x": [-8.0,8.0],
+    "y": [-6.45,6.45]
+  }
+}

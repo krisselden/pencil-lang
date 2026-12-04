@@ -54,6 +54,15 @@ pub struct Focus {
     pub when: Option<(String, String)>,
 }
 
+/// Which axis a view stands up when it's level.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Up {
+    /// The plane faces the reader, and z comes toward them: a figure in the plane, as written.
+    Y,
+    /// The plane is the floor, and z is the height over it.
+    Z,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Let {
@@ -273,6 +282,10 @@ pub enum Item {
         pad: Option<Expr>,
         /// How far the view is turned about its vertical axis, for points in space.
         yaw: Option<Expr>,
+        /// How far the eye is raised above the level, so the view looks down on what it shows.
+        pitch: Option<Expr>,
+        /// Which axis is up when the view is level: `y` unless it says `z`.
+        up: Option<Up>,
         line: usize,
     },
     Style(StyleRule),
@@ -1849,7 +1862,8 @@ impl Parser {
             self.bump();
         }
         self.expect("{")?;
-        let (mut x, mut y, mut pad, mut yaw) = (None, None, None, None);
+        let (mut x, mut y, mut pad, mut yaw, mut pitch) = (None, None, None, None, None);
+        let mut up = None;
         let mut fit = Vec::new();
         while !self.eat("}") {
             let prop = self.ident("a viewport property")?;
@@ -1865,6 +1879,19 @@ impl Parser {
                 }
                 "pad" => pad = Some(self.expr()?),
                 "yaw" => yaw = Some(self.expr()?),
+                "pitch" => pitch = Some(self.expr()?),
+                "up" => {
+                    let axis = self.ident("an axis, `y` or `z`")?;
+                    up = Some(match axis.as_str() {
+                        "y" => Up::Y,
+                        "z" => Up::Z,
+                        other => {
+                            return Err(self.error(format!(
+                                "a view's `up` is `y` or `z`, not `{other}`: `up: z` stands the z axis up, for a height over the plane"
+                            )));
+                        }
+                    });
+                }
                 "fit" => {
                     while matches!(self.peek(), Tok::Ident(_)) {
                         fit.push(self.ident("a mark")?);
@@ -1885,6 +1912,8 @@ impl Parser {
             fit,
             pad,
             yaw,
+            pitch,
+            up,
             line,
         })
     }
@@ -2264,6 +2293,8 @@ mod tests {
                 fit: Vec::new(),
                 pad: None,
                 yaw: None,
+                pitch: None,
+                up: None,
                 line: 1,
             }
         );

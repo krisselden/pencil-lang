@@ -123,11 +123,11 @@ export const STATEMENTS = [
 /** Words that come inside a statement. */
 export const CLAUSES = [
   'in', 'for', 'at', 'tag', 'away', 'with', 'offset', 'step', 'from', 'through', 'as', 'show', 'drop', 'focus',
-  'sets', 'if', 'by', 'on', 'hang', 'end', 'size', 'implicit', 'parametric', 'sdf', 'fit', 'pad', 'yaw', 'empty',
+  'sets', 'if', 'by', 'on', 'hang', 'end', 'size', 'implicit', 'parametric', 'sdf', 'fit', 'pad', 'yaw', 'pitch', 'up', 'empty',
 ];
 
 /** Names that are always there. */
-export const CONSTANTS = ['time', 'duration', 'pi', 'e', 'i', 'pointer.x', 'pointer.y', 'GoldenRatio', 'Degrees', 'white', 'black'];
+export const CONSTANTS = ['time', 'duration', 'pi', 'e', 'i', 'pointer.x', 'pointer.y', 'pointer.yaw', 'pointer.pitch', 'GoldenRatio', 'Degrees', 'white', 'black'];
 
 /** A sheet's properties (docs/language.md, Styles), most used first. */
 export const PROPERTIES = [

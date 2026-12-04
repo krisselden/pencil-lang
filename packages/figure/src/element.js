@@ -44,6 +44,9 @@
 // within a handle's reach drags it and doesn't scroll the page; anywhere else on the figure the
 // page scrolls and zooms as it would over an image. Nothing in the figure is text to select, and a
 // drag never selects the page's. The element does all this itself: a page needs no CSS for it.
+// A view in space that a reader turns (`handle view`) is a handle the size of its panel: a drag
+// anywhere on it that isn't on a mark's handle turns the view, as the arrow keys on it do, and a
+// touch there doesn't scroll the page.
 // A figure's shaders are compiled while the one before it, or its poster, stays on screen: on
 // WebGPU the browser does that off the thread that composites the page, so the page doesn't stop.
 // A figure asked for after another that's still compiling takes its place. Its handles and keys
@@ -127,6 +130,13 @@ slot { display: none; }
 .stage:not(.live) .handle { pointer-events: none; touch-action: auto; }
 .handle:focus-visible { outline: 2px solid var(--pencil-focus, currentColor); outline-offset: 1px; box-shadow: 0 0 0 2px var(--pencil-focus-halo, Canvas); }
 .handle[hidden] { display: none; }
+/* A view a reader turns is its whole panel: a drag anywhere on it that isn't a mark's handle turns
+   it, so the panel takes every touch, and the page scrolls from outside it. Leaving up and down
+   to the page would have a browser cancel any turn that wasn't almost exactly sideways. Its ring
+   is inside the panel's edge, where the stage doesn't clip it. */
+.handle.view { left: 0; top: 0; border-radius: 0; will-change: auto; }
+.handle.view::before { content: none; }
+.handle.view:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 2px var(--pencil-focus-halo, Canvas); }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 slot[name='controls'] { display: block; }
 ${LABEL_CSS}`;
@@ -1384,8 +1394,8 @@ export class PencilFigure extends HTMLElement {
       this.#handleLayer.dataset.for = key;
       this.#handles = handles.map((handle, index) => {
         const el = document.createElement('div');
-        el.className = 'handle';
-        el.setAttribute('part', 'handle');
+        el.className = handle.view ? 'handle view' : 'handle';
+        el.setAttribute('part', handle.view ? 'handle view' : 'handle');
         el.setAttribute('role', 'slider');
         el.setAttribute('aria-label', handle.mark);
         if (handle.params.length > 1) el.setAttribute('aria-roledescription', '2D slider');
@@ -1394,7 +1404,9 @@ export class PencilFigure extends HTMLElement {
         el.addEventListener('keydown', (e) => this.#handleKey(e, index));
         return el;
       });
-      this.#handleLayer.replaceChildren(...this.#handles);
+      // A view's handle is its panel, and goes under the marks' own.
+      const views = this.#handles.filter((el) => el.classList.contains('view'));
+      this.#handleLayer.replaceChildren(...views, ...this.#handles.filter((el) => !views.includes(el)));
     }
     const steps = this.#steps();
     if (steps && !this.hasAttribute('tabindex')) {
@@ -1426,11 +1438,22 @@ export class PencilFigure extends HTMLElement {
       const there = Number.isFinite(x) && Number.isFinite(y);
       if (el.hidden === there) el.hidden = !there;
       if (!there) return;
-      const moved = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
-      if (el.style.transform !== moved) el.style.transform = moved;
+      if (this.#info.handles[i].view) {
+        // The view's handle covers its panel.
+        const [px, py, pw, ph] = panels[this.#info.handles[i].panel]?.rect ?? [0, 0, 1, 1];
+        const box = `translate(${(px * width).toFixed(2)}px, ${(py * height).toFixed(2)}px)`;
+        if (el.style.transform !== box) {
+          el.style.transform = box;
+          el.style.width = `${(pw * width).toFixed(2)}px`;
+          el.style.height = `${(ph * height).toFixed(2)}px`;
+        }
+      } else {
+        const moved = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px)`;
+        if (el.style.transform !== moved) el.style.transform = moved;
+      }
       // A handle can't be grabbed outside its panel, so its reach stops there, and a touch past
       // it scrolls the page. The figure's own edge already stops it.
-      if (panels.length > 1) {
+      if (panels.length > 1 && !this.#info.handles[i].view) {
         const [px, py, pw, ph] = panels[this.#info.handles[i].panel]?.rect ?? [0, 0, 1, 1];
         const cut = [py * height - (y - REACH), x + REACH - (px + pw) * width, y + REACH - (py + ph) * height, px * width - (x - REACH)];
         const reach = cut.some((c) => c > 0) ? `inset(${cut.map((c) => `${Math.max(0, c).toFixed(1)}px`).join(' ')})` : 'none';

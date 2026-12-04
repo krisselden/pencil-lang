@@ -446,6 +446,27 @@ export const DEMOS: Demo[] = [
     ],
   },
   {
+    id: 'level-curve',
+    tier: 'supporting',
+    number: '024',
+    title: 'What a level curve is',
+    about:
+      'The ratio |z − 1| / (|z| + 1) as a height over the plane around 1, cut by a flat plane at height k. Where they meet is the level curve for k, and dropped to the floor it is the limaçon of points tangent to the circle at 1. Drag the figure to turn it, or use the arrow keys on it: the viewport has `up: z` and a `pitch`, and `handle view` gives the turn to the reader.',
+    label:
+      'A surface drawn as a red mesh over a square of the plane, a cone at 1 rising to a ridge along the negative real axis, cut by a flat gray plane. A heavy purple curve marks where they meet, and a dashed copy of it lies on the floor below.',
+    folder: 'corpus/024-level-curve',
+    looks: [
+      {
+        pen: 'corpus/024-level-curve/level-curve.pen',
+        sheets: [THEME, 'corpus/024-level-curve/plain.style'],
+        narrow: ['corpus/024-level-curve/narrow.style'],
+        dark: [DARK],
+        playground: 'level-curve',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

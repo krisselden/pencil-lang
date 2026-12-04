@@ -35,6 +35,8 @@ const MAX_DEPTH: usize = 8;
 const JUMP_PX: f64 = 2.0;
 /// How far to chase the point where a curve stops existing: 2⁻²⁴ of a starting interval.
 const EDGE_DEPTH: usize = 24;
+/// How many times a span with no point at either end is halved, looking for a piece inside it.
+const GAP_DEPTH: usize = 3;
 
 /// The fraction of a pixel on the near side of a straight edge: the exact box
 /// filter. `t` is the edge's signed offset from the pixel center along unit normal
@@ -174,13 +176,36 @@ fn sample_within(
         previous = p;
     }
     stack.reverse();
+    // A curve with no point at any first sample is taken to have none, as one built on an absent
+    // value has, and isn't looked into further.
+    let any = stack
+        .iter()
+        .any(|span| span.p0.is_some() || span.p1.is_some());
     while let Some(span) = stack.pop() {
-        if span.p0.is_none() && span.p1.is_none() {
+        let gap = span.p0.is_none() && span.p1.is_none();
+        if gap {
             complete = false;
-            continue;
+            // A piece can lie wholly between two first samples, as where a curve cut off at a
+            // square's edge comes back across its corner, so a gap is looked into a few times
+            // finer before it's left.
+            if !any || span.depth >= GAP_DEPTH {
+                continue;
+            }
         }
         let tm = (span.t0 + span.t1) / 2.0;
         let pm = at(tm)?;
+        if gap {
+            for (t0, p0, t1, p1) in [(tm, pm, span.t1, None), (span.t0, None, tm, pm)] {
+                stack.push(Span {
+                    t0,
+                    p0,
+                    t1,
+                    p1,
+                    depth: span.depth + 1,
+                });
+            }
+            continue;
+        }
         let mut jump = false;
         let divide = match (span.p0, span.p1, pm) {
             // Both ends exist, so this is the usual flatness test, unless the middle doesn't.
@@ -1910,6 +1935,47 @@ mod tests {
                     "a piece crosses t = 0"
                 );
             }
+        }
+
+        /// A piece that lies wholly between two of the first samples is still found, beside
+        /// one they reach, and a curve with no point at any of them is still nothing.
+        #[test]
+        fn a_piece_between_two_first_samples_is_found() {
+            // A point exists only where `sqrt` has a value: for t within `half` of 0.3, and past
+            // `rest`. The first samples are 1/32 apart, at 0.28125 and 0.3125, so a piece
+            // narrower than that around 0.3 has neither.
+            let sampled = |half: f64, rest: f64| {
+                let doc = format!(
+                    "viewport {{ x: 0..1, y: -1..1 }}
+                     fn there(t) = sqrt(max({half} - abs(t - 0.3), t - {rest}))
+                     curve c = parametric (t): (t, there(t) - there(t)) for t in 0..1"
+                );
+                let figure = crate::build(&doc, &[]).unwrap();
+                let at = crate::frame::Inputs::at(0.0);
+                let env = crate::eval::frame_env(&figure, &at).unwrap();
+                let crate::ir::Form::Parametric(arc) = &figure.scene.marks[0].form else {
+                    panic!();
+                };
+                let view = crate::frame::view_for(&figure, &at, 400, 400).unwrap();
+                crate::stroke::sample_arc(arc, &env, &view, 400, 400).unwrap()
+            };
+            let found = sampled(0.008, 0.7);
+            assert!(!found.complete);
+            let [piece, rest] = &found.pieces[..] else {
+                panic!("{} pieces", found.pieces.len());
+            };
+            // Both its ends are closed in on, as the ends of any piece are.
+            let (first, last) = (piece[0][0], piece[piece.len() - 1][0]);
+            assert!((first - 0.292).abs() < 1e-6, "{first}");
+            assert!((last - 0.308).abs() < 1e-6, "{last}");
+            assert!((rest[0][0] - 0.7).abs() < 1e-6);
+            // One that the first samples do reach is the same piece it always was.
+            let wide = sampled(0.1, 2.0);
+            assert_eq!(wide.pieces.len(), 1);
+            assert!((wide.pieces[0][0][0] - 0.2).abs() < 1e-6);
+            // With no point at any first sample, the curve is taken to have none: one built on
+            // a value that doesn't exist has none anywhere, and isn't worth looking into.
+            assert!(sampled(0.008, 2.0).pieces.is_empty());
         }
 
         #[test]

@@ -62,6 +62,12 @@ its `input` event names both in `detail.values`. It's a slider to a screen reade
 text says both values (`a = 0.3, b = 0.5`). Its arrows move it on the page, each within 45° of its own way or not at all, and Home, End, Page Up and Page Down are
 the long moves left, right, up and down, since it has no one range to go to the end of.
 
+A figure whose document has `handle view`, a view in space that a reader turns, has one more handle: the whole panel. A
+drag that starts anywhere in it but on a mark's handle turns the view, a radian for each half of the panel's shorter
+side, and sets the params the document's inverses name, which `input` reports as it does any handle's. It's a tab stop
+named `view`, a 2D slider when it sets two params, and its arrows turn the view as a short drag that way would, ten
+times as far with Shift. Its part is `handle view`, so `::part(view)` styles its focus ring apart from the others'.
+
 When a browser loses the GPU under a figure, as Chrome does after sleep or when its GPU process restarts, the figure
 starts its GPU again where it was: the same sources, time, held params and pause, with its poster showing meanwhile. It
 tries at once, after a second and after five, and then sends `error` (with `detail.gpu`), trying once more each time
@@ -73,8 +79,10 @@ for the next player, so restarts don't use up a browser's cap on live contexts.
 
 It owns its touch and selection behaviour too, so a page sets no `touch-action` or `user-select` for it. A touch within
 a handle's reach drags the handle and doesn't scroll the page. One anywhere else on the figure scrolls and zooms the
-page, as it would over an image, so a figure never traps a reader's scroll. A drag never selects text, in the figure or
-on the page around it, and a long press shows no callout.
+page, as it would over an image, so a figure never traps a reader's scroll. The one exception is a view a reader
+turns: its whole panel is a handle, so a touch on the panel turns the view, and the page scrolls from outside the
+panel. Leaving up and down to the page there has a browser cancel any turn that isn't almost exactly sideways. A drag
+never selects text, in the figure or on the page around it, and a long press shows no callout.
 
 ## Controls
 

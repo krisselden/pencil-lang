@@ -78,6 +78,11 @@ pub struct Player {
     params: Vec<(String, f64)>,
     /// The handle being dragged: which panel, and which of its handles.
     grabbed: Option<(usize, usize)>,
+    /// Where the pointer took hold of the view, in device pixels. A drag that turns the view
+    /// goes by how far the pointer has come from there, and not by where it is.
+    dragged_from: (f64, f64),
+    /// How the view was turned there: its yaw and pitch.
+    turned_from: (f64, f64),
     /// How the page measures text: `(text, size in device pixels, is math)`. Expressions need
     /// real widths, and only the page knows its fonts.
     measure: Option<js_sys::Function>,
@@ -314,6 +319,8 @@ impl Player {
             figure: None,
             params: Vec::new(),
             grabbed: None,
+            dragged_from: (0.0, 0.0),
+            turned_from: (0.0, 0.0),
             measure: None,
             measured: RefCell::new(HashMap::new()),
             em: None,
@@ -453,8 +460,8 @@ impl Player {
         })
     }
 
-    /// Starts a drag if a handle is within `reach` of this device pixel. Returns whether
-    /// one was.
+    /// Starts a drag if a handle is within `reach` of this device pixel, or if the panel there
+    /// has a view a drag turns. Returns whether one was.
     pub fn grab(&mut self, time: f32, x: f64, y: f64, reach: f64) -> Result<bool, JsError> {
         let inputs = self.inputs(time);
         let (Some((panel, lx, ly)), Some((composition, _))) = (self.panel_at(x, y), &self.figure)
@@ -474,11 +481,21 @@ impl Player {
         )
         .map_err(js_error)?;
         self.grabbed = handle.map(|handle| (panel, handle));
+        // A view is turned from how it stood when the drag took hold, by how far the pointer
+        // has come since.
+        if let Some(handle) = handle {
+            let figure = &composition.panels[panel].figure;
+            if figure.scene.handles[handle].view {
+                self.turned_from = frame::view_turn(figure, &inputs).map_err(js_error)?;
+                self.dragged_from = (x, y);
+            }
+        }
         Ok(self.grabbed.is_some())
     }
 
-    /// Moves the grabbed handle to this device pixel, through its inverses. Returns the params
-    /// it set, one or two, together, or none if no handle is grabbed.
+    /// Moves the grabbed handle to this device pixel, through its inverses, or turns the grabbed
+    /// view by how far the pointer has moved. Returns the params it set, one or two, together,
+    /// or none if no handle is grabbed.
     pub fn drag(&mut self, time: f32, x: f64, y: f64) -> Result<Vec<String>, JsError> {
         let (Some((panel, handle)), Some((composition, _))) = (self.grabbed, &self.figure) else {
             return Ok(Vec::new());
@@ -486,17 +503,32 @@ impl Player {
         let inputs = self.inputs(time);
         // A drag can leave its panel, and the inverse still answers.
         let [px, py, w, h] = composition.rect_px(panel, self.config.width, self.config.height);
-        let values = frame::drag_value(
-            &composition.panels[panel].figure,
-            &inputs,
-            handle,
-            w,
-            h,
-            x - px as f64,
-            y - py as f64,
-        )
-        .map_err(js_error)?;
-        Ok(self.set_params(values))
+        let figure = &composition.panels[panel].figure;
+        if !figure.scene.handles[handle].view {
+            let values =
+                frame::drag_value(figure, &inputs, handle, w, h, x - px as f64, y - py as f64)
+                    .map_err(js_error)?;
+            return Ok(self.set_params(values));
+        }
+        let (dx, dy) = (x - self.dragged_from.0, y - self.dragged_from.1);
+        let turned = frame::turn_value(figure, &inputs, handle, w, h, self.turned_from, dx, dy)
+            .map_err(js_error)?;
+        let set = self.set_params(turned.values);
+        // Past the end of a range, the drag takes hold again where the view stopped.
+        if turned.stopped.0 || turned.stopped.1 {
+            let inputs = self.inputs(time);
+            if let Some((composition, _)) = &self.figure {
+                let now = frame::view_turn(&composition.panels[panel].figure, &inputs)
+                    .map_err(js_error)?;
+                if turned.stopped.0 {
+                    (self.turned_from.0, self.dragged_from.0) = (now.0, x);
+                }
+                if turned.stopped.1 {
+                    (self.turned_from.1, self.dragged_from.1) = (now.1, y);
+                }
+            }
+        }
+        Ok(set)
     }
 
     /// Sets the params a handle moved, and says which they were.

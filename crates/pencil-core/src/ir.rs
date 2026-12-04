@@ -359,11 +359,17 @@ pub struct Expression {
 /// A mark a reader can drag. It sets one param, or two for a point dragged in two dimensions.
 /// Each of `sets` is a param and the expression in `pointer.x`, `pointer.y` that it takes, and
 /// each param's range is its constraint: an explicit inverse, in SPEC/16's terms.
+///
+/// `handle view` is the view's own: a drag anywhere no mark's handle is turns the view. It has
+/// no place, and its expressions read `pointer.yaw` and `pointer.pitch`, the turn the drag asks
+/// for, in place of where the pointer is.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Handle {
     pub mark: String,
     pub at: [Expr; 2],
     pub sets: Vec<(String, Expr)>,
+    #[serde(default)]
+    pub view: bool,
 }
 
 impl Handle {
@@ -619,13 +625,20 @@ impl Scene {
                     "terms": p.keys,
                 })).collect::<Vec<_>>()).collect::<Vec<_>>(),
             })).collect::<Vec<_>>(),
-            "handles": self.handles.iter().map(|h| json!({
-                "mark": h.mark,
-                "sets": h.sets.iter().map(|(param, inverse)| json!({
-                    "param": param,
-                    "inverse": inverse.to_mathjson(),
-                })).collect::<Vec<_>>(),
-            })).collect::<Vec<_>>(),
+            "handles": self.handles.iter().map(|h| {
+                let mut handle = json!({
+                    "mark": h.mark,
+                    "sets": h.sets.iter().map(|(param, inverse)| json!({
+                        "param": param,
+                        "inverse": inverse.to_mathjson(),
+                    })).collect::<Vec<_>>(),
+                });
+                // Said only for the view's own handle, so no other figure's IR changes.
+                if h.view {
+                    handle["view"] = json!(true);
+                }
+                handle
+            }).collect::<Vec<_>>(),
             "params": self.params.iter().map(|p| {
                 let mut param = json!({ "id": p.id, "range": p.range });
                 if p.limits.iter().any(Option::is_some) {

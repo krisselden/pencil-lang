@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>turned</title>
+<!-- A view a reader turns, on a page tall enough to scroll, with no CSS for the figure: a drag on
+     its panel turns it, and the page scrolls from outside it. -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 8px; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 600px; margin: 0 auto; }
+  .after { height: 250vh; }
+</style>
+</head>
+<body>
+<main>
+  <pencil-figure id="figure" src="./turned.pen" paused aria-label="A square on the floor, seen from above and to one side."></pencil-figure>
+  <p id="text">Drag the figure to turn it.</p>
+</main>
+<div class="after"></div>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>

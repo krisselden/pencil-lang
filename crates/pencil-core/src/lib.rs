@@ -532,11 +532,18 @@ impl Composition {
             })).collect::<Vec<_>>(),
             // Each mark a reader can move, in every panel, in the order a page asks about them:
             // which panel it's in, its mark, and the params it sets: one, or two for a point
-            // dragged in two dimensions.
+            // dragged in two dimensions. `view` is there for a panel's view, which a drag
+            // anywhere in the panel turns.
             "handles": self.panels.iter().enumerate().flat_map(|(panel, p)| {
-                p.figure.scene.handles.iter().map(move |h| serde_json::json!({
-                    "panel": panel, "mark": h.mark, "params": h.params().collect::<Vec<_>>(),
-                }))
+                p.figure.scene.handles.iter().map(move |h| {
+                    let mut handle = serde_json::json!({
+                        "panel": panel, "mark": h.mark, "params": h.params().collect::<Vec<_>>(),
+                    });
+                    if h.view {
+                        handle["view"] = serde_json::json!(true);
+                    }
+                    handle
+                })
             }).collect::<Vec<_>>(),
             "poster": {
                 "time": poster.time,

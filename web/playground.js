@@ -57,6 +57,7 @@ const FIGURES = [
   ['021 follow a pixel', 'corpus/021-follow-pixel/follow-pixel.pen', [['follow-pixel', [THEME, 'corpus/021-follow-pixel/plain.style']]]],
   ['022 power views', 'corpus/022-power-views/power-views.pen', [['power-views', [THEME, 'corpus/022-power-views/plain.style']]]],
   ['023 zoom loop', 'corpus/023-zoom-loop/zoom-loop.pen', [['zoom-loop', [THEME, 'corpus/023-zoom-loop/plain.style']]]],
+  ['024 level curve', 'corpus/024-level-curve/level-curve.pen', [['level-curve', [THEME, 'corpus/024-level-curve/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {

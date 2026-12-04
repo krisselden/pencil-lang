@@ -83,6 +83,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `expression e by step { … }` | The same, with a number saying which state it's in. |
 | `handle P sets a = expr` | Dragging `P` sets param `a` to `expr`, the inverse from the pointer to the param, written out. `expr` can use `pointer.x` and `pointer.y`, and `pointer` by itself is the pointer's point, so `abs(pointer)` is its distance from the origin and `real(ln(pointer))` the log of that. `a` takes the value within its range and step, which is what constrains the drag. Dragging, or the keys on the handle, take `a` over from its binding, until a param that binding reads is set (see `bind`). The handle is `a`'s control: the site's controls give a param a handle sets no slider. |
 | `handle z sets a = expr, b = expr` | A point dragged in two dimensions: dragging `z` sets two params, each to its own expression, which can use the pointer as above. For `let z = a + b·i` it's `a = pointer.x, b = pointer.y`, and for a point on a lattice, `z = a + b·ω`, the two expressions turn the pointer into its coefficients: `a = pointer.x - pointer.y·real(ω)/imag(ω), b = pointer.y/imag(ω)`. Both are worked out from the same pointer and the params as they were, then each param takes its value within its own range and step, so at the end of one range that param stops and the other goes on. One drag sets both, so they don't hand each other back. Arrow keys move the point on the page through the same expressions, and Home, End, Page Up and Page Down are long moves left, right, up and down. A key's move stays within 45° of its way, going on to a param's next step if it has to, so on a slanted lattice Up is never mostly Left, and a key with no such move, as along the edge of a range, does nothing. Two at most, each a `param`, each named once. A mark has one handle: a second on the same mark is an error, since a drag takes one, so a point dragged in two dimensions is one handle setting both. The check goes by name, so two names for one point, `let w = z` with `dot z, w`, can each have a handle, and a drag takes the nearer, or the later where they're the same point. |
+| `handle view sets turn = pointer.yaw, tilt = pointer.pitch` | The view's own handle: a drag anywhere in the panel that isn't on a mark's handle turns the view (see Points in space). Its inverses read `pointer.yaw` and `pointer.pitch`, the turn the drag asks for, and not where the pointer is. A figure that names a value `view` keeps the name, and `handle view` is then that mark's. |
 | `style selector { … }` | A style rule (see below). |
 | `tag a, b` | After a statement, tags the marks it made. |
 
@@ -136,6 +137,9 @@ ranges: with both signs, count over them first, `for s in {1, -1}, k in 0..(2 + 
 - `pad: 0.04`: extra space around a `fit`, as a fraction of its size. A constant (see Constants).
 - `yaw: 0.45·roll`: how far the view is turned about its vertical axis, for points in space (see Points in space). It can
   read params and `time`, so a view can turn as a figure plays.
+- `pitch: tilt`: how far the view is tilted, its far side up, in radians, after the yaw. It reads what a yaw can.
+- `up: z`: which axis stands up when the view is level, `y` (with nothing said) or `z`. With `up: z` the plane is the floor
+  and `z` is a height over it.
 
 A viewport says what part of the plane the figure shows, and not how big it's drawn. That depends on where it's drawn, so it's
 a sheet's: `style figure { width: 640px; height: 400px }` (see Styles). The same figure can be 16:9 in a video's sheet and fit a
@@ -686,6 +690,35 @@ with distance.
 - **Any mark can take one where it takes a point:** a dot, a curve's point, a segment's ends, a label's place.
 - **A viewport's `yaw` turns the view** about its vertical axis, so `z` comes round toward `x`:
   a point is drawn at `x·cos(yaw) + z·sin(yaw)`, and its `y`.
+- **Its `pitch` tilts the view,** bringing its far side up, so a reader looks down on the figure: after the yaw, a point
+  is drawn at its height times `cos(pitch)`, less how far toward the reader it is times `sin(pitch)`. Both are angles in
+  radians, and either can be left out.
+- **`up: z` stands the z axis up.** The plane is then the floor, seen edge on until the view is pitched, `z` is a height
+  over it, and `y` runs away from the reader, so a yaw turns the floor about the height. Level, a point is drawn at its
+  `x` and `z`. With a pitch of `π / 2` the view is from straight above, and the plane is drawn as a figure without a
+  height draws it, `x` across and `y` up. It's the same view as the default with the axes renamed: `(x, y, z)` with
+  `up: z` is drawn where `(x, z, -y)` is without.
+- **The view turns about the origin,** so a figure puts its middle there. `corpus/024-level-curve` draws a patch around
+  1 at `(w.x - 1, w.y, …)`. The window, `x` and `y`, is across and up the page, in the same units, and has to hold the
+  figure however it's turned.
+- **`handle view` lets a reader turn it.** `handle view sets turn = pointer.yaw, tilt = pointer.pitch` makes the whole
+  panel a handle: a drag that doesn't start on a mark's handle turns the view, and sets the params the viewport's `yaw` and
+  `pitch` read. `pointer.yaw` and `pointer.pitch` are the turn the drag asks for: what the view had when the drag took
+  hold, plus a radian for each half of the panel's shorter side the pointer has come, right for yaw and down for pitch.
+  That's how far a point in front of the axis, half the panel's shorter side from it, moves across the page with the
+  pointer, so the figure turns as if held. The inverse is written out, as any handle's is, and says what a turn means
+  for the figure:
+  - `turn = pointer.yaw` stops at the ends of `turn`'s range, as `tilt = pointer.pitch` stops between a floor seen edge
+    on and one seen from above. Past an end the drag takes hold again there, so coming back turns the view at once.
+  - `turn = mod(pointer.yaw + π, 2·π) - π` goes round and round, for a `param turn = 0 in -π..π`.
+  - `roll = pointer.yaw / 0.45` is the inverse of `yaw: 0.45·roll`.
+  - One angle is enough: a viewport with only a `yaw` has a handle that reads only `pointer.yaw`.
+
+  A page gives it the keys too: the panel is a tab stop, an arrow turns the view as a short drag that way would, and
+  Shift goes ten times as far. A touch on the panel turns the view, so the page scrolls from outside the figure. Panels
+  share params, so two views whose viewports read the same `turn` and `tilt` turn together, whichever is dragged. A
+  mark's own handle in a view that turns still reads `pointer.x` and `pointer.y`, across and up the page, and its
+  inverse has to undo the turn itself.
 - **A sheet can read a point's `z`, as `self.z`,** along a `curve` or `curves` of points in space, in `width` and `opacity`,
   and for each of a collection of `dots`, in `radius`. It's the `z` the figure wrote, before the view turns. So a figure
   that puts a tube's axis at `z = 0` has its far side at `z < 0`, and its sheet can say
@@ -694,8 +727,10 @@ with distance.
 - **Nothing is hidden behind anything.** Marks are drawn in the order they're written, as in the plane. Where strokes of one
   curve or one collection overlap, the one with more ink shows, so a faded far side never dims a near side that crosses it.
 
-`corpus/013-tube` is the example. Not built: a view that pitches or that a reader turns by dragging, `self.z` on segments,
-polygons and single dots, a color that follows depth, and drawing by depth.
+`corpus/013-tube` and `corpus/024-level-curve` are the examples. The second draws its surface twice, before a plane
+and after it, with `opacity` reading `self.z`, so the plane covers what's below it and not what's above. Not built:
+`self.z` on segments, polygons and single dots, a color that follows depth, drawing by depth, and a view with
+perspective.
 
 ### Points and constructions
 
@@ -760,6 +795,13 @@ Geometry is partial, so a value can be absent on some frames. Only constructions
 - A line through two points in one place, or a `rightangle` with a side of no length.
 
 Touching counts as meeting, within rounding, so a tangent by construction doesn't flicker.
+
+A number can have no value too, as `sqrt` of a negative number has none, or a division by zero. It isn't absent, and
+`exists` doesn't see it, but a parametric curve has a gap where its point has none, as it has at a pole. A curve looks
+for its pieces at 32 places along its range and closes in on each end it finds, and looks eight times finer inside a
+gap for a piece that starts and ends between two of them. `corpus/024-level-curve` cuts a curve off at the edge of a
+square this way: `fn on_patch(w) = sqrt(min(R - abs(w.x - 1), R - abs(w.y)))` has a value only over the square, and
+`w + (on_patch(w) - on_patch(w))` is `w` there and nothing elsewhere.
 
 Whatever is built from an absent value is absent too, and only `exists` and `otherwise` can see
 the difference. What that means for each thing that uses one:

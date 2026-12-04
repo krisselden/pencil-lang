@@ -557,7 +557,8 @@ pub fn fit_window(view: &Viewport, env: &Env, aspect: f64) -> Result<Viewport, E
     })
 }
 
-/// The handle whose mark is nearest a device pixel, within `reach` device pixels.
+/// The handle whose mark is nearest a device pixel, within `reach` device pixels. Where none
+/// is, the view's own handle takes the press, if the figure has one: a drag anywhere turns it.
 pub fn handle_at(
     figure: &Figure,
     inputs: &Inputs,
@@ -572,6 +573,9 @@ pub fn handle_at(
     let mut best = None;
     let mut nearest = reach;
     for (i, handle) in figure.scene.handles.iter().enumerate() {
+        if handle.view {
+            continue;
+        }
         // A handle whose mark doesn't exist can't be grabbed.
         let (x, y) = match pair(&handle.at, &env) {
             Ok(p) => p,
@@ -585,11 +589,12 @@ pub fn handle_at(
             best = Some(i);
         }
     }
-    Ok(best)
+    Ok(best.or_else(|| figure.scene.handles.iter().position(|handle| handle.view)))
 }
 
 /// Where each handle's mark is, in device pixels, for a page to put something a reader can focus
-/// there. A handle whose mark doesn't exist this frame has no place.
+/// there. A handle whose mark doesn't exist this frame has no place. The view's own handle is
+/// the whole panel, and its place is the middle of it.
 pub fn handle_places(
     figure: &Figure,
     inputs: &Inputs,
@@ -605,10 +610,15 @@ pub fn handle_places(
         .scene
         .handles
         .iter()
-        .map(|handle| match pair(&handle.at, &env) {
-            Ok((x, y)) => Ok(Some(device(x, y, &view, width, height))),
-            Err(e) if e.absent => Ok(None),
-            Err(e) => Err(e),
+        .map(|handle| {
+            if handle.view {
+                return Ok(Some((width as f64 / 2.0, height as f64 / 2.0)));
+            }
+            match pair(&handle.at, &env) {
+                Ok((x, y)) => Ok(Some(device(x, y, &view, width, height))),
+                Err(e) if e.absent => Ok(None),
+                Err(e) => Err(e),
+            }
         })
         .collect()
 }
@@ -636,6 +646,9 @@ pub fn nudge_value(
     dx: f64,
     dy: f64,
 ) -> Result<Option<Vec<(String, f64)>>, Error> {
+    if figure.scene.handles[handle].view {
+        return turn_nudge(figure, inputs, handle, width, height, dx, dy).map(Some);
+    }
     let Some(place) = handle_places(figure, inputs, width, height)?
         .get(handle)
         .copied()
@@ -737,11 +750,119 @@ pub fn drag_value(
         "pointer.y",
         view.y[1] - py / height as f64 * (view.y[1] - view.y[0]),
     );
+    set_through(figure, inputs, handle, &env)
+}
+
+/// How far the view is turned this frame, its yaw and pitch, which is where a drag of it starts
+/// from. An angle the viewport doesn't state is 0, and nothing reads it.
+pub fn view_turn(figure: &Figure, inputs: &Inputs) -> Result<(f64, f64), Error> {
+    let env = eval::frame_env(figure, inputs)?;
+    let angle = |id: &str| env.get(id).unwrap_or(0.0);
+    Ok((
+        angle(crate::compile::VIEW_YAW),
+        angle(crate::compile::VIEW_PITCH),
+    ))
+}
+
+/// What a drag of the view came to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Turned {
+    /// The params its handle set, and what to.
+    pub values: Vec<(String, f64)>,
+    /// Whether the drag asked for more yaw, or more pitch, than a param's range has: an inverse
+    /// that reads that angle gave a value past the end of its param's range. A drag starts
+    /// again from there, so the pointer coming back turns the view back at once.
+    pub stopped: (bool, bool),
+}
+
+/// What a drag sets the view's handle's params to, having come this many device pixels since it
+/// took hold, when the view was turned `from`. A drag turns the view as if it held it: across by
+/// half the panel's shorter side is one radian of yaw, which moves what's that far in front of
+/// the axis as far as the pointer went, and down by as much is a radian of pitch. Each inverse
+/// reads the turn that asks for, `pointer.yaw` and `pointer.pitch`. It's measured from where the
+/// drag took hold, as a mark's handle reads where the pointer is, so a param with steps takes the
+/// nearest however slowly the pointer moves, and a view that time turns stays in the hand.
+#[allow(clippy::too_many_arguments)]
+pub fn turn_value(
+    figure: &Figure,
+    inputs: &Inputs,
+    handle: usize,
+    width: u32,
+    height: u32,
+    from: (f64, f64),
+    dx: f64,
+    dy: f64,
+) -> Result<Turned, Error> {
+    use crate::compile::{POINTER_PITCH, POINTER_YAW};
+    let handle = &figure.scene.handles[handle];
+    let mut env = eval::frame_env(figure, inputs)?;
+    let radian = width.min(height) as f64 / 2.0;
+    env.set(POINTER_YAW, from.0 + dx / radian);
+    env.set(POINTER_PITCH, from.1 + dy / radian);
+    let mut stopped = (false, false);
+    for (name, inverse) in &handle.sets {
+        let Some(param) = figure.scene.params.iter().find(|p| p.id == *name) else {
+            continue;
+        };
+        let (Ok(asked), Ok([lo, hi])) = (eval::real(inverse, &env), eval::param_range(param, &env))
+        else {
+            continue;
+        };
+        if asked < lo || asked > hi {
+            inverse.visit_syms(&mut |s| {
+                stopped.0 |= s == POINTER_YAW;
+                stopped.1 |= s == POINTER_PITCH;
+            });
+        }
+    }
+    Ok(Turned {
+        values: set_through(figure, inputs, handle, &env)?,
+        stopped,
+    })
+}
+
+/// What a key sets the view's handle's params to: a drag of this many device pixels from how the
+/// view stands, doubled until a param with steps reaches its next value, or until it has gone as
+/// far as the panel is wide, as a key on a mark's handle does.
+fn turn_nudge(
+    figure: &Figure,
+    inputs: &Inputs,
+    handle: usize,
+    width: u32,
+    height: u32,
+    dx: f64,
+    dy: f64,
+) -> Result<Vec<(String, f64)>, Error> {
+    let env = eval::frame_env(figure, inputs)?;
+    let from = view_turn(figure, inputs)?;
+    let far = width.max(height) as f64;
+    let mut reach = 1.0;
+    loop {
+        let (dx, dy) = (dx * reach, dy * reach);
+        let values = turn_value(figure, inputs, handle, width, height, from, dx, dy)?.values;
+        let changed = values
+            .iter()
+            .any(|(name, value)| env.get(name).is_none_or(|now| (value - now).abs() > 1e-9));
+        reach *= 2.0;
+        if changed || dx.hypot(dy) * 2.0 > far {
+            return Ok(values);
+        }
+    }
+}
+
+/// Sets a handle's params through its inverses, in an environment that holds what they read of
+/// the pointer, and settles them as a frame does.
+fn set_through(
+    figure: &Figure,
+    inputs: &Inputs,
+    handle: &crate::ir::Handle,
+    env: &Env,
+) -> Result<Vec<(String, f64)>, Error> {
     let raw = handle
         .sets
         .iter()
         .map(|(name, inverse)| {
-            let value = match eval::real(inverse, &env) {
+            let value = match eval::real(inverse, env) {
                 Ok(value) => value,
                 // The pointer is somewhere this inverse has no answer, so its param stays put.
                 Err(e) if e.absent => match env.get(name) {
@@ -2209,6 +2330,141 @@ mod tests {
                 .unwrap()
                 .is_empty()
         );
+    }
+
+    /// A view a reader turns, round and round across and between two limits up and down, and a
+    /// point with a handle of its own.
+    const TURNED: &str = "viewport { x: -4..4, y: -3..3, up: z, yaw: turn, pitch: tilt }
+        param turn = 0 in -π..π
+        param tilt = 0.5 in 0.1..1.45
+        param a = 1 in 0..2
+        let P = (a, 0, 0)
+        dot P
+        handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+        handle P sets a = pointer.x";
+
+    fn value(values: &[(String, f64)], name: &str) -> f64 {
+        values.iter().find(|(n, _)| n == name).unwrap().1
+    }
+
+    #[test]
+    fn a_press_away_from_any_mark_takes_hold_of_the_view() {
+        let f = build(TURNED, &[]).unwrap();
+        let at = |px, py| handle_at(&f, &Inputs::at(0.0), 400, 300, px, py, 10.0).unwrap();
+        // P is at (1, 0), which is drawn at (250, 150), and its own handle is nearer there.
+        assert_eq!(at(252.0, 150.0), Some(1));
+        assert_eq!(at(20.0, 20.0), Some(0));
+        assert_eq!(at(250.0, 170.0), Some(0));
+        // The view's handle is the panel, so a page puts what it focuses in the middle of it.
+        let places = handle_places(&f, &Inputs::at(0.0), 400, 300).unwrap();
+        assert_eq!(places, [Some((200.0, 150.0)), Some((250.0, 150.0))]);
+        assert_eq!(view_turn(&f, &Inputs::at(0.0)).unwrap(), (0.0, 0.5));
+        // A view that only yaws has no pitch to read.
+        let yawed = build(
+            "viewport { x: -1..1, y: -1..1, yaw: 0.25 }\nlet P = (0, 0, 1)\ndot P",
+            &[],
+        )
+        .unwrap();
+        assert_eq!(view_turn(&yawed, &Inputs::at(0.0)).unwrap(), (0.25, 0.0));
+    }
+
+    #[test]
+    fn a_drag_turns_the_view_a_radian_for_half_the_panels_shorter_side() {
+        let f = build(TURNED, &[]).unwrap();
+        let turn = |from: (f64, f64), dx: f64, dy: f64| {
+            turn_value(&f, &Inputs::at(0.0), 0, 400, 300, from, dx, dy).unwrap()
+        };
+        // The panel is 300 high, so 150 pixels is a radian: right turns it, and down tilts it.
+        let turned = turn((0.0, 0.5), 150.0, 0.0);
+        assert!((value(&turned.values, "turn") - 1.0).abs() < 1e-12);
+        assert!((value(&turned.values, "tilt") - 0.5).abs() < 1e-12);
+        assert_eq!(turned.stopped, (false, false));
+        let turned = turn((0.0, 0.5), -30.0, 75.0);
+        assert!((value(&turned.values, "turn") + 0.2).abs() < 1e-12);
+        assert!((value(&turned.values, "tilt") - 1.0).abs() < 1e-12);
+
+        // What it turns is the point the reader sees: half a radian of yaw takes P, at (1, 0) on
+        // the floor, to where a turn of half a radian puts it.
+        let held = Inputs {
+            time: 0.0,
+            params: turn((0.0, 0.5), 75.0, 0.0).values,
+        };
+        let env = eval::frame_env(&f, &held).unwrap();
+        let crate::ir::Form::Dot(at) = &f.scene.marks[0].form else {
+            panic!();
+        };
+        let (x, y) = pair(at, &env).unwrap();
+        assert!((x - 0.5f64.cos()).abs() < 1e-12, "{x}");
+        assert!((y - 0.5f64.sin() * 0.5f64.sin()).abs() < 1e-12, "{y}");
+
+        // Across goes round and round: past π the turn comes back in at −π, and nothing stops.
+        let turned = turn((3.0, 0.5), 150.0, 0.0);
+        assert!((value(&turned.values, "turn") - (4.0 - 2.0 * std::f64::consts::PI)).abs() < 1e-12);
+        assert_eq!(turned.stopped, (false, false));
+        // The tilt stops at the end of its range, and says so, for the drag to start again
+        // there. The turn goes on.
+        let turned = turn((0.0, 0.5), 150.0, 600.0);
+        assert_eq!(value(&turned.values, "tilt"), 1.45);
+        assert!((value(&turned.values, "turn") - 1.0).abs() < 1e-12);
+        assert_eq!(turned.stopped, (false, true));
+        let turned = turn((0.0, 0.5), 0.0, -600.0);
+        assert_eq!(value(&turned.values, "tilt"), 0.1);
+        assert_eq!(turned.stopped, (false, true));
+    }
+
+    #[test]
+    fn a_view_with_steps_takes_the_nearest_however_slowly_the_pointer_moves() {
+        let f = build(
+            "viewport { x: -4..4, y: -3..3, yaw: turn }
+             param turn = 0 in -2..2 step 0.5
+             let P = (1, 0, 1)
+             dot P
+             handle view sets turn = pointer.yaw",
+            &[],
+        )
+        .unwrap();
+        // Measured from where the drag took hold, small moves add up to a step.
+        let turn = |dx: f64| {
+            only(
+                turn_value(&f, &Inputs::at(0.0), 0, 400, 300, (0.0, 0.0), dx, 0.0)
+                    .unwrap()
+                    .values,
+            )
+            .1
+        };
+        assert_eq!(turn(30.0), 0.0);
+        assert_eq!(turn(40.0), 0.5);
+        assert_eq!(turn(120.0), 1.0);
+        // A key reaches the next step, as it does on a mark's handle, and stops at the end.
+        let key = |from: f64, dx: f64| {
+            only(
+                nudge_value(&f, &held(&[("turn", from)]), 0, 400, 300, dx, 0.0)
+                    .unwrap()
+                    .unwrap(),
+            )
+            .1
+        };
+        assert_eq!(key(0.0, 4.0), 0.5);
+        assert_eq!(key(0.5, -4.0), 0.0);
+        assert_eq!(key(2.0, 4.0), 2.0);
+    }
+
+    #[test]
+    fn a_key_turns_the_view_from_how_it_stands() {
+        let f = build(TURNED, &[]).unwrap();
+        let key = |params: &[(&str, f64)], dx: f64, dy: f64| {
+            nudge_value(&f, &held(params), 0, 400, 300, dx, dy)
+                .unwrap()
+                .unwrap()
+        };
+        let turned = key(&[("turn", 1.0)], 3.0, 0.0);
+        assert!((value(&turned, "turn") - 1.02).abs() < 1e-12);
+        assert!((value(&turned, "tilt") - 0.5).abs() < 1e-12);
+        let turned = key(&[("tilt", 1.0)], 0.0, -30.0);
+        assert!((value(&turned, "tilt") - 0.8).abs() < 1e-12);
+        // At the end of the tilt's range a key that way does nothing, and doesn't hang.
+        let turned = key(&[("tilt", 1.45)], 0.0, 3.0);
+        assert_eq!(value(&turned, "tilt"), 1.45);
     }
 
     #[test]

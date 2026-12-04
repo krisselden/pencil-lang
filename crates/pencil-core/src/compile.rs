@@ -13,7 +13,7 @@ use crate::ir::{
 };
 use crate::parse::{
     CONTROL, CurveSyntax, Document, Item, MINUS_PLUS, ManyKind, Mapped, Over, PLUS_MINUS,
-    PartSyntax, Scope, reserved_control,
+    PartSyntax, Scope, Up, reserved_control,
 };
 
 /// Names every expression can use without declaring them.
@@ -221,8 +221,8 @@ struct Lowerer {
     shapes: HashMap<String, Shape>,
     /// Scalar names known at this point in the document.
     scalars: HashSet<String>,
-    /// Whether the viewport turns the view, so a point in space is drawn through `VIEW_YAW`.
-    turned: bool,
+    /// How the viewport turns the view, so a point in space is drawn through it.
+    turn: Turn,
     /// What the name `duration` reads: the figure's `duration` statement, or what its beats and
     /// pauses add up to when it has none.
     duration: Length,
@@ -268,21 +268,81 @@ const DURATION_FROM_ITSELF: &str = "this figure has no `duration` statement, so 
 
 /// The binding that holds a viewport's `yaw`. A mark's point in space is projected through it,
 /// so the view can turn with a param or with time like anything else.
-const VIEW_YAW: &str = "view.yaw";
+pub const VIEW_YAW: &str = "view.yaw";
 
-/// Where a point in space is drawn: looking down z, which comes toward the reader, after the
-/// view turns about its vertical axis. Without a turn that's the point's own x and y, so a
-/// figure that never writes a z is the same figure.
-fn projected(x: &Expr, y: &Expr, z: &Expr, turned: bool) -> [Expr; 2] {
-    if !turned {
-        return [x.clone(), y.clone()];
+/// The binding that holds a viewport's `pitch`, as `VIEW_YAW` holds its `yaw`.
+pub const VIEW_PITCH: &str = "view.pitch";
+
+/// What `handle view` is a handle on: the view, which a drag turns.
+const VIEW: &str = "view";
+
+/// The yaw and the pitch a drag asks of the view, as `handle view`'s expressions read them.
+pub const POINTER_YAW: &str = "pointer.yaw";
+pub const POINTER_PITCH: &str = "pointer.pitch";
+
+/// What a viewport says of how its view is turned. Each part is there only if the viewport
+/// wrote it, so a figure that says none of them is drawn as it always was.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Turn {
+    /// `up: z`: the plane is the floor, and z stands up from it.
+    up_z: bool,
+    yaw: bool,
+    pitch: bool,
+}
+
+impl Turn {
+    fn of(items: &[Item]) -> Self {
+        let mut turn = Turn::default();
+        for item in items {
+            if let Item::Viewport { yaw, pitch, up, .. } = item {
+                turn.up_z |= *up == Some(Up::Z);
+                turn.yaw |= yaw.is_some();
+                turn.pitch |= pitch.is_some();
+            }
+        }
+        turn
     }
-    let yaw = Expr::sym(VIEW_YAW);
-    let across = plus(
-        times(x, &Expr::app("Cos", vec![yaw.clone()])),
-        times(z, &Expr::app("Sin", vec![yaw])),
-    );
-    [across, y.clone()]
+}
+
+/// Where a point in space is drawn. The view is orthographic, and when it's level it has an
+/// axis across, one up, and one toward the reader: x, y and z, so a figure that never writes a
+/// z is the same figure, or with `up: z`, x, z and −y, so the plane is the floor and z the
+/// height over it. `yaw` turns the view about the axis that's up, bringing what's toward the
+/// reader round to the right, and `pitch` then raises the eye, so what's nearer is drawn lower.
+fn projected(x: &Expr, y: &Expr, z: &Expr, turn: Turn) -> [Expr; 2] {
+    let (across, up, toward) = if turn.up_z {
+        (x.clone(), z.clone(), negated(y.clone()))
+    } else {
+        (x.clone(), y.clone(), z.clone())
+    };
+    let (across, toward) = if turn.yaw {
+        let (cos, sin) = angles(VIEW_YAW);
+        // What's toward the reader after the turn is only read by a pitch.
+        let turned = if turn.pitch {
+            less(times(&toward, &cos), times(&across, &sin))
+        } else {
+            toward.clone()
+        };
+        (plus(times(&across, &cos), times(&toward, &sin)), turned)
+    } else {
+        (across, toward)
+    };
+    let up = if turn.pitch {
+        let (cos, sin) = angles(VIEW_PITCH);
+        less(times(&up, &cos), times(&toward, &sin))
+    } else {
+        up
+    };
+    [across, up]
+}
+
+/// An angle's cosine and sine, as a view's turn reads them.
+fn angles(angle: &str) -> (Expr, Expr) {
+    let angle = Expr::sym(angle);
+    (
+        Expr::app("Cos", vec![angle.clone()]),
+        Expr::app("Sin", vec![angle]),
+    )
 }
 
 // Small builders, so the construction formulas below read like formulas.
@@ -1275,7 +1335,7 @@ impl Lowerer {
         match self.lower(e, locals, 0)? {
             Val::Point(x, y) => Ok(([x, y], None)),
             Val::Scalar(x) => Ok(([x, num(0.0)], None)),
-            Val::Point3(x, y, z) => Ok((projected(&x, &y, &z, self.turned), Some(z))),
+            Val::Point3(x, y, z) => Ok((projected(&x, &y, &z, self.turn), Some(z))),
             other => Err(Error::new(format!(
                 "expected a point, found {}",
                 other.kind()
@@ -3017,14 +3077,22 @@ fn needs(item: &Item) -> Vec<String> {
             }
         }
         // What a view fits is found at the end, so it needs nothing defined early.
-        Item::Viewport { x, y, pad, yaw, .. } => {
+        Item::Viewport {
+            x,
+            y,
+            pad,
+            yaw,
+            pitch,
+            ..
+        } => {
             all(
                 &mut x
                     .iter()
                     .flatten()
                     .chain(y.iter().flatten())
                     .chain(pad)
-                    .chain(yaw),
+                    .chain(yaw)
+                    .chain(pitch),
                 &mut out,
             );
         }
@@ -3667,9 +3735,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
     // Labels that share a value's name, which only one label may do.
     let mut value_labels: HashSet<&str> = HashSet::new();
     let mut lowerer = Lowerer {
-        turned: items
-            .iter()
-            .any(|item| matches!(item, Item::Viewport { yaw: Some(_), .. })),
+        turn: Turn::of(items),
         bound: items
             .iter()
             .filter_map(|item| match item {
@@ -4570,7 +4636,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     }
                     // In space, a dot is drawn through the view, and a style can read its `z`.
                     (ManyKind::Dots, Val::Point3(x, y, z)) => {
-                        let [across, up] = projected(&x, &y, &z, lowerer.turned);
+                        let [across, up] = projected(&x, &y, &z, lowerer.turn);
                         named.push(("self.x".to_string(), across));
                         named.push(("self.y".to_string(), up));
                         named.push((crate::style::SELF_Z.to_string(), z));
@@ -4815,18 +4881,65 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
             }
             Item::Handle { mark, sets, line } => {
                 let fail = at_line(*line);
-                let at = lowerer.point(&Expr::sym(mark), &none).map_err(&fail)?;
-                // `pointer` is the pointer's point, as `pointer.x` and `pointer.y` are its parts,
-                // so `real(ln(pointer))` reads it as a complex number.
+                // `handle view` is the view's own, unless the figure took the name for a value.
+                let view = mark == VIEW
+                    && lowerer.named(mark).is_none()
+                    && !lowerer.scalars.contains(mark);
                 let mut locals = Locals::new();
-                locals.insert(
-                    "pointer".to_string(),
-                    Val::Point(Expr::sym("pointer.x"), Expr::sym("pointer.y")),
-                );
+                let at = if view {
+                    if !lowerer.turn.yaw && !lowerer.turn.pitch {
+                        return Err(fail(Error::new(
+                            "`handle view` turns the view, and this figure's viewport has no `yaw` or `pitch` for it to turn",
+                        )));
+                    }
+                    // What a drag asks of the view: the turn it has, moved by the drag.
+                    for (asked, there) in [
+                        (POINTER_YAW, lowerer.turn.yaw),
+                        (POINTER_PITCH, lowerer.turn.pitch),
+                    ] {
+                        if there {
+                            locals.insert(asked.to_string(), Val::Scalar(Expr::sym(asked)));
+                        }
+                    }
+                    [num(0.0), num(0.0)]
+                } else {
+                    // `pointer` is the pointer's point, as `pointer.x` and `pointer.y` are its
+                    // parts, so `real(ln(pointer))` reads it as a complex number.
+                    locals.insert(
+                        "pointer".to_string(),
+                        Val::Point(Expr::sym("pointer.x"), Expr::sym("pointer.y")),
+                    );
+                    lowerer.point(&Expr::sym(mark), &none).map_err(&fail)?
+                };
                 let lowered = sets
                     .iter()
                     .map(|set| {
                         let fail = at_line(set.line);
+                        // The pointer is one thing on a mark and another on the view, and the
+                        // error for the wrong one says which is which.
+                        let mut wrong = None;
+                        set.inverse.visit_syms(&mut |name| {
+                            let turn = name == POINTER_YAW || name == POINTER_PITCH;
+                            let place = name == "pointer" || name == "pointer.x" || name == "pointer.y";
+                            if wrong.is_some() {
+                            } else if view && place {
+                                wrong = Some(format!(
+                                    "`handle view` turns the view, so it reads `{POINTER_YAW}` and `{POINTER_PITCH}`, the turn a drag asks for, and not `{name}`, where the pointer is"
+                                ));
+                            } else if view && turn && !locals.contains_key(name) {
+                                let angle = name.trim_start_matches("pointer.");
+                                wrong = Some(format!(
+                                    "`{name}` is the {angle} a drag asks of the view, and this figure's viewport has no `{angle}`"
+                                ));
+                            } else if !view && turn {
+                                wrong = Some(format!(
+                                    "`{name}` is the turn a drag asks of the view, for `handle view`: a mark's handle reads `pointer.x` and `pointer.y`"
+                                ));
+                            }
+                        });
+                        if let Some(message) = wrong {
+                            return Err(fail(Error::new(message)));
+                        }
                         let inverse = lowerer.scalar(&set.inverse, &locals).map_err(&fail)?;
                         Ok((set.param.clone(), inverse))
                     })
@@ -4836,6 +4949,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     mark: mark.clone(),
                     at,
                     sets: lowered,
+                    view,
                 });
             }
             Item::Viewport {
@@ -4844,15 +4958,19 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 fit,
                 pad,
                 yaw,
+                pitch,
+                up: _,
                 line,
             } => {
                 let fail = at_line(*line);
-                if let Some(yaw) = yaw {
-                    let turn = lowerer.scalar(yaw, &none).map_err(&fail)?;
-                    scene.bindings.push(Binding {
-                        id: VIEW_YAW.to_string(),
-                        expr: turn,
-                    });
+                for (angle, id) in [(yaw, VIEW_YAW), (pitch, VIEW_PITCH)] {
+                    if let Some(angle) = angle {
+                        let turn = lowerer.scalar(angle, &none).map_err(&fail)?;
+                        scene.bindings.push(Binding {
+                            id: id.to_string(),
+                            expr: turn,
+                        });
+                    }
                 }
                 let bound =
                     |range: &Option<[Expr; 2]>, fallback: [f64; 2]| -> Result<[f64; 2], Error> {
@@ -5061,7 +5179,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 ));
             }
         }
-        if !scene.marks.iter().any(|m| m.id == handle.mark) {
+        if !handle.view && !scene.marks.iter().any(|m| m.id == handle.mark) {
             return Err(Error::at(
                 *line,
                 1,
@@ -6966,6 +7084,165 @@ mod tests {
         let side = "viewport { x: -4..4, y: -4..4, yaw: π / 2 }\nlet P = (1, 2, 3)\ndot P";
         let (x, _) = dot_at(&scene(side).unwrap());
         assert!(near(x, 3.0), "{x}");
+    }
+
+    /// Where a view with z up draws a point, worked out apart from the compiler, as the site's
+    /// `wire3d.ts` does it: turned about z, then the far side tilted up.
+    fn wire3d(p: [f64; 3], yaw: f64, pitch: f64) -> (f64, f64) {
+        let across = p[0] * yaw.cos() - p[1] * yaw.sin();
+        let away = p[0] * yaw.sin() + p[1] * yaw.cos();
+        (across, p[2] * pitch.cos() + away * pitch.sin())
+    }
+
+    #[test]
+    fn a_view_with_z_up_turns_about_the_height_and_tilts_the_far_side_up() {
+        let view = |inside: &str| {
+            let doc = format!(
+                "viewport {{ x: -4..4, y: -4..4, {inside} }}\nparam a = -0.5 in -4..4\n\
+                 param b = 0.55 in 0..2\nlet P = (1, 2, 3)\ndot P"
+            );
+            dot_at(&scene(&doc).unwrap())
+        };
+        let close = |got: (f64, f64), want: (f64, f64)| {
+            assert!(
+                near(got.0, want.0) && near(got.1, want.1),
+                "{got:?}, not {want:?}"
+            );
+        };
+        let p = [1.0, 2.0, 3.0];
+        // Level and not turned, x is across and z is up: the plane is seen edge on.
+        close(view("up: z"), (1.0, 3.0));
+        close(view("up: z, yaw: a, pitch: b"), wire3d(p, -0.5, 0.55));
+        close(view("up: z, yaw: 2, pitch: 1.45"), wire3d(p, 2.0, 1.45));
+        // Either angle can be left out, and is then no turn.
+        close(view("up: z, yaw: a"), wire3d(p, -0.5, 0.0));
+        close(view("up: z, pitch: b"), wire3d(p, 0.0, 0.55));
+        // From straight above it's the plane as a figure without a height draws it.
+        close(view("up: z, pitch: π / 2"), (1.0, 2.0));
+        // A quarter turn brings the y axis round to point left, and a pitch of a quarter turn
+        // then has x pointing up.
+        close(view("up: z, yaw: π / 2"), (-2.0, 3.0));
+        close(view("up: z, yaw: π / 2, pitch: π / 2"), (-2.0, 1.0));
+    }
+
+    #[test]
+    fn a_view_with_y_up_pitches_too_and_is_the_other_with_its_axes_renamed() {
+        let at = |inside: &str, point: &str| {
+            let doc =
+                format!("viewport {{ x: -4..4, y: -4..4, {inside} }}\nlet P = {point}\ndot P");
+            dot_at(&scene(&doc).unwrap())
+        };
+        // Tilting the far side up brings what's toward the reader down the page.
+        let (x, y) = at("pitch: 0.4", "(1, 2, 3)");
+        assert!(near(x, 1.0), "{x}");
+        assert!(near(y, 2.0 * 0.4f64.cos() - 3.0 * 0.4f64.sin()), "{y}");
+        // `up: y` is what a view has with nothing said.
+        assert_eq!(at("up: y, pitch: 0.4", "(1, 2, 3)"), (x, y));
+        // With z up, y runs away from the reader, so the same view sees (x, y, z) where the
+        // other sees (x, z, −y).
+        for (yaw, pitch) in [(0.3, 0.0), (0.0, 0.7), (-1.1, 0.9), (2.5, 1.45)] {
+            let turn = format!("yaw: {yaw}, pitch: {pitch}");
+            let y_up = at(&turn, "(1, 3, -2)");
+            let z_up = at(&format!("up: z, {turn}"), "(1, 2, 3)");
+            assert!(near(y_up.0, z_up.0) && near(y_up.1, z_up.1), "{turn}");
+            let wire = wire3d([1.0, 2.0, 3.0], yaw, pitch);
+            assert!(near(z_up.0, wire.0) && near(z_up.1, wire.1), "{turn}");
+        }
+        // A view turns a point about the origin, so it's never drawn further out than it is.
+        let (x, y) = at("up: z, yaw: 0.8, pitch: 1.1", "(1, 2, 3)");
+        assert!(x.hypot(y) <= 14f64.sqrt());
+
+        let err = scene("viewport { x: -1..1, y: -1..1, up: x }").unwrap_err();
+        assert!(
+            err.message.contains("`up` is `y` or `z`"),
+            "{}",
+            err.message
+        );
+    }
+
+    #[test]
+    fn a_view_that_only_yaws_compiles_as_it_did() {
+        // No pitch and y up: the expressions are the ones a yaw alone always made.
+        let s = scene(
+            "viewport { x: -4..4, y: -4..4, yaw: a }\nparam a = 0.3 in 0..1\n\
+             let P = (1, 2, 3)\ndot P",
+        )
+        .unwrap();
+        assert_eq!(
+            s.to_json()["marks"][0]["form"]["at"].to_string(),
+            r#"[["Add",["Multiply","P.x",["Cos","view.yaw"]],["Multiply","P.z",["Sin","view.yaw"]]],"P.y"]"#
+        );
+        assert!(s.bindings.iter().all(|b| b.id != VIEW_PITCH));
+    }
+
+    const TURNED: &str = "viewport { x: -4..4, y: -4..4, up: z, yaw: turn, pitch: tilt }
+        param turn = 0 in -π..π
+        param tilt = 0.5 in 0.1..1.45
+        let P = (1, 2, 3)
+        dot P\n";
+
+    #[test]
+    fn the_views_handle_is_the_view_and_reads_the_turn_a_drag_asks_for() {
+        let doc = format!("{TURNED}handle view sets turn = pointer.yaw, tilt = pointer.pitch");
+        let s = scene(&doc).unwrap();
+        let [handle] = &s.handles[..] else { panic!() };
+        assert!(handle.view);
+        assert_eq!(
+            handle.sets[0].1.to_mathjson().to_string(),
+            r#""pointer.yaw""#
+        );
+        assert_eq!(s.to_json()["handles"][0]["view"], serde_json::json!(true));
+        // A mark's handle says nothing of it, so no other figure's IR changed.
+        let marked = format!(
+            "{TURNED}param a = 1 in 0..2\nlet Q = (a, 0)\ndot Q\nhandle Q sets a = pointer.x"
+        );
+        let marked = scene(&marked).unwrap();
+        assert!(!marked.handles[0].view);
+        assert!(marked.to_json()["handles"][0].get("view").is_none());
+
+        // One angle is enough, and only that one can be read.
+        scene("viewport { x: -1..1, y: -1..1, yaw: turn }\nparam turn = 0 in -1..1\nhandle view sets turn = pointer.yaw").unwrap();
+        for (doc, says) in [
+            (
+                "viewport { x: -1..1, y: -1..1 }\nparam turn = 0 in -1..1\nhandle view sets turn = pointer.yaw".to_string(),
+                "has no `yaw` or `pitch` for it to turn",
+            ),
+            (
+                "viewport { x: -1..1, y: -1..1, yaw: turn }\nparam turn = 0 in -1..1\nhandle view sets turn = pointer.pitch".to_string(),
+                "this figure's viewport has no `pitch`",
+            ),
+            (
+                format!("{TURNED}handle view sets turn = pointer.x"),
+                "and not `pointer.x`, where the pointer is",
+            ),
+            (
+                format!("{TURNED}handle view sets turn = abs(pointer)"),
+                "and not `pointer`, where the pointer is",
+            ),
+            (
+                format!("{TURNED}param a = 1 in 0..2\nlet Q = (a, 0)\ndot Q\nhandle Q sets a = pointer.yaw"),
+                "a mark's handle reads `pointer.x` and `pointer.y`",
+            ),
+            (
+                format!("{TURNED}handle view sets turn = pointer.yaw\nhandle view sets tilt = pointer.pitch"),
+                "handle",
+            ),
+        ] {
+            let err = scene(&doc).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {}", err.message);
+        }
+    }
+
+    #[test]
+    fn a_figure_that_names_something_view_keeps_the_name() {
+        let s = scene(
+            "viewport { x: -4..4, y: -4..4 }\nparam a = 1 in 0..2\nlet view = (a, 0)\n\
+             dot view\nhandle view sets a = pointer.x",
+        )
+        .unwrap();
+        assert!(!s.handles[0].view);
+        assert_eq!(s.handles[0].at[0].to_mathjson().to_string(), r#""view.x""#);
+        assert!(s.to_json()["handles"][0].get("view").is_none());
     }
 
     #[test]

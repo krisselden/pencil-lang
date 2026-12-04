@@ -1,0 +1,12 @@
+// A view a reader turns, and a point with a handle of its own, modelled on TURNED in
+// crates/pencil-core/src/frame.rs. The plane is the floor, with a square on it to see it turn.
+viewport { x: -4..4, y: -3..3, up: z, yaw: turn, pitch: tilt }
+param turn = 0 in -π..π
+param tilt = 0.5 in 0.1..1.45
+param a = 1 in 0..2
+let P = (a, 0, 0)
+polygon floor = (-2, -2, 0), (2, -2, 0), (2, 2, 0), (-2, 2, 0)
+curve post = parametric (t): (2, 2, t) for t in 0..1
+dot P
+handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+handle P sets a = pointer.x

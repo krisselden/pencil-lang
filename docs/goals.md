@@ -76,9 +76,25 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        in a browser at 1633×919 and at phone size. **Not checked by Kris:** how it looks moving.
      - **Left out:** `roll` stops at 0.01, since the cylinder's radius is 1/roll and Pencil has no way to write the flat
        limit. A color can't follow depth, only width and opacity.
-   - **Next, a view that turns:** pitch as well as yaw, bound like any param so a drag orbits, for `LevelCurve` and
-     `NewtonDoyle` (the site's `wire3d.ts`, which has z up and turns about it). Their planes are translucent polygons, so
-     what's drawn over what needs an answer there, and their surfaces are grid lines, which `curves` already draws.
+   - **Built 2026-12-04: a view that pitches and that a reader turns, and `LevelCurve` as `corpus/024-level-curve`**
+     (`language.md`, Points in space; issue #3). A viewport's `up: z` makes the plane the floor and `z` a height, `pitch`
+     tilts the far side up, as the site's `wire3d.ts` does, and `handle view sets turn = pointer.yaw, tilt = pointer.pitch`
+     gives the turn to the reader: a drag anywhere in the panel, or the arrow keys on it, sets the params the view reads.
+     - **What's drawn over what:** still the order written. The surface is drawn twice, before the plane and after it,
+       and its sheet shows each only on its side of the plane, from `self.z`, so the plane covers what's below it and
+       not what's above. The site drew the plane over all of the mesh. That works because the view is always from
+       above. A view from below would need the two the other way round, which a sheet can't say yet.
+     - **The level curve past the patch:** the limaçon leaves the square past k = 2/3, and around k = 0.76 comes back
+       across two corners. It's cut off with a root that has no value outside the square, and the sampler now looks
+       inside a gap for a piece between two of its first samples. A declared condition on a curve would say it better.
+     - **Checked:** the level curve is at height k on the surface and satisfies |z − 1| = k(|z| + 1) at every step of k;
+       each piece drawn starts and ends where the curve crosses the patch's edge, found by walking it by hand; the view
+       matches `wire3d.ts`'s projection worked out apart from the compiler; the GPU matches the oracle within 1/255; a
+       drag and the keys turn it in Chromium and WebKit, and in Chromium's phone a touch on the panel turns it and
+       doesn't scroll the page.
+       **Not checked:** on a real phone, and by Kris, how it feels to turn.
+   - **Next:** `NewtonDoyle`, whose two views turn together, which shared params give it, and which needs Newton's
+     steps (issue #1) and a polygon cut off at a box.
 2. **The host: what a page and a build do with a figure.** Designed on 2026-11-14 ("The host" below). Built: the compiled
    figure, `pencil build`, the `poster` statement, the element's poster, `<source>` children and `compiled` attribute, and
    (2026-11-15) the element as a package, `@pencil-lang/figure` in `packages/figure`, with the Astro integration and
