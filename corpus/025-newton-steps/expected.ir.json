@@ -255,7 +255,7 @@
         "text": "step {}: ({}, {})",
         "values": ["k",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.x",["IfNonnegative",["Subtract","k",4.5],"v_5.x",["IfNonnegative",["Subtract","k",3.5],"v_4.x",["IfNonnegative",["Subtract","k",2.5],"v_3.x",["IfNonnegative",["Subtract","k",1.5],"v_2.x",["IfNonnegative",["Subtract","k",0.5],"v_1.x","v_0.x"]]]]]]],["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.y",["IfNonnegative",["Subtract","k",4.5],"v_5.y",["IfNonnegative",["Subtract","k",3.5],"v_4.y",["IfNonnegative",["Subtract","k",2.5],"v_3.y",["IfNonnegative",["Subtract","k",1.5],"v_2.y",["IfNonnegative",["Subtract","k",0.5],"v_1.y","v_0.y"]]]]]]]]
       },
-      "id": "where",
+      "id": "spot",
       "tags": ["label","readout"]
     },
     {

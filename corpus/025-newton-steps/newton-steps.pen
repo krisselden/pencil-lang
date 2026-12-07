@@ -40,5 +40,5 @@ action step "one step" sets a = v_1.x, b = v_1.y
 action back "start again" sets a = 2.7, b = 2.1
 
 label name_start = "start" at start away (0, 1)
-label where = "step {k}: ({v_k.x}, {v_k.y})"
+label spot = "step {k}: ({v_k.x}, {v_k.y})"
 label miss = "misses by {abs(F(v_k)) + abs(G(v_k))}"
