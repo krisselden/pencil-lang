@@ -622,6 +622,26 @@ impl Player {
             .unwrap_or_default())
     }
 
+    /// Presses an action, by its name: sets its params, each from the figure as it stands.
+    /// Returns the params it set, none if the figure has no such action.
+    pub fn act(&mut self, time: f32, name: &str) -> Result<Vec<String>, JsError> {
+        let Some((composition, _)) = &self.figure else {
+            return Ok(Vec::new());
+        };
+        let Some((panel, action)) = composition.actions().into_iter().find(|(panel, action)| {
+            composition.panels[*panel].figure.scene.actions[*action].id == name
+        }) else {
+            return Ok(Vec::new());
+        };
+        let values = frame::act(
+            &composition.panels[panel].figure,
+            &self.inputs(time),
+            action,
+        )
+        .map_err(js_error)?;
+        Ok(self.set_params(values))
+    }
+
     /// The figure's params and duration, as JSON. `timeDriven` names the bindings whose values
     /// change with time, so a page knows whether stepping one seeks time or sets it, and
     /// `usesTime` says whether anything does, so a figure that never moves needs no clock.

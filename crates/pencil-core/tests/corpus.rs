@@ -7549,3 +7549,145 @@ fn the_level_curves_view_is_turned_by_a_drag_and_by_keys() {
     assert!((value(&key(4.2, 0.0), "turn") + 0.48).abs() < 1e-12);
     assert!((value(&key(0.0, -42.0), "tilt") - 0.35).abs() < 1e-12);
 }
+
+fn newton_steps() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("025-newton-steps/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("025-newton-steps/newton-steps.pen"), &sheets).unwrap()
+}
+
+/// One step of Newton's method for x² + y² = 4 and x·y = 1, worked out apart from the figure:
+/// the Jacobian [[2x, 2y], [y, x]] inverted by hand.
+fn newton_step([x, y]: C) -> C {
+    let (f, g) = (x * x + y * y - 4.0, x * y - 1.0);
+    let det = 2.0 * x * x - 2.0 * y * y;
+    [
+        x - (x * f - 2.0 * y * g) / det,
+        y - (-y * f + 2.0 * x * g) / det,
+    ]
+}
+
+#[test]
+fn newton_steps_ir_matches_golden() {
+    let figure = newton_steps();
+    // The start is dragged, and two buttons set it.
+    let [handle] = &figure.scene.handles[..] else {
+        panic!("one handle, the start's");
+    };
+    assert_eq!(handle.mark, "start");
+    let actions: Vec<&str> = figure.scene.actions.iter().map(|a| a.id.as_str()).collect();
+    assert_eq!(actions, ["step", "back"]);
+    let actual = golden_text(&figure.scene.to_json());
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/025-newton-steps/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+#[test]
+fn newton_steps_terms_are_newtons_method_from_the_start() {
+    let figure = newton_steps();
+    for start in [[2.7, 2.1], [-1.0, 2.2], [0.4, -2.0], [-2.9, -0.3]] {
+        let env = pencil_core::eval::frame_env(
+            &figure,
+            &level_curve_at(&[("a", start[0]), ("b", start[1])]),
+        )
+        .unwrap();
+        let mut at = start;
+        for n in 0..=6 {
+            let term = [
+                env.get(&format!("v_{n}.x")).unwrap(),
+                env.get(&format!("v_{n}.y")).unwrap(),
+            ];
+            assert!(
+                (term[0] - at[0]).abs() < 1e-9 && (term[1] - at[1]).abs() < 1e-9,
+                "v_{n} from {start:?}: {term:?}, and Newton's method gives {at:?}"
+            );
+            at = newton_step(at);
+        }
+    }
+    // From the figure's own start, six steps land on both curves.
+    let env = pencil_core::eval::frame_env(&figure, &level_curve_at(&[])).unwrap();
+    let (x, y) = (env.get("v_6.x").unwrap(), env.get("v_6.y").unwrap());
+    assert!((x * x + y * y - 4.0).abs() < 1e-9 && (x * y - 1.0).abs() < 1e-9);
+    // The step the slider picks is that term, at each of its stops.
+    for k in 0..=6 {
+        let env =
+            pencil_core::eval::frame_env(&figure, &level_curve_at(&[("k", k as f64)])).unwrap();
+        assert_eq!(env.get("now.x"), env.get(&format!("v_{k}.x")), "k = {k}");
+        assert_eq!(env.get("now.y"), env.get(&format!("v_{k}.y")), "k = {k}");
+    }
+}
+
+#[test]
+fn newton_steps_button_takes_the_sequences_next_step() {
+    use pencil_core::frame::act;
+    let figure = newton_steps();
+    let value =
+        |values: &[(String, f64)], name: &str| values.iter().find(|(n, _)| n == name).unwrap().1;
+    let named = |name: &str| {
+        figure
+            .scene
+            .actions
+            .iter()
+            .position(|a| a.id == name)
+            .unwrap()
+    };
+    // Each press moves the start one of Newton's steps, so n presses stand where the nth term was.
+    let first = pencil_core::eval::frame_env(&figure, &level_curve_at(&[])).unwrap();
+    let mut at = [2.7, 2.1];
+    for n in 1..=6 {
+        let pressed = act(
+            &figure,
+            &level_curve_at(&[("a", at[0]), ("b", at[1])]),
+            named("step"),
+        )
+        .unwrap();
+        let want = newton_step(at);
+        at = [value(&pressed, "a"), value(&pressed, "b")];
+        assert!(
+            (at[0] - want[0]).abs() < 1e-12 && (at[1] - want[1]).abs() < 1e-12,
+            "press {n}"
+        );
+        assert!(
+            (at[0] - first.get(&format!("v_{n}.x")).unwrap()).abs() < 1e-9,
+            "press {n}"
+        );
+        assert!(
+            (at[1] - first.get(&format!("v_{n}.y")).unwrap()).abs() < 1e-9,
+            "press {n}"
+        );
+    }
+    // The way back is to where the figure starts.
+    let pressed = act(
+        &figure,
+        &level_curve_at(&[("a", at[0]), ("b", at[1])]),
+        named("back"),
+    )
+    .unwrap();
+    assert_eq!((value(&pressed, "a"), value(&pressed, "b")), (2.7, 2.1));
+    // A step that would leave the window stops at the params' ranges.
+    let pressed = act(
+        &figure,
+        &level_curve_at(&[("a", 0.31), ("b", 0.3)]),
+        named("step"),
+    )
+    .unwrap();
+    let want = newton_step([0.31, 0.3]);
+    assert!(want[0].abs() > 3.0 && want[1].abs() > 2.4, "{want:?}");
+    assert_eq!(value(&pressed, "a"), 3.0_f64.copysign(want[0]));
+    assert_eq!(value(&pressed, "b"), 2.4_f64.copysign(want[1]));
+    // On y = x there's no step, and the start stays.
+    let pressed = act(
+        &figure,
+        &level_curve_at(&[("a", 1.5), ("b", 1.5)]),
+        named("step"),
+    )
+    .unwrap();
+    assert_eq!((value(&pressed, "a"), value(&pressed, "b")), (1.5, 1.5));
+}

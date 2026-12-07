@@ -750,7 +750,7 @@ pub fn drag_value(
         "pointer.y",
         view.y[1] - py / height as f64 * (view.y[1] - view.y[0]),
     );
-    set_through(figure, inputs, handle, &env)
+    set_through(figure, inputs, &handle.sets, &env)
 }
 
 /// How far the view is turned this frame, its yaw and pitch, which is where a drag of it starts
@@ -816,7 +816,7 @@ pub fn turn_value(
         }
     }
     Ok(Turned {
-        values: set_through(figure, inputs, handle, &env)?,
+        values: set_through(figure, inputs, &handle.sets, &env)?,
         stopped,
     })
 }
@@ -855,16 +855,22 @@ fn turn_nudge(
 fn set_through(
     figure: &Figure,
     inputs: &Inputs,
-    handle: &crate::ir::Handle,
+    sets: &[(String, Expr)],
     env: &Env,
 ) -> Result<Vec<(String, f64)>, Error> {
-    let raw = handle
-        .sets
+    let raw = sets
         .iter()
         .map(|(name, inverse)| {
             let value = match eval::real(inverse, env) {
+                // A value that isn't a number, as a step that divides by nothing gives, is no
+                // value to hold a param at.
+                Ok(value) if !value.is_finite() => match env.get(name) {
+                    Some(value) => value,
+                    None => value,
+                },
                 Ok(value) => value,
-                // The pointer is somewhere this inverse has no answer, so its param stays put.
+                // The pointer is somewhere this inverse has no answer, or an action's next value
+                // doesn't exist from here, so its param stays put.
                 Err(e) if e.absent => match env.get(name) {
                     Some(value) => value,
                     None => return Err(e),
@@ -887,6 +893,14 @@ fn set_through(
             (name, value)
         })
         .collect())
+}
+
+/// What pressing an action sets: each of its params and its next value, every one worked out from
+/// the figure as it stands, so none reads another's new value. Each is then kept to its param's
+/// range and steps, as a handle's is.
+pub fn act(figure: &Figure, inputs: &Inputs, action: usize) -> Result<Vec<(String, f64)>, Error> {
+    let env = eval::frame_env(figure, inputs)?;
+    set_through(figure, inputs, &figure.scene.actions[action].sets, &env)
 }
 
 /// A readout: a label with no place, said beside the figure as text and not drawn in it. What it
@@ -2447,6 +2461,98 @@ mod tests {
         assert_eq!(key(0.0, 4.0), 0.5);
         assert_eq!(key(0.5, -4.0), 0.0);
         assert_eq!(key(2.0, 4.0), 2.0);
+    }
+
+    /// Newton's method on x² + y² = 4, x·y = 1, its step written out by Cramer's rule, with a
+    /// way back; and three actions that show what a press does with the values it works out.
+    const REFINED: &str = "param mu = 2 in -3..3\n\
+        param nu = 1 in -3..3\n\
+        param count = 0 in 0..5 step 1\n\
+        fn F(m, n) = m² + n² - 4\n\
+        fn G(m, n) = m·n - 1\n\
+        fn det(m, n) = 2·m² - 2·n²\n\
+        action refine \"one Newton step\" sets mu = mu - (F(mu, nu)·mu - 2·nu·G(mu, nu)) / det(mu, nu), nu = nu - (2·mu·G(mu, nu) - nu·F(mu, nu)) / det(mu, nu)\n\
+        action back \"start again\" sets mu = 2, nu = 1\n\
+        action swap sets mu = nu, nu = mu\n\
+        action far sets mu = mu + 10, count = count + 0.6\n\
+        action root sets mu = sqrt(mu - 5), nu = nu / 2\n";
+
+    #[test]
+    fn an_action_sets_its_params_from_the_figure_as_it_stands() {
+        let f = build(REFINED, &[]).unwrap();
+        let named = |name: &str| f.scene.actions.iter().position(|a| a.id == name).unwrap();
+        let press =
+            |name: &str, params: &[(&str, f64)]| act(&f, &held(params), named(name)).unwrap();
+        assert_eq!(
+            f.scene.actions[0].caption.as_deref(),
+            Some("one Newton step")
+        );
+        assert_eq!(f.scene.actions[2].caption, None);
+
+        // Six presses, beside Newton's method worked out here with its Jacobian inverted.
+        let (mut x, mut y) = (2.0_f64, 1.0_f64);
+        let mut at = vec![("mu", x), ("nu", y)];
+        for step in 0..6 {
+            let pressed = press("refine", &at);
+            let (f0, g0) = (x * x + y * y - 4.0, x * y - 1.0);
+            // The Jacobian is [[2x, 2y], [y, x]], and its inverse is [[x, −2y], [−y, 2x]] / det.
+            let det = 2.0 * x * x - 2.0 * y * y;
+            (x, y) = (
+                x - (x * f0 - 2.0 * y * g0) / det,
+                y - (-y * f0 + 2.0 * x * g0) / det,
+            );
+            assert!((value(&pressed, "mu") - x).abs() < 1e-12, "step {step}");
+            assert!((value(&pressed, "nu") - y).abs() < 1e-12, "step {step}");
+            at = vec![("mu", x), ("nu", y)];
+        }
+        // Where it settles solves both equations.
+        assert!((x * x + y * y - 4.0).abs() < 1e-12 && (x * y - 1.0).abs() < 1e-12);
+
+        // The way back, wherever it stands.
+        let pressed = press("back", &at);
+        assert_eq!((value(&pressed, "mu"), value(&pressed, "nu")), (2.0, 1.0));
+        // Each value reads the figure before the press, so two params can change places.
+        let pressed = press("swap", &[("mu", 0.5), ("nu", -1.5)]);
+        assert_eq!((value(&pressed, "mu"), value(&pressed, "nu")), (-1.5, 0.5));
+        // A value past a param's range stops at its end, and one off its steps takes the nearest.
+        let pressed = press("far", &[("mu", 1.0), ("count", 2.0)]);
+        assert_eq!(
+            (value(&pressed, "mu"), value(&pressed, "count")),
+            (3.0, 3.0)
+        );
+        // A next value that isn't a number leaves its param where it is, and sets the others.
+        let pressed = press("root", &[("mu", 1.0), ("nu", 1.0)]);
+        assert_eq!((value(&pressed, "mu"), value(&pressed, "nu")), (1.0, 0.5));
+        // On the line where the Jacobian has no inverse there's no step to take.
+        let pressed = press("refine", &[("mu", 1.0), ("nu", 1.0)]);
+        assert_eq!((value(&pressed, "mu"), value(&pressed, "nu")), (1.0, 1.0));
+    }
+
+    #[test]
+    fn an_action_that_cannot_be_pressed_says_why() {
+        for (doc, says) in [
+            (
+                "let a = 1\naction go sets a = a + 1",
+                "`action go` sets `a`, which isn't a param: only a `param` can be set",
+            ),
+            (
+                "param a = 1 in 0..2\naction go sets a = 1, a = 2",
+                "`action go` sets `a` twice",
+            ),
+            (
+                "param a = 1 in 0..2\naction go sets a = 1\naction go sets a = 2",
+                "`action go` is written on line 2 already",
+            ),
+            (
+                "param a = 1 in 0..2\naction go sets a = b",
+                "unknown name `b`",
+            ),
+            ("param a = 1 in 0..2\naction go sets a = (1, 2)", "number"),
+            ("param a = 1 in 0..2\naction go a = 1", "sets"),
+        ] {
+            let err = build(doc, &[]).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {err}");
+        }
     }
 
     #[test]

@@ -483,6 +483,21 @@ impl Composition {
         }
     }
 
+    /// Every action, once each, as the first panel that has it and which of that panel's it is.
+    pub fn actions(&self) -> Vec<(usize, usize)> {
+        let mut seen: Vec<&str> = Vec::new();
+        let mut out = Vec::new();
+        for (panel, p) in self.panels.iter().enumerate() {
+            for (k, action) in p.figure.scene.actions.iter().enumerate() {
+                if !seen.contains(&action.id.as_str()) {
+                    seen.push(&action.id);
+                    out.push((panel, k));
+                }
+            }
+        }
+        out
+    }
+
     /// What a page needs to know about the figure to lay out around it, before it draws or
     /// without it drawing at all: its shape, its clock, its params and beats, and its colors.
     pub fn info(&self) -> serde_json::Value {
@@ -543,6 +558,16 @@ impl Composition {
                         handle["view"] = serde_json::json!(true);
                     }
                     handle
+                })
+            }).collect::<Vec<_>>(),
+            // Each button a reader can press, in the order written: what it says, and the params
+            // it sets. One written outside every panel is every panel's, and is here once.
+            "actions": self.actions().into_iter().map(|(panel, action)| {
+                let a = &self.panels[panel].figure.scene.actions[action];
+                serde_json::json!({
+                    "id": a.id,
+                    "caption": a.caption.as_deref().unwrap_or(&a.id),
+                    "params": a.sets.iter().map(|(param, _)| param).collect::<Vec<_>>(),
                 })
             }).collect::<Vec<_>>(),
             "poster": {

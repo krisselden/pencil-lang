@@ -58,6 +58,7 @@ const FIGURES = [
   ['022 power views', 'corpus/022-power-views/power-views.pen', [['power-views', [THEME, 'corpus/022-power-views/plain.style']]]],
   ['023 zoom loop', 'corpus/023-zoom-loop/zoom-loop.pen', [['zoom-loop', [THEME, 'corpus/023-zoom-loop/plain.style']]]],
   ['024 level curve', 'corpus/024-level-curve/level-curve.pen', [['level-curve', [THEME, 'corpus/024-level-curve/plain.style']]]],
+  ['025 newton steps', 'corpus/025-newton-steps/newton-steps.pen', [['newton-steps', [THEME, 'corpus/025-newton-steps/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {
@@ -679,10 +680,10 @@ function paintErrors() {
 /** Builds the controls for what's loaded. A figure that never reads time gets no clock. Each
  * param's control is the one a page gets, a slider, radios, a select or a checkbox, and says what a
  * page's says, its caption or its name, with its name beside it when the two differ, since here
- * the reader is writing the figure. The readouts, each a label with no place, follow, each in a box
+ * the reader is writing the figure. Each action is a button after them. The readouts, each a label with no place, follow, each in a box
  * as big as the most it says, so a value changing moves nothing. */
 function paintControls() {
-  const { size, params: declared, beats = [], usesTime, readouts = [] } = info();
+  const { size, params: declared, beats = [], usesTime, readouts = [], actions = [] } = info();
   // Its shape, which the page's styles keep it to the window's height with.
   figure.style.setProperty('--shape', String(size[0] / size[1]));
   $('clock').hidden = !usesTime;
@@ -693,7 +694,7 @@ function paintControls() {
   // figure that drew, doesn't take one from under a finger that's dragging it, or take its focus.
   const same =
     JSON.stringify(declared.map(({ id, min, max, step, choice, caption, control }) => [id, min, max, step, choice, caption, control])) +
-    beats.length + JSON.stringify(readouts.map((r) => r.id));
+    beats.length + JSON.stringify(readouts.map((r) => r.id)) + JSON.stringify(actions);
   if (params.dataset.same === same && params.childElementCount) return paintPlay();
   params.dataset.same = same;
   params.replaceChildren();
@@ -749,6 +750,19 @@ function paintControls() {
     const out = document.createElement('output');
     out.dataset.says = kind === 'slider' && saysValue(param) ? 'value' : '';
     params.append(label, input, out);
+  }
+  // Each action is a button, as on a page, with its name beside what it says when they differ.
+  if (actions.length) {
+    const row = document.createElement('div');
+    row.className = 'row actions';
+    for (const action of actions) {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: action.caption });
+      button.dataset.action = action.id;
+      if (action.caption !== action.id) button.title = action.id;
+      button.addEventListener('click', () => figure.act(action.id));
+      row.append(button);
+    }
+    params.append(row);
   }
   // Each readout's room, which the core works out from the moments a reader can reach.
   let room = [];

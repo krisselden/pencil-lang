@@ -51,6 +51,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `param axis in {ω, 1, 1 + ω}` | A param that's one of these values, the first unless `= 1` names another as written. They can be any one kind, and numbers go with points as points on the real axis. The name is the chosen value, so the math can use it directly: `imag(conj(axis)·P)` is the cross product with whichever direction was chosen. The param a reader sets is `axis.index`, which option it is, from 0, and a page labels each option with its text, or with its name: in `{"p = 0": 2·π / q, "q = 2p": …}` a page shows the names and the math gets the values, and `= "q = 2p"` starts there. |
 | `param q "arms" = 8 in 3..16 step 1` | A caption, after the name, as a beat's is: what the param's control on a page says, in words. A choice takes one the same way, `param along "direction" in {1, i, 1 + i}`. Without one, a control says the param's name (see Controls and readouts). |
 | `solve (x, y) from 0, 1: f(x, y) = 0, g(x, y) = 2` | Unknowns defined by equations (see below). |
+| `sequence x_0 = 3, x_{n+1} = next(x_n) for n in 0..5` | A recurrence: each term from the ones before it (see Sequences). |
 | `bind a = expr` | What drives a param when no reader has taken it over. A param with a binding has two drivers, the binding and the reader, and the reader's last action picks. Setting it, with a drag, a key, a control or a page's `hold`, takes it over. Setting a param its binding reads, directly, through other bindings, a choice's options or a range, hands it back: in `bind theta = case`, where the case's options read `q`, setting `q` or the case brings θ back to its binding. Params set together, as in the element's `params="q: 8; theta: 1"`, keep each other. Time is the same: setting it, or playing, hands back what it drives. A page reads which params each binding reads in `info.params` (`reads`), and needs no script of its own for this. |
 | `beat "caption" tag t { … }` | A discrete step of a construction (see below). |
 | `beat spin "caption" for 2 show P drop c focus P, .arms` | One move of a figure's story (see below). A named one can leave `for 2` out, and takes a second. |
@@ -83,6 +84,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `expression e by step { … }` | The same, with a number saying which state it's in. |
 | `handle P sets a = expr` | Dragging `P` sets param `a` to `expr`, the inverse from the pointer to the param, written out. `expr` can use `pointer.x` and `pointer.y`, and `pointer` by itself is the pointer's point, so `abs(pointer)` is its distance from the origin and `real(ln(pointer))` the log of that. `a` takes the value within its range and step, which is what constrains the drag. Dragging, or the keys on the handle, take `a` over from its binding, until a param that binding reads is set (see `bind`). The handle is `a`'s control: the site's controls give a param a handle sets no slider. |
 | `handle z sets a = expr, b = expr` | A point dragged in two dimensions: dragging `z` sets two params, each to its own expression, which can use the pointer as above. For `let z = a + b·i` it's `a = pointer.x, b = pointer.y`, and for a point on a lattice, `z = a + b·ω`, the two expressions turn the pointer into its coefficients: `a = pointer.x - pointer.y·real(ω)/imag(ω), b = pointer.y/imag(ω)`. Both are worked out from the same pointer and the params as they were, then each param takes its value within its own range and step, so at the end of one range that param stops and the other goes on. One drag sets both, so they don't hand each other back. Arrow keys move the point on the page through the same expressions, and Home, End, Page Up and Page Down are long moves left, right, up and down. A key's move stays within 45° of its way, going on to a param's next step if it has to, so on a slanted lattice Up is never mostly Left, and a key with no such move, as along the edge of a range, does nothing. Two at most, each a `param`, each named once. A mark has one handle: a second on the same mark is an error, since a drag takes one, so a point dragged in two dimensions is one handle setting both. The check goes by name, so two names for one point, `let w = z` with `dot z, w`, can each have a handle, and a drag takes the nearer, or the later where they're the same point. |
+| `action refine "one step" sets a = expr, b = expr` | A button: pressing it sets each param to its expression, all of them read from the figure as it stands before the press (see Actions). |
 | `handle view sets turn = pointer.yaw, tilt = pointer.pitch` | The view's own handle: a drag anywhere in the panel that isn't on a mark's handle turns the view (see Points in space). Its inverses read `pointer.yaw` and `pointer.pitch`, the turn the drag asks for, and not where the pointer is. A figure that names a value `view` keeps the name, and `handle view` is then that mark's. |
 | `style selector { … }` | A style rule (see below). |
 | `tag a, b` | After a statement, tags the marks it made. |
@@ -173,7 +175,7 @@ went into it (`sources`), so a build knows when to make it again. The poster is 
 ### Controls and readouts
 
 A page can show a figure's controls beside it: a play button and time, beat stepping, a control for each param a handle
-doesn't set, and the readouts. Their words are the document's, written where they belong, and a sheet says how much of them
+doesn't set, a button for each action (see Actions), and the readouts. Their words are the document's, written where they belong, and a sheet says how much of them
 to say, as it does for a label.
 
 **A param's caption is what its control says:** `param q "arms" = 8 in 3..16 step 1`, after the name, where a beat writes
@@ -297,6 +299,65 @@ It runs Newton's method each frame, using exact symbolic derivatives, on as many
 - **No answer means absent.** A system that doesn't settle on a solution, within 50 steps and 1e-9, is absent, so whatever
   depends on it isn't drawn, and `exists` can ask.
 - **The unknowns can't use functions Pencil can't differentiate.** That's a compile error, and it names the function.
+
+### Sequences
+
+`sequence` writes a recurrence as mathematics does: the first terms by their numbers, and a rule for the rest from the
+ones before.
+
+```
+fn next(x) = x - f(x) / slope(x)
+sequence x_0 = 3, x_{n+1} = next(x_n) for n in 0..5
+```
+
+That's `x_0` to `x_6`, each a value like any `let`: `x_3` is the third step, for a dot, a label's `{x_3}` or another
+expression. Inside the statement `n` is the index, a name subscripted by it is the term there, `x_n`, and a subscript in
+braces is an index worked out from it, `x_{n+1}` or `x_{n-1}`.
+
+- **A rule can read more than one term back, and the index itself:** `sequence F_0 = 0, F_1 = 1, F_{n+2} = F_{n+1} + F_n
+  for n in 0..8`, or `sequence t_0 = 0, t_n = t_{n-1} + n for n in 1..10`.
+- **One statement can hold sequences that read each other:** `sequence a_0 = 1, g_0 = 2, a_{n+1} = (a_n + g_n) / 2,
+  g_{n+1} = sqrt(a_n·g_n) for n in 0..4`. A term can be a point, and `v_n.x` is its part.
+- **How many terms there are is written,** in `for n in 0..5`, whose ends are whole numbers and constants (see
+  Constants). A figure compiles to code with no loops, so it can't run until something settles: that's `solve`, which
+  gives the answer and says nothing of the steps it took. Terms count from 0, each is defined once, and none is skipped.
+- **A term by an index that changes** is `x_k`, where `k` is a param, a `let` or a collection's variable, or `x_{k+1}`
+  for one worked out: `let now = x_k` with `param k = 0 in 0..6 step 1` is a slider through the steps, and `dots steps =
+  (j, x_j) for j in 0..6` draws them all. It's the term at the nearest whole number, and past either end there's no
+  term, so the value doesn't exist (see When a value doesn't exist). An index that's a number has to be one of the
+  sequence's, or it's an error that says which it has.
+- **Each term reads the one before by name,** so a step is in the compiled figure once for each term, and not once
+  for each term after it, as nested calls of a `fn` would be.
+
+It isn't only for Newton's method. Bisection, a continued fraction and the logistic map are the same statement.
+
+### Actions
+
+An action is a button. Pressing it sets params, each to an expression of the figure as it stands:
+
+```
+param a = 2.7 in -3..3
+param b = 2.1 in -2.4..2.4
+sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..5
+action step "one step" sets a = v_1.x, b = v_1.y
+action back "start again" sets a = 2.7, b = 2.1
+```
+
+- **It only sets params.** Params are a figure's state, and everything else is worked out from them, after a press as
+  before it. It sets as many as it names.
+- **Every expression reads the figure before the press,** so none sees another's new value: `action swap sets a = b,
+  b = a` changes them over.
+- **A value is kept to its param's range and steps,** as a handle's is. One that isn't a number, as a step that divides
+  by nothing gives, leaves its param where it is, and the others are still set.
+- **Its caption is what its button says,** written after its name as a param's is. Without one it says its name.
+- **It's the one input whose result depends on the value before it.** A drag sets a param from where the pointer is,
+  and a press sets `a` from `a`. So time can't press one, and a video of the same figure reads the steps as a
+  sequence: after n presses from a start, the figure stands at the sequence's nth term. And there's no way back but
+  one the document writes, as `back` is above.
+
+On a page it's a button in the figure's controls, after the params' own, reached by Tab and pressed by Enter or Space.
+A page's own button marked `data-action="step"` presses it too, and so does the element's `act('step')`. Pressing it
+holds the params it sets, as a drag does, and the element says `input`.
 
 ### Collections
 
@@ -814,6 +875,7 @@ the difference. What that means for each thing that uses one:
 | A region's boundary | Hides the region: with a gap it doesn't enclose anything. |
 | `fit` | Skips it, and if nothing is left, uses the declared `x` and `y`. |
 | `handle` | Can't be grabbed. An inverse with no answer leaves its param where it is, and a handle's other param still moves. |
+| `action` | A next value with no answer leaves its param where it is, and the action's other params are still set. |
 | `paper` | A compile error: there has to be something to draw on. |
 | A curve's field | Has to name the value with `let` first: a field runs per pixel, and existence is decided per frame. |
 

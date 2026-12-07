@@ -64,11 +64,14 @@
 // page put in `<pencil-controls>` stays, as `<video controls>` does. A page with its own fills the `controls` slot
 // with inputs and outputs marked `data-param="q"` or `data-readout="ratio"`, and the element sets
 // their ranges, steps and values and follows them each frame (`wiring.js`), with or without the
-// attribute. `readouts` is what the readouts say this frame.
+// attribute. `readouts` is what the readouts say this frame. A figure's actions are buttons there
+// too: `act('refine')` presses one, which sets its params, each from the figure as it stands, and
+// a page's own button marked `data-action="refine"` does the same.
 // Events: `load` when a figure is compiled and its shaders are ready, `draw` after each frame
 // drawn, `resize` when its drawn size or its em changes (its `detail.em`, in CSS pixels), `input`
-// when a reader drags a param (its `detail.name` and `detail.value`, and `detail.values`, every
-// param that one move set, by name: two for a point dragged in two dimensions), `play` and `pause`,
+// when a reader drags a param or presses an action (its `detail.name` and `detail.value`, and
+// `detail.values`, every param that one move set, by name: two for a point dragged in two
+// dimensions, and as many as an action sets), `play` and `pause`,
 // `error` (its `detail.error`) when one can't load or draw, and `recover` when one that said
 // `error` because it lost its GPU draws again. An `error` for a new figure's shaders, which the GPU
 // couldn't make, has `detail.kept`: `true` when the figure before stays on screen, and `false` when
@@ -1187,6 +1190,18 @@ export class PencilFigure extends HTMLElement {
     if (!Number.isFinite(beat)) return;
     this.pause();
     this.beat = by > 0 ? Math.floor(beat + 1e-6) + by : Math.ceil(beat - 1e-6) + by;
+  }
+
+  /**
+   * Presses one of the figure's actions, by its name, as its button does: sets its params, each
+   * worked out from the figure as it stands, holds them, and says `input`. Returns the params it
+   * set, none for a name that isn't an action's or before the figure has loaded.
+   */
+  act(name) {
+    if (!this.#player) return [];
+    const names = [...this.#player.act(this.#time, String(name))];
+    this.#moved(names);
+    return names;
   }
 
   // ---- Params ----

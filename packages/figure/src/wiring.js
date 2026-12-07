@@ -12,11 +12,12 @@
 //   button[data-play]                   plays and pauses; input[type=range][data-time] and
 //                                       output[data-time] are the time
 //   button[data-step="1"], [data-step="-1"], output[data-beat], [data-captions]   beats
+//   button[data-action="refine"]        presses one of the figure's actions, by its name
 //
 // A choice's `data-param` is the name its value has, `along`, or its param, `along.index`.
 import { PHONE, paramNamed, valueText, timeText, beatAt, steps, readoutHtml } from './controls.js';
 
-const ATTRIBUTES = ['data-play', 'data-time', 'data-step', 'data-param', 'data-readout'];
+const ATTRIBUTES = ['data-play', 'data-time', 'data-step', 'data-action', 'data-param', 'data-readout'];
 
 /** What a control is, as a selector that finds the same control in controls written again: its
  * `id`, or what it's marked as being for, or the menu's button. None for anything else. */
@@ -250,7 +251,7 @@ export class Wiring {
   enable() {
     for (const root of this.#roots) {
       // Only what's marked as the figure's: a page's other controls are the page's.
-      for (const control of root.querySelectorAll('[data-param], [data-time], [data-play], [data-step]')) {
+      for (const control of root.querySelectorAll('[data-param], [data-time], [data-play], [data-step], [data-action]')) {
         if ('disabled' in control) control.disabled = false;
       }
       // And the defaults' menu button, which a build writes disabled with the rest.
@@ -301,6 +302,7 @@ export class Wiring {
     const figure = this.#figure;
     if (button.matches('[data-play]')) figure.paused ? figure.play() : figure.pause();
     else if (button.dataset.step) figure.step(Number(button.dataset.step));
+    else if (button.dataset.action) figure.act(button.dataset.action);
   }
 
   /** Says Play or Pause. A button with a word for each shows the one that applies. */

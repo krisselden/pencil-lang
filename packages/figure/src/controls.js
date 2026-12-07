@@ -12,7 +12,8 @@
 // splits a figure's params: it keeps one only when it's the figure's only one. Its row, too, goes
 // behind the menu if it doesn't fit (the element checks), so nothing in the bar is ever cut off.
 //
-// Every control is marked with what it sets (`data-param`, `data-time`, `data-play`, `data-step`),
+// Every control is marked with what it sets (`data-param`, `data-time`, `data-play`, `data-step`,
+// and `data-action` for a button that presses one of the figure's actions),
 // and each output with what it shows (`data-param`, `data-time`, `data-beat`, `data-readout`), as a
 // page's own controls are. The element wires them the same way either way.
 import { FAMILY } from './labels.js';
@@ -69,9 +70,15 @@ export const steps = (info) => (info.beats?.length ?? 0) > 0 && info.params.some
 /** The params that get a control: each one a handle doesn't set, and not `beat` when it's stepped. */
 export const controlled = (info) => info.params.filter((p) => !(p.id === 'beat' && steps(info)) && !handled(info, p));
 
-/** Whether a figure has anything for its controls to show: time, beats, a param, or a readout. */
+/** Whether a figure has anything for its controls to show: time, beats, a param, an action, or a
+ * readout. */
 export const hasControls = (info) =>
-  !!info && (info.usesTime || steps(info) || controlled(info).length > 0 || (info.readouts?.length ?? 0) > 0);
+  !!info &&
+  (info.usesTime ||
+    steps(info) ||
+    controlled(info).length > 0 ||
+    (info.actions?.length ?? 0) > 0 ||
+    (info.readouts?.length ?? 0) > 0);
 
 /** The param a control or an output is for: `data-param` names it, or for a choice, its value. */
 export const paramNamed = (info, name) => info?.params.find((p) => p.id === name || p.choice?.of === name);
@@ -143,6 +150,8 @@ export function shape(info) {
     timed(info),
     info.params.map((p) => [p.id, p.min, p.max, p.step, p.choice, handled(info, p), p.caption, p.control]),
     (info.readouts ?? []).map((r) => r.id),
+    // Only when it has some, so a figure with none has the shape it had.
+    ...(info.actions?.length ? [info.actions.map((a) => [a.id, a.caption])] : []),
   ]);
   let hash = 5381;
   for (let i = 0; i < text.length; i++) hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
@@ -217,6 +226,8 @@ export const CONTROLS_CSS = `
 /* The readouts come after the controls, though a phone's bar can hold them, and what a page put in
    after them. */
 .row.readouts { order: 1; }
+/* Room under the buttons for a focus ring, which what follows the figure would paint over. */
+.row.actions { gap: 0.5rem; padding-bottom: 4px; }
 slot { display: contents; }
 ::slotted(*) { grid-column: 1 / -1; order: 2; }
 fieldset.row { min-inline-size: 0; }
@@ -272,8 +283,8 @@ input[type='range']:focus-visible { outline-offset: 1px; }
 }
 `;
 
-/** The rows, in order: time, beats, each param's control, then the readouts, each as `{ kind, html }`,
- * its kind `time`, `beats`, `param` or `readouts`. */
+/** The rows, in order: time, beats, each param's control, the actions' buttons, then the readouts,
+ * each as `{ kind, html }`, its kind `time`, `beats`, `param`, `actions` or `readouts`. */
 function rows({ info, moment, paused, disabled }) {
   const { params = [], beats = [], usesTime } = info;
   const { time = 0, values = {}, ranges = {}, readouts = [] } = moment ?? {};
@@ -382,6 +393,15 @@ function rows({ info, moment, paused, disabled }) {
     // Three cells, always, so every row keeps to the grid's columns.
     const said = label ? `<label${attrs({ for: id, part: 'label', class: 'param' })}>${label}</label>` : '<span></span>';
     out.push({ kind: 'param', html: `<div class="row param" part="row param">${said}${input}${out_ || '<span></span>'}</div>` });
+  }
+
+  // Each action is a button, in the order written, in one row after what they set.
+  const actions = info.actions ?? [];
+  if (actions.length) {
+    const buttons = actions
+      .map((action) => `<button${attrs({ type: 'button', part: 'button action', 'data-action': action.id, disabled })}>${escape(action.caption ?? action.id)}</button>`)
+      .join('');
+    out.push({ kind: 'actions', html: `<div class="row actions" part="row actions">${buttons}</div>` });
   }
 
   const said = info.readouts ?? [];

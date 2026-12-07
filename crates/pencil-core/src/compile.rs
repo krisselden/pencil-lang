@@ -228,6 +228,8 @@ struct Lowerer {
     duration: Length,
     /// The params a `bind` drives, for an error that says why one isn't constant.
     bound: HashSet<String>,
+    /// Each sequence's first and last index, for a term read by an index.
+    sequences: HashMap<String, (i64, i64)>,
 }
 
 /// The name an expression reads the figure's `duration` by, unless the figure takes the name.
@@ -719,6 +721,13 @@ impl Lowerer {
                     || CONSTANTS.contains(&s.as_str())
                 {
                     Val::Scalar(e.clone())
+                } else if let Some((stem, index, property)) = self.indexed(s, locals) {
+                    // `v_k`: the sequence's term at `k`.
+                    let index = match index.parse::<f64>() {
+                        Ok(number) => num(number),
+                        Err(_) => Expr::sym(index),
+                    };
+                    return self.term(stem, &index, property, locals, depth);
                 } else if let Some(constant) = written_constant(s) {
                     // Anything named `i` comes first, so a loop can still count with it.
                     match constant {
@@ -774,6 +783,17 @@ impl Lowerer {
                 if head == PUSHED {
                     return self.pushed(args, locals, depth);
                 }
+                if head == crate::parse::TERM {
+                    return match args.as_slice() {
+                        [Expr::Sym(stem), index] => self.term(stem, index, None, locals, depth),
+                        [Expr::Sym(stem), index, Expr::Sym(property)] => {
+                            self.term(stem, index, Some(property), locals, depth)
+                        }
+                        _ => Err(Error::new(
+                            "a term is a sequence's name and an index, as `v_{n+1}`",
+                        )),
+                    };
+                }
                 let mut low = Vec::with_capacity(args.len());
                 for a in args {
                     low.push(self.lower(a, locals, depth + 1)?);
@@ -792,6 +812,110 @@ impl Lowerer {
                 self.builtin(head, low)?
             }
         })
+    }
+
+    /// A name that reads a sequence's term by an index that's a name: `v_k`, or `v_k.x`, where
+    /// `v` is a sequence and `k` is a value here. A term by its number, `v_3`, is a `let` and
+    /// never gets this far unless the sequence has none there.
+    fn indexed<'a>(
+        &self,
+        s: &'a str,
+        locals: &Locals,
+    ) -> Option<(&'a str, &'a str, Option<&'a str>)> {
+        let (name, property) = match s.split_once('.') {
+            Some((name, property)) => (name, Some(property)),
+            None => (s, None),
+        };
+        let (stem, index) = name.rsplit_once('_')?;
+        let known = self.sequences.contains_key(stem)
+            && (index.parse::<i64>().is_ok() || self.is_value(index, locals));
+        known.then_some((stem, index, property))
+    }
+
+    /// A sequence's term at an index. An index that's a number is that term's `let`. One that
+    /// isn't known until the figure runs picks among all the terms, as a choice param picks its
+    /// option: the nearest whole number's, and no value past either end.
+    fn term(
+        &self,
+        stem: &str,
+        index: &Expr,
+        property: Option<&str>,
+        locals: &Locals,
+        depth: usize,
+    ) -> Result<Val, Error> {
+        let Some(&(first, last)) = self.sequences.get(stem) else {
+            return Err(Error::new(format!(
+                "`{stem}` isn't a sequence, so it has no term at an index. A sequence is written `sequence {stem}_0 = …, {stem}_{{n+1}} = … for n in 0..5`"
+            )));
+        };
+        let part = |value: Val| -> Result<Val, Error> {
+            let Some(property) = property else {
+                return Ok(value);
+            };
+            let mut inner = Locals::new();
+            inner.insert("term#".to_string(), value);
+            self.lower(&Expr::sym(format!("term#.{property}")), &inner, depth + 1)
+        };
+        let at = |i: i64| self.lower(&Expr::sym(format!("{stem}_{i}")), &Locals::new(), depth + 1);
+        let has = || format!("`{stem}` has terms {first} to {last}");
+        if let Ok(i) = constant(index, "an index") {
+            if i.fract() != 0.0 {
+                return Err(Error::new(format!(
+                    "{}, and an index is a whole number, not {i}",
+                    has()
+                )));
+            }
+            if (i as i64) < first || (i as i64) > last {
+                return Err(Error::new(format!("{}, and none at {i}", has())));
+            }
+            return part(at(i as i64)?);
+        }
+        let Val::Scalar(which) = self.lower(index, locals, depth + 1)? else {
+            return Err(Error::new(format!("{}, and an index is a number", has())));
+        };
+        let mut values = Vec::new();
+        for i in first..=last {
+            values.push(at(i)?);
+        }
+        if values.iter().any(|v| matches!(v, Val::Point(..))) {
+            for v in &mut values {
+                if let Val::Scalar(x) = v {
+                    *v = Val::Point(x.clone(), num(0.0));
+                }
+            }
+        }
+        if let Some(other) = values.iter().find(|v| !v.same_kind(&values[0])) {
+            return Err(Error::new(format!(
+                "`{stem}`'s terms are {} and {}, and to read one by an index they have to be of one kind",
+                values[0].kind(),
+                other.kind()
+            )));
+        }
+        let mut fields = values[0].fields();
+        for (k, value) in values.iter().enumerate().skip(1) {
+            // From term k on, it's that one's.
+            let reached = sub(which.clone(), num(first as f64 + k as f64 - 0.5));
+            fields = fields
+                .into_iter()
+                .zip(value.fields())
+                .map(|(before, here)| {
+                    Expr::app("IfNonnegative", vec![reached.clone(), here, before])
+                })
+                .collect();
+        }
+        // Past either end there's no term, so there's no value.
+        let inside = Expr::app(
+            "Multiply",
+            vec![
+                sub(which.clone(), num(first as f64 - 0.5)),
+                sub(num(last as f64 + 0.5), which),
+            ],
+        );
+        let fields = fields
+            .into_iter()
+            .map(|field| Expr::app("Where", vec![inside.clone(), field]))
+            .collect();
+        part(values[0].with_fields(fields))
     }
 
     /// Where a direction at a point goes through a map: the derivative of `map(at + s·direction)`
@@ -2285,6 +2409,7 @@ fn prefixed(items: &[Item], prefix: &str, out: &mut Vec<Item>, line: usize) -> R
             | Item::Arrow { name, .. }
             | Item::Label { name, .. }
             | Item::ArcSegment { name, .. }
+            | Item::Sequence { name, .. }
             | Item::Many { name, .. } => vec![name],
             Item::Solve { unknowns, .. } => unknowns.iter().collect(),
             _ => Vec::new(),
@@ -2547,6 +2672,20 @@ fn renamed_items(
                 )
             }
             tags @ Item::Tag(_) => (tags, None),
+            Item::Sequence {
+                name,
+                first,
+                last,
+                line,
+            } => (
+                Item::Sequence {
+                    name: renamed(&name),
+                    first,
+                    last,
+                    line,
+                },
+                None,
+            ),
             _ => {
                 return Err(Error::at(
                     line,
@@ -2580,6 +2719,7 @@ fn through(items: Vec<Item>, map: &str) -> Result<Vec<Item>, Error> {
             Item::Let { .. }
             | Item::Fn { .. }
             | Item::Solve { .. }
+            | Item::Sequence { .. }
             | Item::Tag(_)
             | Item::Text { .. } => out.push(item),
             Item::Curve {
@@ -2962,6 +3102,10 @@ fn needs(item: &Item) -> Vec<String> {
     let mut own: Vec<&str> = Vec::new();
     match item {
         Item::Let { expr, .. } | Item::Bind { expr, .. } => refers(expr, &mut out),
+        // Its terms, so whatever reads one by an index comes after all of them.
+        Item::Sequence {
+            name, first, last, ..
+        } => out.extend((*first..=*last).map(|i| format!("{name}_{i}"))),
         Item::Fn { params, body, .. } => {
             refers(body, &mut out);
             own.extend(params.iter().map(String::as_str));
@@ -3070,7 +3214,7 @@ fn needs(item: &Item) -> Vec<String> {
                     .filter_map(|f| f.when.as_ref().map(|(c, _)| c.clone())),
             );
         }
-        Item::Handle { sets, .. } => {
+        Item::Handle { sets, .. } | Item::Action { sets, .. } => {
             for set in sets {
                 out.push(set.param.clone());
                 refers(&set.inverse, &mut out);
@@ -3170,6 +3314,30 @@ fn in_order(items: Vec<Item>) -> Result<Vec<Item>, Error> {
     {
         definer.insert(DURATION.to_string(), i);
         added = Some(i);
+    }
+    // A term read by an index, `v_k` or `v_{k+1}`, needs its sequence, which needs every term.
+    let sequences: Vec<(usize, &str)> = items
+        .iter()
+        .enumerate()
+        .filter_map(|(i, item)| match item {
+            Item::Sequence { name, .. } => Some((i, name.as_str())),
+            _ => None,
+        })
+        .collect();
+    if !sequences.is_empty() {
+        for item in &items {
+            for need in needs(item) {
+                // A term by its number is its own `let`, or there's none.
+                let stem = match need.rsplit_once('_') {
+                    Some((_, index)) if index.parse::<i64>().is_ok() => continue,
+                    Some((stem, _)) => stem,
+                    None => need.as_str(),
+                };
+                if let Some((i, _)) = sequences.iter().find(|(_, name)| *name == stem) {
+                    definer.entry(need).or_insert(*i);
+                }
+            }
+        }
     }
     if definer.is_empty() {
         return Ok(items);
@@ -3307,6 +3475,7 @@ fn line_of(item: &Item) -> usize {
         | Item::Param { line, .. }
         | Item::Choice { line, .. }
         | Item::Solve { line, .. }
+        | Item::Sequence { line, .. }
         | Item::Duration { line, .. }
         | Item::Bind { line, .. }
         | Item::Poster { line, .. }
@@ -3325,6 +3494,7 @@ fn line_of(item: &Item) -> usize {
         | Item::Expression { line, .. }
         | Item::Arrow { line, .. }
         | Item::Handle { line, .. }
+        | Item::Action { line, .. }
         | Item::Viewport { line, .. } => *line,
         Item::Style(rule) => rule.line,
         // A beat or a pause on the way to another leaves the line to what read it: see
@@ -3756,6 +3926,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
         beats: Vec::new(),
         beat_lengths: Vec::new(),
         handles: Vec::new(),
+        actions: Vec::new(),
         spots: Vec::new(),
         expressions: Vec::new(),
         systems: Vec::new(),
@@ -3789,6 +3960,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
     let mut fit_names: Vec<String> = Vec::new();
     // Where each handle and each param it sets are written, checked once every param is known.
     let mut handle_lines: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
+    let mut action_lines: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
 
     macro_rules! mark {
         ($id:expr, $form:expr, $kind:expr) => {{
@@ -3817,6 +3989,11 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
     for (at, item) in items.iter().enumerate() {
         let marks_before = scene.marks.len();
         match item {
+            Item::Sequence {
+                name, first, last, ..
+            } => {
+                lowerer.sequences.insert(name.clone(), (*first, *last));
+            }
             Item::Tag(tags) => {
                 for mark in &mut scene.marks[last_marks.clone()] {
                     mark.tags.extend(tags.iter().cloned());
@@ -4952,6 +5129,41 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     view,
                 });
             }
+            Item::Action {
+                name,
+                caption,
+                sets,
+                line,
+            } => {
+                if let Some((_, (first, _))) = scene
+                    .actions
+                    .iter()
+                    .zip(&action_lines)
+                    .find(|(other, _)| other.id == *name)
+                {
+                    return Err(Error::at(
+                        *line,
+                        1,
+                        format!("`action {name}` is written on line {first} already"),
+                    ));
+                }
+                // Each next value reads the figure as it stands, so none sees another's.
+                let lowered = sets
+                    .iter()
+                    .map(|set| {
+                        let next = lowerer
+                            .scalar(&set.inverse, &none)
+                            .map_err(at_line(set.line))?;
+                        Ok((set.param.clone(), next))
+                    })
+                    .collect::<Result<Vec<_>, Error>>()?;
+                action_lines.push((*line, sets.iter().map(|s| (s.line, s.col)).collect()));
+                scene.actions.push(crate::ir::Action {
+                    id: name.clone(),
+                    caption: caption.clone(),
+                    sets: lowered,
+                });
+            }
             Item::Viewport {
                 x,
                 y,
@@ -5188,6 +5400,20 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     handle.mark
                 ),
             ));
+        }
+    }
+    for (action, (_, at)) in scene.actions.iter().zip(&action_lines) {
+        for ((param, _), (line, col)) in action.sets.iter().zip(at) {
+            if !scene.params.iter().any(|p| p.id == *param) {
+                return Err(Error::at(
+                    *line,
+                    *col,
+                    format!(
+                        "`action {}` sets `{param}`, which isn't a param: only a `param` can be set",
+                        action.id
+                    ),
+                ));
+            }
         }
     }
     // Whatever a mark came to be called or tagged, `control` is a param's control's.
@@ -7180,6 +7406,152 @@ mod tests {
         param tilt = 0.5 in 0.1..1.45
         let P = (1, 2, 3)
         dot P\n";
+
+    /// A scene's bindings with params held, as a reader holds them.
+    fn env_with(s: &Scene, params: &[(&str, f64)]) -> Env {
+        let mut inputs = crate::frame::Inputs::at(0.0);
+        inputs.params = params.iter().map(|(n, v)| (n.to_string(), *v)).collect();
+        eval::scene_env(s, &inputs, None).unwrap()
+    }
+
+    #[test]
+    fn a_sequence_is_a_value_for_each_term_from_the_ones_before() {
+        // Newton's method for √a, worked out here beside it.
+        let s = scene(
+            "param a = 2 in 1..9\n\
+             fn next(x) = x - (x² - a) / (2·x)\n\
+             sequence x_0 = 3, x_{n+1} = next(x_n) for n in 0..5\n\
+             let last = x_6",
+        )
+        .unwrap();
+        for a in [2.0, 7.0] {
+            let env = env_with(&s, &[("a", a)]);
+            let mut x: f64 = 3.0;
+            for n in 0..=6 {
+                assert!(
+                    near(env.get(&format!("x_{n}")).unwrap(), x),
+                    "x_{n} at a = {a}"
+                );
+                x -= (x * x - a) / (2.0 * x);
+            }
+            assert!((env.get("last").unwrap() - a.sqrt()).abs() < 1e-12);
+        }
+        // A term reads the one before by name, so a step is written into the figure once.
+        let x_3 = s.bindings.iter().find(|b| b.id == "x_3").unwrap();
+        let mut reads = Vec::new();
+        x_3.expr
+            .visit_syms(&mut |name| reads.push(name.to_string()));
+        assert!(
+            reads.iter().all(|name| name == "x_2" || name == "a"),
+            "{reads:?}"
+        );
+
+        // Two terms back, `n` itself in a term, and the index written the other way round.
+        let s = scene(
+            "sequence F_0 = 0, F_1 = 1, F_{n+2} = F_{n+1} + F_n for n in 0..8\n\
+             sequence t_0 = 0, t_n = t_{n-1} + n for n in 1..10\n\
+             let both = F_10 + t_10",
+        )
+        .unwrap();
+        let env = env_of(&s, 0.0);
+        assert_eq!(env.get("F_10"), Some(55.0));
+        assert_eq!(env.get("t_10"), Some(55.0));
+        assert_eq!(env.get("both"), Some(110.0));
+
+        // Two sequences that read each other, in one statement: the arithmetic-geometric mean.
+        let s = scene(
+            "sequence a_0 = 1, g_0 = 2, a_{n+1} = (a_n + g_n) / 2, g_{n+1} = sqrt(a_n·g_n) for n in 0..4",
+        )
+        .unwrap();
+        let env = env_of(&s, 0.0);
+        let (mut a, mut g) = (1.0_f64, 2.0_f64);
+        for _ in 0..5 {
+            (a, g) = ((a + g) / 2.0, (a * g).sqrt());
+        }
+        assert!(near(env.get("a_5").unwrap(), a) && near(env.get("g_5").unwrap(), g));
+        assert!((a - g).abs() < 1e-12);
+    }
+
+    #[test]
+    fn a_sequences_term_is_read_by_an_index_that_changes() {
+        let s = scene(
+            "param k = 2 in 0..9 step 1\n\
+             sequence v_0 = (1, 2), v_{n+1} = (v_n.y, v_n.x + v_n.y) for n in 0..3\n\
+             let now = v_k\n\
+             let across = v_k.x\n\
+             let after = v_{k+1}.y\n\
+             dots every = v_j for j in 0..4",
+        )
+        .unwrap();
+        // (1, 2), (2, 3), (3, 5), (5, 8), (8, 13)
+        let terms = [(1.0, 2.0), (2.0, 3.0), (3.0, 5.0), (5.0, 8.0), (8.0, 13.0)];
+        for (k, (x, y)) in terms.iter().enumerate() {
+            let env = env_with(&s, &[("k", k as f64)]);
+            assert_eq!(
+                (env.get("now.x"), env.get("now.y")),
+                (Some(*x), Some(*y)),
+                "k = {k}"
+            );
+            assert_eq!(env.get("across"), Some(*x));
+            // One past the last term there's no term, and so no value.
+            assert_eq!(env.get("after"), terms.get(k + 1).map(|t| t.1), "k = {k}");
+        }
+        let past = env_with(&s, &[("k", 7.0)]);
+        assert_eq!(past.get("now.x"), None);
+        // Between two whole numbers it's the nearer one's.
+        assert_eq!(env_with(&s, &[("k", 2.4)]).get("across"), Some(3.0));
+        assert_eq!(env_with(&s, &[("k", 2.6)]).get("across"), Some(5.0));
+    }
+
+    #[test]
+    fn a_sequence_that_cannot_be_written_out_says_why() {
+        for (doc, says) in [
+            (
+                "sequence x_0 = 1, x_{n+1} = 2·x_n",
+                "Say what the index counts over, as `for n in 0..5`",
+            ),
+            (
+                "sequence x_0 = 1, x_1 = 2, x_{n+1} = 2·x_n for n in 0..3",
+                "`x_1` is defined twice",
+            ),
+            (
+                "sequence x_0 = 1, x_3 = 2",
+                "sequence `x` has terms 0 to 3, and none at 1",
+            ),
+            (
+                "sequence x_0 = 1, x_{n-1} = 2 for n in 0..3",
+                "a sequence's terms count from 0",
+            ),
+            (
+                "sequence x_0 = 1, x_{n/2} = 2 for n in 1..3",
+                "`x`'s index is a whole number, and this is 0.5",
+            ),
+            (
+                "param m = 3 in 1..5\nsequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..m",
+                "where a sequence's index ends",
+            ),
+            ("sequence 3 = 1", "a sequence defines its terms"),
+            (
+                "sequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..3\nlet y = x_9",
+                "`x` has terms 0 to 4, and none at 9",
+            ),
+            (
+                "sequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..3\nlet y = x_{1/2}",
+                "an index is a whole number, not 0.5",
+            ),
+            (
+                "let q = 1\nparam k = 0 in 0..3\nlet y = q_{k+1}",
+                "`q` isn't a sequence",
+            ),
+            (
+                "sequence x_0 = 1, x_{n+1} = x_{n+2} for n in 0..3",
+                "unknown name `x_5`",
+            ),
+        ] {
+            let err = scene(doc).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {err}");
+        }
+    }
 
     #[test]
     fn the_views_handle_is_the_view_and_reads_the_turn_a_drag_asks_for() {

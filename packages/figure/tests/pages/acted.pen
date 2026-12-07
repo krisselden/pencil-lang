@@ -1,0 +1,17 @@
+// A start a reader drags, the steps Newton's method takes from it toward √2 on each axis, as a
+// sequence, and buttons that take one step and go back.
+doc acted
+param a = 3 in 0.5..4
+param b = 0.6 in 0.5..4
+param k "step" = 0 in 0..4 step 1
+viewport { x: 0..4.5, y: 0..4.5 }
+fn next(p) = ((p.x + 2 / p.x) / 2, (p.y + 2 / p.y) / 2)
+sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..3
+segment path = v_0, v_1, v_2, v_3, v_4
+let start = v_0
+dot start
+let now = v_k
+curve ring = circle(now, now + 0.15)
+handle start sets a = pointer.x, b = pointer.y
+action step "one step" sets a = v_1.x, b = v_1.y
+action back "start again" sets a = 3, b = 0.6

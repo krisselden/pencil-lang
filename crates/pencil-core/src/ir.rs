@@ -372,6 +372,17 @@ pub struct Handle {
     pub view: bool,
 }
 
+/// A button a reader presses: each param it sets, and the expression for its next value, read
+/// from the figure as it stands before the press. It only sets params, which are a figure's
+/// state, and it's the one input whose result depends on the value before it.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Action {
+    pub id: String,
+    /// What its button says, if the document does. Its name otherwise.
+    pub caption: Option<String>,
+    pub sets: Vec<(String, Expr)>,
+}
+
 impl Handle {
     /// The params a drag of it sets, in the order it says them.
     pub fn params(&self) -> impl Iterator<Item = &str> {
@@ -447,6 +458,9 @@ pub struct Scene {
     /// when they're steps.
     pub beat_lengths: Vec<f64>,
     pub handles: Vec<Handle>,
+    /// The buttons a reader can press, in the order they're written.
+    #[serde(default)]
+    pub actions: Vec<Action>,
     pub spots: Vec<Spot>,
     pub expressions: Vec<Expression>,
     pub systems: Vec<System>,
@@ -671,6 +685,24 @@ impl Scene {
                 "pad": self.viewport.pad,
             },
         });
+        // Only a figure with a button says so, so the others' IR is as it was.
+        if !self.actions.is_empty() {
+            scene["actions"] = self
+                .actions
+                .iter()
+                .map(|a| {
+                    json!({
+                        "id": a.id,
+                        "caption": a.caption,
+                        "sets": a.sets.iter().map(|(param, next)| json!({
+                            "param": param,
+                            "next": next.to_mathjson(),
+                        })).collect::<Vec<_>>(),
+                    })
+                })
+                .collect::<Vec<_>>()
+                .into();
+        }
         // Only a figure that names its poster says so, so the others' IR is as it was.
         if let Some(poster) = &self.poster {
             scene["poster"] = json!({

@@ -1,0 +1,44 @@
+// Newton's method for two equations at once: a point that's on the circle x² + y² = 4 and on
+// the hyperbola x·y = 1. From a start the reader drags, each step goes to where both equations
+// would be zero if they were as straight as they are at the point it leaves. The steps are a
+// sequence, written once, and the button takes one: it moves the start to the sequence's next
+// term, so the steps left are the same path, one shorter.
+doc newton_steps
+
+param a = 2.7 in -3..3
+param b = 2.1 in -2.4..2.4
+param k "step" = 0 in 0..6 step 1
+
+viewport { x: -3.2..3.2, y: -2.6..2.6 }
+
+fn F(p) = p.x² + p.y² - 4
+fn G(p) = p.x·p.y - 1
+// The slopes of F and G at p are the rows (2x, 2y) and (y, x). A step is the move d with
+// those rows times d equal to (−F, −G), solved by Cramer's rule. On the lines y = ±x the rows
+// are parallel, and there's no step to take.
+fn det(p) = 2·p.x² - 2·p.y²
+fn next(p) = p - ((p.x·F(p) - 2·p.y·G(p)) / det(p), (2·p.x·G(p) - p.y·F(p)) / det(p))
+
+sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..5
+
+curve circle = implicit (x, y): x² + y² = 4
+curve hyperbola = implicit (x, y): x·y = 1
+
+// The path the steps take, and where each one lands.
+segment path = v_0, v_1, v_2, v_3, v_4, v_5, v_6
+dots landings = v_j for j in 1..6
+
+// The step the slider picks, which a ring goes round.
+let now = v_k
+curve ring = circle(now, now + 0.13)
+
+// The start, which the reader drags, and which the button moves a step along.
+let start = v_0
+dot start
+handle start sets a = pointer.x, b = pointer.y
+action step "one step" sets a = v_1.x, b = v_1.y
+action back "start again" sets a = 2.7, b = 2.1
+
+label name_start = "start" at start away (0, 1)
+label where = "step {k}: ({v_k.x}, {v_k.y})"
+label miss = "misses by {abs(F(v_k)) + abs(G(v_k))}"

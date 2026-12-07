@@ -175,6 +175,15 @@ pub enum Item {
         point: Expr,
         line: usize,
     },
+    /// A sequence's terms, `first` to `last`, each of which is a `let` named `{name}_{index}`
+    /// that the statement wrote beside this. This is what lets a term be read by an index that
+    /// isn't known until the figure runs.
+    Sequence {
+        name: String,
+        first: i64,
+        last: i64,
+        line: usize,
+    },
     /// Unknowns defined by equations, found by Newton's method each frame.
     Solve {
         unknowns: Vec<String>,
@@ -275,6 +284,14 @@ pub enum Item {
         sets: Vec<HandleSet>,
         line: usize,
     },
+    /// A button: pressing it sets params, each from the figure as it stands before the press.
+    Action {
+        name: String,
+        /// What its button says, where a param writes its control's caption.
+        caption: Option<String>,
+        sets: Vec<HandleSet>,
+        line: usize,
+    },
     Viewport {
         x: Option<[Expr; 2]>,
         y: Option<[Expr; 2]>,
@@ -315,7 +332,8 @@ impl Over {
     }
 }
 
-/// One `param = expr` of a handle, with where the param's name is written.
+/// One `param = expr` of a handle or an action, with where the param's name is written. A
+/// handle's expression is its inverse, from the pointer; an action's is the param's next value.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HandleSet {
     pub param: String,
@@ -422,6 +440,53 @@ struct Lexed {
 const PUNCT: [&str; 16] = [
     "::", "..", "+", "-", "*", "/", "^", "(", ")", "{", "}", ",", ":", "=", ";", ".",
 ];
+
+/// What opens an index that's worked out, in `v_{n+1}`.
+const INDEX_OPEN: &str = "_{";
+
+/// A sequence's term by an index: `v_{n+1}` is `(Term v (Add n 1))`, with a third part for a
+/// point's `.x`.
+pub const TERM: &str = "Term";
+
+/// The most terms one sequence statement writes.
+const MAX_TERMS: i64 = 4096;
+
+/// An expression in a sequence's statement at one value of its index: the index is that number,
+/// and a name subscripted by it, `v_n`, or by something worked out from it, `v_{n+1}`, is the
+/// term there, `v_3`.
+fn term_at(e: &Expr, var: &str, n: i64) -> Expr {
+    match e {
+        Expr::Num(_) => e.clone(),
+        Expr::Sym(s) if s == var => Expr::Num(n as f64),
+        Expr::Sym(s) => {
+            let (name, property) = match s.split_once('.') {
+                Some((name, property)) => (name, Some(property)),
+                None => (s.as_str(), None),
+            };
+            match name.rsplit_once('_') {
+                Some((stem, index)) if index == var && !stem.is_empty() => match property {
+                    Some(property) => Expr::Sym(format!("{stem}_{n}.{property}")),
+                    None => Expr::Sym(format!("{stem}_{n}")),
+                },
+                _ => e.clone(),
+            }
+        }
+        Expr::App(head, parts) => {
+            let parts: Vec<Expr> = parts.iter().map(|p| term_at(p, var, n)).collect();
+            if head == TERM
+                && let [Expr::Sym(stem), index, property @ ..] = parts.as_slice()
+                && let Ok(i) = crate::compile::constant(index, "an index")
+                && i.fract() == 0.0
+            {
+                return match property {
+                    [Expr::Sym(property)] => Expr::Sym(format!("{stem}_{i}.{property}")),
+                    _ => Expr::Sym(format!("{stem}_{i}")),
+                };
+            }
+            Expr::App(head.clone(), parts)
+        }
+    }
+}
 
 /// A name with its subscript written one way, as `x_1`: `x1`, `x₁` and `x_{1}` (which the lexer
 /// has already unbraced) are the same name, as they are in Desmos and LaTeX. Digits in the
@@ -570,12 +635,31 @@ fn lex(src: &str) -> Result<Vec<Lexed>, Error> {
                     .take_while(|c| c.is_alphanumeric())
                     .collect();
                 let close = i + 1 + inner.chars().count();
-                if inner.is_empty() || chars.get(close) != Some(&'}') {
+                if inner.is_empty() {
                     return Err(Error::at(
                         line,
                         col,
-                        "a subscript in braces holds letters and digits, as in `x_{1}`",
+                        "a subscript in braces holds a name, a number, or an index worked out from one, as in `x_{1}` or `x_{n+1}`",
                     ));
+                }
+                if chars.get(close) != Some(&'}') {
+                    // `x_{n+1}`: a term of a sequence, by an index that's worked out. The name
+                    // is what's before the `_`, and the index is read as an expression.
+                    name.pop();
+                    out.push(Lexed {
+                        spaced: false,
+                        tok: Tok::Ident(subscripted(&name)),
+                        line: start_line,
+                        col: start_col,
+                    });
+                    out.push(Lexed {
+                        spaced: false,
+                        tok: Tok::Punct(INDEX_OPEN),
+                        line,
+                        col,
+                    });
+                    advance(1, &mut i, &mut col);
+                    continue;
                 }
                 name.push_str(&inner);
                 advance(close + 1 - i, &mut i, &mut col);
@@ -983,6 +1067,7 @@ impl Parser {
                     line,
                 });
             }
+            "sequence" => self.sequence(line, items)?,
             "solve" => {
                 let mut unknowns = Vec::new();
                 if self.eat("(") {
@@ -1199,6 +1284,44 @@ impl Parser {
                     name,
                     from,
                     to,
+                    line,
+                });
+            }
+            "action" => {
+                let name = self.ident("an action's name")?;
+                let caption = self.optional_string();
+                if let Some(caption) = &caption {
+                    control_caption(caption).map_err(|message| Error::at(line, 1, message))?;
+                }
+                self.keyword("sets")?;
+                // Any number of params, each from the figure as it stands before the press.
+                let mut sets: Vec<HandleSet> = Vec::new();
+                loop {
+                    let (at, col) = (self.line(), self.toks[self.pos].col);
+                    let param = self.ident("a param")?;
+                    if sets.iter().any(|s| s.param == param) {
+                        return Err(Error::at(
+                            at,
+                            col,
+                            format!("`action {name}` sets `{param}` twice"),
+                        ));
+                    }
+                    self.expect("=")?;
+                    let inverse = self.expr()?;
+                    sets.push(HandleSet {
+                        param,
+                        inverse,
+                        line: at,
+                        col,
+                    });
+                    if !self.eat(",") {
+                        break;
+                    }
+                }
+                items.push(Item::Action {
+                    name,
+                    caption,
+                    sets,
                     line,
                 });
             }
@@ -1513,6 +1636,165 @@ impl Parser {
     /// tolerance reading of `±`, as in x = 5 ± 2. It's sugar, so each place allows what it
     /// allows of a range's ends. A `±` anywhere else in a range would make two ranges, which a
     /// list says instead.
+    /// `sequence v_0 = start, v_{n+1} = next(v_n) for n in 0..5`: a recurrence, as mathematics
+    /// writes one. It's written out here as a `let` for each term, so a term is a value like
+    /// any other, with an `Item::Sequence` beside them for a term read by an index.
+    fn sequence(&mut self, line: usize, items: &mut Vec<Item>) -> Result<(), Error> {
+        let mut clauses = Vec::new();
+        loop {
+            let (at, col) = (self.line(), self.toks[self.pos].col);
+            let term = self.primary()?;
+            self.expect("=")?;
+            clauses.push((term, self.expr()?, at, col));
+            if !self.eat(",") {
+                break;
+            }
+        }
+        let counted = if self.at_word("for") {
+            self.keyword("for")?;
+            let var = self.ident("the index a sequence counts by")?;
+            self.keyword("in")?;
+            Some((var, self.range()?))
+        } else {
+            None
+        };
+        // Each term's name, and its index when it's written as a number.
+        let split = |name: &str| -> Option<(String, String)> {
+            let (stem, index) = name.rsplit_once('_')?;
+            (!stem.is_empty() && !index.contains('.'))
+                .then(|| (stem.to_string(), index.to_string()))
+        };
+        let mut terms: Vec<(String, i64, Expr, usize)> = Vec::new();
+        let mut define = |stem: &str, index: i64, expr: Expr, at: usize, col: usize| {
+            if index < 0 {
+                return Err(Error::at(
+                    at,
+                    col,
+                    format!("a sequence's terms count from 0, and this is `{stem}` at {index}"),
+                ));
+            }
+            if terms.iter().any(|(s, i, ..)| s == stem && *i == index) {
+                return Err(Error::at(
+                    at,
+                    col,
+                    format!("`{stem}_{index}` is defined twice"),
+                ));
+            }
+            terms.push((stem.to_string(), index, expr, at));
+            Ok(())
+        };
+        for (term, expr, at, col) in clauses {
+            let not_a_term = || {
+                Error::at(
+                    at,
+                    col,
+                    "a sequence defines its terms: a first one by its number, as `v_0 = …`, and the rest from those before, as `v_{n+1} = … for n in 0..5`",
+                )
+            };
+            // `v_0`: a term by its number.
+            if let Expr::Sym(name) = &term
+                && let Some((stem, index)) = split(name)
+                && let Ok(index) = index.parse::<i64>()
+            {
+                define(&stem, index, expr, at, col)?;
+                continue;
+            }
+            // `v_n` or `v_{n+1}`: a term for each value of the index.
+            let (stem, index) = match &term {
+                Expr::Sym(name) => {
+                    let (stem, index) = split(name).ok_or_else(not_a_term)?;
+                    (stem, Expr::Sym(index))
+                }
+                Expr::App(head, parts) if head == TERM && parts.len() == 2 => match &parts[0] {
+                    Expr::Sym(stem) => (stem.clone(), parts[1].clone()),
+                    _ => return Err(not_a_term()),
+                },
+                _ => return Err(not_a_term()),
+            };
+            let Some((var, [lo, hi])) = &counted else {
+                return Err(Error::at(
+                    at,
+                    col,
+                    format!(
+                        "`{stem}` at which indexes? Say what the index counts over, as `for n in 0..5`"
+                    ),
+                ));
+            };
+            let whole = |e: &Expr, what: &str| -> Result<i64, Error> {
+                let value =
+                    crate::compile::constant(e, what).map_err(|e| Error::at(at, col, e.message))?;
+                if value.fract() != 0.0 || value.abs() > MAX_TERMS as f64 {
+                    return Err(Error::at(
+                        at,
+                        col,
+                        format!("{what} is a whole number, and this is {value}"),
+                    ));
+                }
+                Ok(value as i64)
+            };
+            let (lo, hi) = (
+                whole(lo, "where a sequence's index starts")?,
+                whole(hi, "where a sequence's index ends")?,
+            );
+            if hi - lo >= MAX_TERMS {
+                return Err(Error::at(
+                    at,
+                    col,
+                    format!(
+                        "a sequence has at most {MAX_TERMS} terms, and this asks for {}",
+                        hi - lo + 1
+                    ),
+                ));
+            }
+            for n in lo..=hi {
+                let at_n = term_at(&index, var, n);
+                let i = whole(&at_n, &format!("`{stem}`'s index"))?;
+                define(&stem, i, term_at(&expr, var, n), at, col)?;
+            }
+        }
+        let mut stems: Vec<String> = Vec::new();
+        for (stem, ..) in &terms {
+            if !stems.contains(stem) {
+                stems.push(stem.clone());
+            }
+        }
+        for stem in &stems {
+            let indexes: Vec<i64> = terms
+                .iter()
+                .filter(|(s, ..)| s == stem)
+                .map(|t| t.1)
+                .collect();
+            let (first, last) = (
+                *indexes.iter().min().unwrap(),
+                *indexes.iter().max().unwrap(),
+            );
+            if let Some(missing) = (first..=last).find(|i| !indexes.contains(i)) {
+                return Err(Error::at(
+                    line,
+                    1,
+                    format!("sequence `{stem}` has terms {first} to {last}, and none at {missing}"),
+                ));
+            }
+            for (s, index, expr, at) in &terms {
+                if s == stem {
+                    items.push(Item::Let {
+                        name: format!("{stem}_{index}"),
+                        expr: expr.clone(),
+                        text: String::new(),
+                        line: *at,
+                    });
+                }
+            }
+            items.push(Item::Sequence {
+                name: stem.clone(),
+                first,
+                last,
+                line,
+            });
+        }
+        Ok(())
+    }
+
     fn range(&mut self) -> Result<[Expr; 2], Error> {
         let outer = self.branches.take();
         let from = self.pos;
@@ -2087,6 +2369,15 @@ impl Parser {
             Tok::Ident(_) => {
                 let (line, col) = (self.toks[self.pos].line, self.toks[self.pos].col);
                 let mut name = self.ident("a name")?;
+                if self.eat(INDEX_OPEN) {
+                    let index = self.expr()?;
+                    self.expect("}")?;
+                    let mut parts = vec![Expr::Sym(name), index];
+                    if self.eat(".") {
+                        parts.push(Expr::Sym(self.ident("a property")?));
+                    }
+                    return Ok(Expr::app(TERM, parts));
+                }
                 if self.eat(".") {
                     name = format!("{name}.{}", self.ident("a property")?);
                 }
@@ -2361,7 +2652,29 @@ mod tests {
             expr("atan2(1, 2)"),
             Expr::app("Arctan2", vec![Expr::Num(1.0), Expr::Num(2.0)])
         );
-        let err = parse("let v = x_{1 + 2}").unwrap_err();
+        // A subscript that's worked out is a sequence's term at that index, and not a name.
+        assert_eq!(
+            expr("x_{n + 1}"),
+            Expr::app(
+                TERM,
+                vec![
+                    Expr::sym("x"),
+                    Expr::app("Add", vec![Expr::sym("n"), Expr::Num(1.0)])
+                ]
+            )
+        );
+        assert_eq!(
+            expr("v_{n-1}.y"),
+            Expr::app(
+                TERM,
+                vec![
+                    Expr::sym("v"),
+                    Expr::app("Subtract", vec![Expr::sym("n"), Expr::Num(1.0)]),
+                    Expr::sym("y")
+                ]
+            )
+        );
+        let err = parse("let v = x_{}").unwrap_err();
         assert!(err.message.contains("subscript in braces"), "{err}");
     }
 

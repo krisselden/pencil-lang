@@ -1,0 +1,297 @@
+{
+  "actions": [
+    {
+      "caption": "one step",
+      "id": "step",
+      "sets": [
+        {
+          "next": "v_1.x",
+          "param": "a"
+        },
+        {
+          "next": "v_1.y",
+          "param": "b"
+        }
+      ]
+    },
+    {
+      "caption": "start again",
+      "id": "back",
+      "sets": [
+        {
+          "next": 2.7,
+          "param": "a"
+        },
+        {
+          "next": 2.1,
+          "param": "b"
+        }
+      ]
+    }
+  ],
+  "beats": [],
+  "bindings": [
+    {
+      "expr": 2.7,
+      "id": "a"
+    },
+    {
+      "expr": 2.1,
+      "id": "b"
+    },
+    {
+      "expr": 0.0,
+      "id": "k"
+    },
+    {
+      "expr": "a",
+      "id": "v_0.x"
+    },
+    {
+      "expr": "b",
+      "id": "v_0.y"
+    },
+    {
+      "expr": ["Subtract","v_0.x",["Divide",["Subtract",["Multiply","v_0.x",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_0.y"],["Subtract",["Multiply","v_0.x","v_0.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_0.x",2.0]],["Multiply",2.0,["Power","v_0.y",2.0]]]]],
+      "id": "v_1.x"
+    },
+    {
+      "expr": ["Subtract","v_0.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_0.x"],["Subtract",["Multiply","v_0.x","v_0.y"],1.0]],["Multiply","v_0.y",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_0.x",2.0]],["Multiply",2.0,["Power","v_0.y",2.0]]]]],
+      "id": "v_1.y"
+    },
+    {
+      "expr": ["Subtract","v_1.x",["Divide",["Subtract",["Multiply","v_1.x",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_1.y"],["Subtract",["Multiply","v_1.x","v_1.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_1.x",2.0]],["Multiply",2.0,["Power","v_1.y",2.0]]]]],
+      "id": "v_2.x"
+    },
+    {
+      "expr": ["Subtract","v_1.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_1.x"],["Subtract",["Multiply","v_1.x","v_1.y"],1.0]],["Multiply","v_1.y",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_1.x",2.0]],["Multiply",2.0,["Power","v_1.y",2.0]]]]],
+      "id": "v_2.y"
+    },
+    {
+      "expr": ["Subtract","v_2.x",["Divide",["Subtract",["Multiply","v_2.x",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_2.y"],["Subtract",["Multiply","v_2.x","v_2.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_2.x",2.0]],["Multiply",2.0,["Power","v_2.y",2.0]]]]],
+      "id": "v_3.x"
+    },
+    {
+      "expr": ["Subtract","v_2.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_2.x"],["Subtract",["Multiply","v_2.x","v_2.y"],1.0]],["Multiply","v_2.y",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_2.x",2.0]],["Multiply",2.0,["Power","v_2.y",2.0]]]]],
+      "id": "v_3.y"
+    },
+    {
+      "expr": ["Subtract","v_3.x",["Divide",["Subtract",["Multiply","v_3.x",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_3.y"],["Subtract",["Multiply","v_3.x","v_3.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_3.x",2.0]],["Multiply",2.0,["Power","v_3.y",2.0]]]]],
+      "id": "v_4.x"
+    },
+    {
+      "expr": ["Subtract","v_3.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_3.x"],["Subtract",["Multiply","v_3.x","v_3.y"],1.0]],["Multiply","v_3.y",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_3.x",2.0]],["Multiply",2.0,["Power","v_3.y",2.0]]]]],
+      "id": "v_4.y"
+    },
+    {
+      "expr": ["Subtract","v_4.x",["Divide",["Subtract",["Multiply","v_4.x",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_4.y"],["Subtract",["Multiply","v_4.x","v_4.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_4.x",2.0]],["Multiply",2.0,["Power","v_4.y",2.0]]]]],
+      "id": "v_5.x"
+    },
+    {
+      "expr": ["Subtract","v_4.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_4.x"],["Subtract",["Multiply","v_4.x","v_4.y"],1.0]],["Multiply","v_4.y",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_4.x",2.0]],["Multiply",2.0,["Power","v_4.y",2.0]]]]],
+      "id": "v_5.y"
+    },
+    {
+      "expr": ["Subtract","v_5.x",["Divide",["Subtract",["Multiply","v_5.x",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_5.y"],["Subtract",["Multiply","v_5.x","v_5.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_5.x",2.0]],["Multiply",2.0,["Power","v_5.y",2.0]]]]],
+      "id": "v_6.x"
+    },
+    {
+      "expr": ["Subtract","v_5.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_5.x"],["Subtract",["Multiply","v_5.x","v_5.y"],1.0]],["Multiply","v_5.y",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_5.x",2.0]],["Multiply",2.0,["Power","v_5.y",2.0]]]]],
+      "id": "v_6.y"
+    },
+    {
+      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.x",["IfNonnegative",["Subtract","k",4.5],"v_5.x",["IfNonnegative",["Subtract","k",3.5],"v_4.x",["IfNonnegative",["Subtract","k",2.5],"v_3.x",["IfNonnegative",["Subtract","k",1.5],"v_2.x",["IfNonnegative",["Subtract","k",0.5],"v_1.x","v_0.x"]]]]]]],
+      "id": "now.x"
+    },
+    {
+      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.y",["IfNonnegative",["Subtract","k",4.5],"v_5.y",["IfNonnegative",["Subtract","k",3.5],"v_4.y",["IfNonnegative",["Subtract","k",2.5],"v_3.y",["IfNonnegative",["Subtract","k",1.5],"v_2.y",["IfNonnegative",["Subtract","k",0.5],"v_1.y","v_0.y"]]]]]]],
+      "id": "now.y"
+    },
+    {
+      "expr": "now.x",
+      "id": "ring.x"
+    },
+    {
+      "expr": "now.y",
+      "id": "ring.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract",["Add","now.x",0.13],"now.x"],2.0],["Power",["Subtract","now.y","now.y"],2.0]]],
+      "id": "ring.r"
+    },
+    {
+      "expr": "v_0.x",
+      "id": "start.x"
+    },
+    {
+      "expr": "v_0.y",
+      "id": "start.y"
+    }
+  ],
+  "doc": "newton_steps",
+  "duration": null,
+  "expressions": [],
+  "handles": [
+    {
+      "mark": "start",
+      "sets": [
+        {
+          "inverse": "pointer.x",
+          "param": "a"
+        },
+        {
+          "inverse": "pointer.y",
+          "param": "b"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "field": ["Subtract",["Add",["Power","x",2.0],["Power","y",2.0]],4.0],
+        "grad": [["Multiply",2.0,"x"],["Multiply",2.0,"y"]],
+        "kind": "implicit",
+        "line": null,
+        "vars": ["x","y"]
+      },
+      "id": "circle",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "field": ["Subtract",["Multiply","x","y"],1.0],
+        "grad": ["y","x"],
+        "kind": "implicit",
+        "line": null,
+        "vars": ["x","y"]
+      },
+      "id": "hyperbola",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["v_0.x","v_0.y"],["v_1.x","v_1.y"],["v_2.x","v_2.y"],["v_3.x","v_3.y"],["v_4.x","v_4.y"],["v_5.x","v_5.y"],["v_6.x","v_6.y"]]
+      },
+      "id": "path",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "many",
+        "shape": {
+          "dots": ["self.x","self.y"]
+        },
+        "vars": [
+          {
+            "range": [1.0,6.0],
+            "var": "j"
+          }
+        ],
+        "with": [
+          {
+            "expr": ["Where",["Multiply",["Subtract","j",-0.5],["Subtract",6.5,"j"]],["IfNonnegative",["Subtract","j",5.5],"v_6.x",["IfNonnegative",["Subtract","j",4.5],"v_5.x",["IfNonnegative",["Subtract","j",3.5],"v_4.x",["IfNonnegative",["Subtract","j",2.5],"v_3.x",["IfNonnegative",["Subtract","j",1.5],"v_2.x",["IfNonnegative",["Subtract","j",0.5],"v_1.x","v_0.x"]]]]]]],
+            "id": "self.x"
+          },
+          {
+            "expr": ["Where",["Multiply",["Subtract","j",-0.5],["Subtract",6.5,"j"]],["IfNonnegative",["Subtract","j",5.5],"v_6.y",["IfNonnegative",["Subtract","j",4.5],"v_5.y",["IfNonnegative",["Subtract","j",3.5],"v_4.y",["IfNonnegative",["Subtract","j",2.5],"v_3.y",["IfNonnegative",["Subtract","j",1.5],"v_2.y",["IfNonnegative",["Subtract","j",0.5],"v_1.y","v_0.y"]]]]]]],
+            "id": "self.y"
+          }
+        ]
+      },
+      "id": "landings",
+      "tags": ["dots"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "curvature": ["Divide",1.0,"ring.r"],
+        "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","ring.x"],2.0],["Power",["Subtract","y","ring.y"],2.0]]],"ring.r"],
+        "grad": [["Divide",["Multiply",2.0,["Subtract","x","ring.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","ring.x"],2.0],["Power",["Subtract","y","ring.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","ring.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","ring.x"],2.0],["Power",["Subtract","y","ring.y"],2.0]]]]]],
+        "kind": "sdf",
+        "line": {
+          "point": [["Add","ring.x",["Multiply","ring.r",["Cos","t"]]],["Add","ring.y",["Multiply","ring.r",["Sin","t"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "vars": ["x","y"]
+      },
+      "id": "ring",
+      "tags": ["circle"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["start.x","start.y"],
+        "kind": "dot"
+      },
+      "id": "start",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["start.x","start.y"],
+        "away": [0.0,1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "start",
+        "values": []
+      },
+      "id": "name_start",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "step {}: ({}, {})",
+        "values": ["k",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.x",["IfNonnegative",["Subtract","k",4.5],"v_5.x",["IfNonnegative",["Subtract","k",3.5],"v_4.x",["IfNonnegative",["Subtract","k",2.5],"v_3.x",["IfNonnegative",["Subtract","k",1.5],"v_2.x",["IfNonnegative",["Subtract","k",0.5],"v_1.x","v_0.x"]]]]]]],["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.y",["IfNonnegative",["Subtract","k",4.5],"v_5.y",["IfNonnegative",["Subtract","k",3.5],"v_4.y",["IfNonnegative",["Subtract","k",2.5],"v_3.y",["IfNonnegative",["Subtract","k",1.5],"v_2.y",["IfNonnegative",["Subtract","k",0.5],"v_1.y","v_0.y"]]]]]]]]
+      },
+      "id": "where",
+      "tags": ["label","readout"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "misses by {}",
+        "values": [["Add",["Abs",["Subtract",["Add",["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.x",["IfNonnegative",["Subtract","k",4.5],"v_5.x",["IfNonnegative",["Subtract","k",3.5],"v_4.x",["IfNonnegative",["Subtract","k",2.5],"v_3.x",["IfNonnegative",["Subtract","k",1.5],"v_2.x",["IfNonnegative",["Subtract","k",0.5],"v_1.x","v_0.x"]]]]]]],2.0],["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.y",["IfNonnegative",["Subtract","k",4.5],"v_5.y",["IfNonnegative",["Subtract","k",3.5],"v_4.y",["IfNonnegative",["Subtract","k",2.5],"v_3.y",["IfNonnegative",["Subtract","k",1.5],"v_2.y",["IfNonnegative",["Subtract","k",0.5],"v_1.y","v_0.y"]]]]]]],2.0]],4.0]],["Abs",["Subtract",["Multiply",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.x",["IfNonnegative",["Subtract","k",4.5],"v_5.x",["IfNonnegative",["Subtract","k",3.5],"v_4.x",["IfNonnegative",["Subtract","k",2.5],"v_3.x",["IfNonnegative",["Subtract","k",1.5],"v_2.x",["IfNonnegative",["Subtract","k",0.5],"v_1.x","v_0.x"]]]]]]],["Where",["Multiply",["Subtract","k",-0.5],["Subtract",6.5,"k"]],["IfNonnegative",["Subtract","k",5.5],"v_6.y",["IfNonnegative",["Subtract","k",4.5],"v_5.y",["IfNonnegative",["Subtract","k",3.5],"v_4.y",["IfNonnegative",["Subtract","k",2.5],"v_3.y",["IfNonnegative",["Subtract","k",1.5],"v_2.y",["IfNonnegative",["Subtract","k",0.5],"v_1.y","v_0.y"]]]]]]]],1.0]]]]
+      },
+      "id": "miss",
+      "tags": ["label","readout"]
+    }
+  ],
+  "params": [
+    {
+      "id": "a",
+      "range": [-3.0,3.0]
+    },
+    {
+      "id": "b",
+      "range": [-2.4,2.4]
+    },
+    {
+      "caption": "step",
+      "id": "k",
+      "range": [0.0,6.0],
+      "step": 1.0
+    }
+  ],
+  "places": [],
+  "systems": [],
+  "viewport": {
+    "fit": 0,
+    "pad": 0.1,
+    "x": [-3.2,3.2],
+    "y": [-2.6,2.6]
+  }
+}

@@ -117,7 +117,7 @@ export function key(spec) {
 export const STATEMENTS = [
   'let', 'style', 'curve', 'label', 'dot', 'fn', 'param', 'beat', 'segment', 'use', 'pause', 'viewport', 'doc',
   'duration', 'circles', 'curves', 'dots', 'arrow', 'region', 'polygon', 'path', 'rightangle', 'bind', 'solve',
-  'handle', 'group', 'panel', 'place', 'expression', 'text', 'outline', 'poster',
+  'sequence', 'action', 'handle', 'group', 'panel', 'place', 'expression', 'text', 'outline', 'poster',
 ];
 
 /** Words that come inside a statement. */

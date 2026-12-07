@@ -76,6 +76,18 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        in a browser at 1633×919 and at phone size. **Not checked by Kris:** how it looks moving.
      - **Left out:** `roll` stops at 0.01, since the cylinder's radius is 1/roll and Pencil has no way to write the flat
        limit. A color can't follow depth, only width and opacity.
+   - **Built 2026-12-07: `sequence` and `action`, and Newton's steps as `corpus/025-newton-steps`** (`language.md`,
+     Sequences and Actions; issues #58 and #57). `sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..5` writes a
+     recurrence once, and each term is a value, `v_3`, or `v_k` by a param or a collection's variable. `action step "one
+     step" sets a = v_1.x, b = v_1.y` is a button that sets params from the figure as it stands. The figure is a made-up
+     system, a circle and a hyperbola, and not one of the site's: its start is dragged, its path is the sequence, and
+     its button moves the start to the next term.
+     - **What they're for:** the site's four Newton figures (#1), and `SkewSliders`' button (#7). None of those is
+       ported yet, and the Doyle system's step still needs the derivative #1 is waiting on, or central differences.
+     - **`solve` is unchanged:** an answer, with its steps not readable.
+     - **Not built:** an action in a group or under `use … as`, an index worked out outside a sequence's own statement
+       other than `v_{k+1}` forms on a name (those work), and a count that isn't constant.
+     - **Not checked by Kris:** the syntax of either, and how the button sits in a page's controls.
    - **Built 2026-12-04: a view that pitches and that a reader turns, and `LevelCurve` as `corpus/024-level-curve`**
      (`language.md`, Points in space; issue #3). A viewport's `up: z` makes the plane the floor and `z` a height, `pitch`
      tilts the far side up, as the site's `wire3d.ts` does, and `handle view sets turn = pointer.yaw, tilt = pointer.pitch`

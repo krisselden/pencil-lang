@@ -467,6 +467,27 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'newton-steps',
+    tier: 'supporting',
+    number: '025',
+    title: 'Newton’s steps toward two curves at once',
+    about:
+      'Newton’s method for a point on both the circle x² + y² = 4 and the hyperbola x·y = 1. Drag the start, and the path of six steps follows it. The steps are a `sequence`, written once, and the step slider reads one by its index. “One step” is an `action`: it sets the start’s two params to the sequence’s next term, so the steps left are the same path, one shorter.',
+    label:
+      'A red circle and a blue hyperbola that cross at four points, with a path of straight steps from a purple start point to one of the crossings, a dot where each step lands, and a ring around the step the slider picks.',
+    folder: 'corpus/025-newton-steps',
+    looks: [
+      {
+        pen: 'corpus/025-newton-steps/newton-steps.pen',
+        sheets: [THEME, 'corpus/025-newton-steps/plain.style'],
+        narrow: ['corpus/025-newton-steps/narrow.style'],
+        dark: [DARK],
+        playground: 'newton-steps',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

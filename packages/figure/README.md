@@ -68,6 +68,13 @@ side, and sets the params the document's inverses name, which `input` reports as
 named `view`, a 2D slider when it sets two params, and its arrows turn the view as a short drag that way would, ten
 times as far with Shift. Its part is `handle view`, so `::part(view)` styles its focus ring apart from the others'.
 
+A figure whose document has an `action`, a button that sets params, has a button for it in its controls, after the
+params' own: `action step "one step" sets a = …, b = …` is a button that says "one step". Pressing it sets every param
+it names, each worked out from the figure as it stands before the press, holds them as a drag does, and sends `input`
+with all of them in `detail.values`. `figure.act('step')` presses it from a script and returns the params it set, and
+`figure.info.actions` lists them. A page with its own controls marks its button `data-action="step"`. Its part is
+`button action`, in a row whose part is `row actions`.
+
 When a browser loses the GPU under a figure, as Chrome does after sleep or when its GPU process restarts, the figure
 starts its GPU again where it was: the same sources, time, held params and pause, with its poster showing meanwhile. It
 tries at once, after a second and after five, and then sends `error` (with `detail.gpu`), trying once more each time

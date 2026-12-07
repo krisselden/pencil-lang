@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>acted</title>
+<!-- A figure with actions: its default controls have a button for each, and a page's own button
+     marked `data-action` presses one too. -->
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 8px; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 600px; margin: 0 auto; }
+</style>
+</head>
+<body>
+<main>
+  <pencil-figure id="figure" src="./acted.pen" paused controls aria-label="A path of steps from a start toward a corner."></pencil-figure>
+  <!-- The same figure with a page's own controls: no `controls` attribute, and a button marked
+       with the action it presses. -->
+  <pencil-figure id="second" src="./acted.pen" paused aria-label="The same path, with the page's own button.">
+    <div slot="controls"><button type="button" id="own" data-action="step" disabled>Step, from the page</button></div>
+  </pencil-figure>
+</main>
+<script type="module" src="./boot.js"></script>
+</body>
+</html>
