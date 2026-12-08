@@ -3,6 +3,7 @@
 
 use crate::error::Error;
 use crate::ir::Expr;
+use std::collections::HashMap;
 
 /// What a collection draws at each combination of its variables.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -451,6 +452,177 @@ pub const TERM: &str = "Term";
 /// The most terms one sequence statement writes.
 const MAX_TERMS: i64 = 4096;
 
+/// A sequence statement as written, until the document's `let`s are all read.
+struct Written {
+    clauses: Vec<(Expr, Expr, usize, usize)>,
+    counted: Option<(String, [Expr; 2])>,
+    line: usize,
+}
+
+/// The name that holds a sequence's place among the items until it's written out. A document
+/// can't write it.
+const PENDING: &str = "\u{0}sequence ";
+
+/// `e` with each name that's a `let` replaced by what the `let` says, so a count can be named.
+fn named(e: &Expr, lets: &HashMap<String, Expr>, depth: usize) -> Expr {
+    match e {
+        Expr::Sym(s) if depth < 32 => match lets.get(s) {
+            Some(value) => named(value, lets, depth + 1),
+            None => e.clone(),
+        },
+        Expr::App(head, parts) => Expr::App(
+            head.clone(),
+            parts.iter().map(|p| named(p, lets, depth)).collect(),
+        ),
+        _ => e.clone(),
+    }
+}
+
+/// A sequence's terms, each a `let`, and its marker.
+fn written_out(written: &Written, lets: &HashMap<String, Expr>) -> Result<Vec<Item>, Error> {
+    let Written {
+        clauses,
+        counted,
+        line,
+    } = written;
+    let (line, clauses) = (*line, clauses.clone());
+    let mut items = Vec::new();
+    // Each term's name, and its index when it's written as a number.
+    let split = |name: &str| -> Option<(String, String)> {
+        let (stem, index) = name.rsplit_once('_')?;
+        (!stem.is_empty() && !index.contains('.')).then(|| (stem.to_string(), index.to_string()))
+    };
+    let mut terms: Vec<(String, i64, Expr, usize)> = Vec::new();
+    let mut define = |stem: &str, index: i64, expr: Expr, at: usize, col: usize| {
+        if index < 0 {
+            return Err(Error::at(
+                at,
+                col,
+                format!("a sequence's terms count from 0, and this is `{stem}` at {index}"),
+            ));
+        }
+        if terms.iter().any(|(s, i, ..)| s == stem && *i == index) {
+            return Err(Error::at(
+                at,
+                col,
+                format!("`{stem}_{index}` is defined twice"),
+            ));
+        }
+        terms.push((stem.to_string(), index, expr, at));
+        Ok(())
+    };
+    for (term, expr, at, col) in clauses {
+        let not_a_term = || {
+            Error::at(
+                at,
+                col,
+                "a sequence defines its terms: a first one by its number, as `v_0 = …`, and the rest from those before, as `v_{n+1} = … for n in 0..5`",
+            )
+        };
+        // `v_0`: a term by its number.
+        if let Expr::Sym(name) = &term
+            && let Some((stem, index)) = split(name)
+            && let Ok(index) = index.parse::<i64>()
+        {
+            define(&stem, index, expr, at, col)?;
+            continue;
+        }
+        // `v_n` or `v_{n+1}`: a term for each value of the index.
+        let (stem, index) = match &term {
+            Expr::Sym(name) => {
+                let (stem, index) = split(name).ok_or_else(not_a_term)?;
+                (stem, Expr::Sym(index))
+            }
+            Expr::App(head, parts) if head == TERM && parts.len() == 2 => match &parts[0] {
+                Expr::Sym(stem) => (stem.clone(), parts[1].clone()),
+                _ => return Err(not_a_term()),
+            },
+            _ => return Err(not_a_term()),
+        };
+        let Some((var, [lo, hi])) = &counted else {
+            return Err(Error::at(
+                at,
+                col,
+                format!(
+                    "`{stem}` at which indexes? Say what the index counts over, as `for n in 0..5`"
+                ),
+            ));
+        };
+        let whole = |e: &Expr, what: &str| -> Result<i64, Error> {
+            let value =
+                crate::compile::constant(e, what).map_err(|e| Error::at(at, col, e.message))?;
+            if value.fract() != 0.0 || value.abs() > MAX_TERMS as f64 {
+                return Err(Error::at(
+                    at,
+                    col,
+                    format!("{what} is a whole number, and this is {value}"),
+                ));
+            }
+            Ok(value as i64)
+        };
+        let (lo, hi) = (
+            whole(&named(lo, lets, 0), "where a sequence's index starts")?,
+            whole(&named(hi, lets, 0), "where a sequence's index ends")?,
+        );
+        if hi - lo >= MAX_TERMS {
+            return Err(Error::at(
+                at,
+                col,
+                format!(
+                    "a sequence has at most {MAX_TERMS} terms, and this asks for {}",
+                    hi - lo + 1
+                ),
+            ));
+        }
+        for n in lo..=hi {
+            let at_n = term_at(&index, var, n);
+            let i = whole(&at_n, &format!("`{stem}`'s index"))?;
+            define(&stem, i, term_at(&expr, var, n), at, col)?;
+        }
+    }
+    let mut stems: Vec<String> = Vec::new();
+    for (stem, ..) in &terms {
+        if !stems.contains(stem) {
+            stems.push(stem.clone());
+        }
+    }
+    for stem in &stems {
+        let indexes: Vec<i64> = terms
+            .iter()
+            .filter(|(s, ..)| s == stem)
+            .map(|t| t.1)
+            .collect();
+        let (first, last) = (
+            *indexes.iter().min().unwrap(),
+            *indexes.iter().max().unwrap(),
+        );
+        if let Some(missing) = (first..=last).find(|i| !indexes.contains(i)) {
+            return Err(Error::at(
+                line,
+                1,
+                format!("sequence `{stem}` has terms {first} to {last}, and none at {missing}"),
+            ));
+        }
+        for (s, index, expr, at) in &terms {
+            if s == stem {
+                items.push(Item::Let {
+                    name: format!("{stem}_{index}"),
+                    expr: expr.clone(),
+                    text: String::new(),
+                    line: *at,
+                });
+            }
+        }
+        items.push(Item::Sequence {
+            name: stem.clone(),
+            first,
+            last,
+            line,
+        });
+    }
+    Ok(items)
+}
+
 /// An expression in a sequence's statement at one value of its index: the index is that number,
 /// and a name subscripted by it, `v_n`, or by something worked out from it, `v_{n+1}`, is the
 /// term there, `v_3`.
@@ -752,6 +924,8 @@ struct Parser {
     base: usize,
     /// Where the statement being read first says `±` or `∓`, which only a collection may.
     branches: Option<(usize, usize)>,
+    /// The sequences read so far, which are written out when the document ends.
+    sequences: Vec<Written>,
 }
 
 /// Builtin names in source, and their MathJSON heads. Anything else is left under
@@ -925,6 +1099,7 @@ impl Parser {
         while *self.peek() != Tok::Eof {
             self.statement(&mut name, &mut items)?;
         }
+        self.settle(&mut items, &HashMap::new())?;
         Ok(Document { name, items })
     }
 
@@ -1658,140 +1833,48 @@ impl Parser {
         } else {
             None
         };
-        // Each term's name, and its index when it's written as a number.
-        let split = |name: &str| -> Option<(String, String)> {
-            let (stem, index) = name.rsplit_once('_')?;
-            (!stem.is_empty() && !index.contains('.'))
-                .then(|| (stem.to_string(), index.to_string()))
-        };
-        let mut terms: Vec<(String, i64, Expr, usize)> = Vec::new();
-        let mut define = |stem: &str, index: i64, expr: Expr, at: usize, col: usize| {
-            if index < 0 {
-                return Err(Error::at(
-                    at,
-                    col,
-                    format!("a sequence's terms count from 0, and this is `{stem}` at {index}"),
-                ));
-            }
-            if terms.iter().any(|(s, i, ..)| s == stem && *i == index) {
-                return Err(Error::at(
-                    at,
-                    col,
-                    format!("`{stem}_{index}` is defined twice"),
-                ));
-            }
-            terms.push((stem.to_string(), index, expr, at));
-            Ok(())
-        };
-        for (term, expr, at, col) in clauses {
-            let not_a_term = || {
-                Error::at(
-                    at,
-                    col,
-                    "a sequence defines its terms: a first one by its number, as `v_0 = …`, and the rest from those before, as `v_{n+1} = … for n in 0..5`",
-                )
-            };
-            // `v_0`: a term by its number.
-            if let Expr::Sym(name) = &term
-                && let Some((stem, index)) = split(name)
-                && let Ok(index) = index.parse::<i64>()
+        // Written out once the whole document is read, so a count can be a `let` anywhere in it.
+        items.push(Item::Let {
+            name: format!("{PENDING}{}", self.sequences.len()),
+            expr: Expr::Num(self.sequences.len() as f64),
+            text: String::new(),
+            line,
+        });
+        self.sequences.push(Written {
+            clauses,
+            counted,
+            line,
+        });
+        Ok(())
+    }
+
+    /// Each sequence in `items` written out as its terms, now that every `let` it could count
+    /// by is known: the document's own, and those beside it in a panel or a group.
+    fn settle(&self, items: &mut Vec<Item>, outer: &HashMap<String, Expr>) -> Result<(), Error> {
+        let mut lets = outer.clone();
+        for item in items.iter() {
+            if let Item::Let { name, expr, .. } = item
+                && !name.starts_with(PENDING)
             {
-                define(&stem, index, expr, at, col)?;
-                continue;
-            }
-            // `v_n` or `v_{n+1}`: a term for each value of the index.
-            let (stem, index) = match &term {
-                Expr::Sym(name) => {
-                    let (stem, index) = split(name).ok_or_else(not_a_term)?;
-                    (stem, Expr::Sym(index))
-                }
-                Expr::App(head, parts) if head == TERM && parts.len() == 2 => match &parts[0] {
-                    Expr::Sym(stem) => (stem.clone(), parts[1].clone()),
-                    _ => return Err(not_a_term()),
-                },
-                _ => return Err(not_a_term()),
-            };
-            let Some((var, [lo, hi])) = &counted else {
-                return Err(Error::at(
-                    at,
-                    col,
-                    format!(
-                        "`{stem}` at which indexes? Say what the index counts over, as `for n in 0..5`"
-                    ),
-                ));
-            };
-            let whole = |e: &Expr, what: &str| -> Result<i64, Error> {
-                let value =
-                    crate::compile::constant(e, what).map_err(|e| Error::at(at, col, e.message))?;
-                if value.fract() != 0.0 || value.abs() > MAX_TERMS as f64 {
-                    return Err(Error::at(
-                        at,
-                        col,
-                        format!("{what} is a whole number, and this is {value}"),
-                    ));
-                }
-                Ok(value as i64)
-            };
-            let (lo, hi) = (
-                whole(lo, "where a sequence's index starts")?,
-                whole(hi, "where a sequence's index ends")?,
-            );
-            if hi - lo >= MAX_TERMS {
-                return Err(Error::at(
-                    at,
-                    col,
-                    format!(
-                        "a sequence has at most {MAX_TERMS} terms, and this asks for {}",
-                        hi - lo + 1
-                    ),
-                ));
-            }
-            for n in lo..=hi {
-                let at_n = term_at(&index, var, n);
-                let i = whole(&at_n, &format!("`{stem}`'s index"))?;
-                define(&stem, i, term_at(&expr, var, n), at, col)?;
+                lets.insert(name.clone(), expr.clone());
             }
         }
-        let mut stems: Vec<String> = Vec::new();
-        for (stem, ..) in &terms {
-            if !stems.contains(stem) {
-                stems.push(stem.clone());
-            }
-        }
-        for stem in &stems {
-            let indexes: Vec<i64> = terms
-                .iter()
-                .filter(|(s, ..)| s == stem)
-                .map(|t| t.1)
-                .collect();
-            let (first, last) = (
-                *indexes.iter().min().unwrap(),
-                *indexes.iter().max().unwrap(),
-            );
-            if let Some(missing) = (first..=last).find(|i| !indexes.contains(i)) {
-                return Err(Error::at(
-                    line,
-                    1,
-                    format!("sequence `{stem}` has terms {first} to {last}, and none at {missing}"),
-                ));
-            }
-            for (s, index, expr, at) in &terms {
-                if s == stem {
-                    items.push(Item::Let {
-                        name: format!("{stem}_{index}"),
-                        expr: expr.clone(),
-                        text: String::new(),
-                        line: *at,
-                    });
+        let mut out = Vec::with_capacity(items.len());
+        for mut item in std::mem::take(items) {
+            match &mut item {
+                Item::Let { name, expr, .. } if name.starts_with(PENDING) => {
+                    let Expr::Num(n) = expr else { unreachable!() };
+                    out.extend(written_out(&self.sequences[*n as usize], &lets)?);
+                    continue;
                 }
+                Item::Panel { items, .. } | Item::Group { items, .. } => {
+                    self.settle(items, &lets)?
+                }
+                _ => {}
             }
-            items.push(Item::Sequence {
-                name: stem.clone(),
-                first,
-                last,
-                line,
-            });
+            out.push(item);
         }
+        *items = out;
         Ok(())
     }
 
@@ -2450,6 +2533,7 @@ impl Parser {
             line_starts,
             base,
             branches: None,
+            sequences: Vec::new(),
         })
     }
 }

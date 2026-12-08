@@ -7,7 +7,9 @@ doc newton_steps
 
 param a = 2.7 in -3..3
 param b = 2.1 in -2.4..2.4
-param k "step" = 0 in 0..6 step 1
+// How many steps are drawn.
+let N = 6
+param k "step" = 0 in 0..N step 1
 
 viewport { x: -3.2..3.2, y: -2.6..2.6 }
 
@@ -19,14 +21,14 @@ fn G(p) = p.x·p.y - 1
 fn det(p) = 2·p.x² - 2·p.y²
 fn next(p) = p - ((p.x·F(p) - 2·p.y·G(p)) / det(p), (2·p.x·G(p) - p.y·F(p)) / det(p))
 
-sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..5
+sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..N-1
 
-curve circle = implicit (x, y): x² + y² = 4
-curve hyperbola = implicit (x, y): x·y = 1
+curve circle = implicit (x, y): F((x, y)) = 0
+curve hyperbola = implicit (x, y): G((x, y)) = 0
 
 // The path the steps take, and where each one lands.
 segment path = v_0, v_1, v_2, v_3, v_4, v_5, v_6
-dots landings = v_j for j in 1..6
+dots landings = v_j for j in 1..N
 
 // The step the slider picks, which a ring goes round.
 let now = v_k

@@ -40,6 +40,10 @@
       "id": "b"
     },
     {
+      "expr": 6.0,
+      "id": "N"
+    },
+    {
       "expr": 0.0,
       "id": "k"
     },
@@ -150,7 +154,7 @@
     {
       "beat": null,
       "form": {
-        "field": ["Subtract",["Add",["Power","x",2.0],["Power","y",2.0]],4.0],
+        "field": ["Subtract",["Subtract",["Add",["Power","x",2.0],["Power","y",2.0]],4.0],0.0],
         "grad": [["Multiply",2.0,"x"],["Multiply",2.0,"y"]],
         "kind": "implicit",
         "line": null,
@@ -162,7 +166,7 @@
     {
       "beat": null,
       "form": {
-        "field": ["Subtract",["Multiply","x","y"],1.0],
+        "field": ["Subtract",["Subtract",["Multiply","x","y"],1.0],0.0],
         "grad": ["y","x"],
         "kind": "implicit",
         "line": null,
@@ -190,7 +194,7 @@
         },
         "vars": [
           {
-            "range": [1.0,6.0],
+            "range": [1.0,"N"],
             "var": "j"
           }
         ],

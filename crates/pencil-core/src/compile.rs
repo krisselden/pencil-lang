@@ -7504,6 +7504,47 @@ mod tests {
     }
 
     #[test]
+    fn a_sequences_count_can_be_a_named_constant() {
+        // The count is a `let`, written after the sequence here, and one worked out from another.
+        let s = scene(
+            "sequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..N-1\n\
+             let N = 2·half\n\
+             let half = 3\n\
+             let last = x_N",
+        )
+        .unwrap();
+        let env = env_with(&s, &[]);
+        assert!(near(env.get("last").unwrap(), 64.0));
+        assert!(s.bindings.iter().all(|b| b.id != "x_7"));
+        // In a panel, the count can be the panel's own or the document's.
+        let doc = parse(
+            "let N = 4\n\
+             panel one {\n\
+               viewport { x: -1..1, y: -1..1 }\n\
+               let M = 2\n\
+               sequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..N-1\n\
+               sequence y_0 = 1, y_{n+1} = 3·y_n for n in 0..M-1\n\
+               let P = (x_4, y_2)\n\
+               dot P\n\
+             }",
+        )
+        .unwrap();
+        let panels = compile_panels(&doc).unwrap();
+        let env = env_with(&panels[0].scene, &[]);
+        assert!(near(env.get("x_4").unwrap(), 16.0));
+        assert!(near(env.get("y_2").unwrap(), 9.0));
+        // A count that a reader can change isn't one.
+        let err = scene(
+            "param m = 3 in 1..5\nlet N = m + 1\nsequence x_0 = 1, x_{n+1} = 2·x_n for n in 0..N",
+        )
+        .unwrap_err();
+        assert!(
+            err.message.contains("where a sequence's index ends"),
+            "{err}"
+        );
+    }
+
+    #[test]
     fn a_sequence_that_cannot_be_written_out_says_why() {
         for (doc, says) in [
             (

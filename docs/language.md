@@ -319,7 +319,8 @@ braces is an index worked out from it, `x_{n+1}` or `x_{n-1}`.
 - **One statement can hold sequences that read each other:** `sequence a_0 = 1, g_0 = 2, a_{n+1} = (a_n + g_n) / 2,
   g_{n+1} = sqrt(a_n·g_n) for n in 0..4`. A term can be a point, and `v_n.x` is its part.
 - **How many terms there are is written,** in `for n in 0..5`, whose ends are whole numbers and constants (see
-  Constants). A figure compiles to code with no loops, so it can't run until something settles: that's `solve`, which
+  Constants). A `let` anywhere in the document can name one, so `let N = 6` can be the count of a sequence, `for n in
+  0..N-1`, of its slider, `in 0..N step 1`, and of a collection over its terms. A figure compiles to code with no loops, so it can't run until something settles: that's `solve`, which
   gives the answer and says nothing of the steps it took. Terms count from 0, each is defined once, and none is skipped.
 - **A term by an index that changes** is `x_k`, where `k` is a param, a `let` or a collection's variable, or `x_{k+1}`
   for one worked out: `let now = x_k` with `param k = 0 in 0..6 step 1` is a slider through the steps, and `dots steps =
