@@ -15,11 +15,12 @@ viewport { x: -3.2..3.2, y: -2.6..2.6 }
 
 fn F(p) = p.x² + p.y² - 4
 fn G(p) = p.x·p.y - 1
-// The slopes of F and G at p are the rows (2x, 2y) and (y, x). A step is the move d with
-// those rows times d equal to (−F, −G), solved by Cramer's rule. On the lines y = ±x the rows
-// are parallel, and there's no step to take.
-fn det(p) = 2·p.x² - 2·p.y²
-fn next(p) = p - ((p.x·F(p) - 2·p.y·G(p)) / det(p), (2·p.x·G(p) - p.y·F(p)) / det(p))
+// A step moves p by the d that would make both zero if F and G were as straight as they are at p:
+// ∇F(p)·d = F(p) and ∇G(p)·d = G(p), solved by Cramer's rule. Where the two gradients are
+// parallel, on the lines y = ±x, J is 0 and there's no step to take.
+fn J(p) = det(∇F(p), ∇G(p))
+fn shift(p) = (det((F(p), G(p)), (∇F(p).y, ∇G(p).y)), det((∇F(p).x, ∇G(p).x), (F(p), G(p)))) / J(p)
+fn next(p) = p - shift(p)
 
 sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..N-1
 

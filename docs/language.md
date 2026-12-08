@@ -638,6 +638,35 @@ every `e` in the figure is that, and `exp` is Euler's. In the IR they're MathJSO
 Points add and subtract, scale by a number, and negate. All of this expands to scalars at
 compile time, so the IR stays symbolic and bindings are evaluated once per frame.
 
+### Derivatives
+
+A function's derivative is worked out exactly from what the function says, by the rules of calculus, so nothing is
+written twice and a reader who changes the function changes its slope with it.
+
+```
+fn f(x) = x² - a
+fn next(x) = x - f(x) / f'(x)
+
+fn F(p) = p.x² + p.y² - 4
+fn G(p) = p.x·p.y - 1
+fn J(p) = det(∇F(p), ∇G(p))
+```
+
+- **`f'(x)` is the derivative of a function of one number,** at `x`, and `f''(x)` is the second. The primes come right
+  before the parentheses, and `′` and `″` are the same marks. The function's value can be a point, so `Z'(t)` is the
+  velocity along `fn Z(t) = (cos(t), sin(2·t))`.
+- **`∇F(p)` is the gradient of a function of a point,** whose value is a number: the vector of its slopes along x and
+  along y, or along x, y and z for a point in space. A function of two or three numbers has one too, `∇H(m, n)`, with
+  its parts in the arguments' order.
+- **One partial derivative is a part of the gradient,** `∇F(p).x`. There's no other notation for one.
+- **A call's value has parts,** as a name's does: `∇F(p).y`, `next(p).x`, `Z(t).y`.
+- **A name the function reads is held still,** whatever it's made from: in `fn f(x) = c·x` with `let c = a²`, `f'(x)`
+  is `c`.
+- **A derivative isn't defined by hand:** `fn f'(x) = …` is an error. A slope by a difference, `(f(x + h) - f(x - h)) /
+  (2·h)`, can still be written as itself.
+- **What has no rule yet is an error that names it,** as `smoothstep` does.
+- **A function can't take a built-in's name,** `det` or `dot` or `sqrt`: a call by that name is always the built-in, so `fn det(m, n) = …` is an error.
+
 ### Constants
 
 `duration`, a `pause`, a beat's length, a param's `step`, a poster's values, and a viewport's bounds and `pad` each hold
@@ -700,6 +729,7 @@ Undo takes it back. Text with a backslash, a `^{`, or a leading `$` is LaTeX, an
 | `\left|z\right|`, `\sqrt{x}`, `\operatorname{mod}\left(x,2\right)` | `abs(z)`, `sqrt(x)`, `mod(x, 2)` |
 | `\sin x\cos x`, `\sin^{2}x` | `sin(x)·cos(x)`, `sin(x)^2` |
 | `30^{\circ}` | `30·Degrees` |
+| `f'\left(x\right)`, `X''\left(t\right)` | `f'(x)`, `X''(t)` |
 
 - **Letters run together are a product,** as LaTeX means them, so `xy` comes out `x·y`, not the name `xy`. A longer name has to be
   `\operatorname{…}` or `\mathrm{…}` in LaTeX, and is one name here too.
@@ -718,7 +748,7 @@ Undo takes it back. Text with a backslash, a `^{`, or a leading `$` is LaTeX, an
 - **`\pm` and `\mp` are `±` and `∓`,** as `(-b ± sqrt(b^2 - 4a·c))/(2a)` and `x = 5 ± 2`, and a sign before a product brackets it,
   `±(2x)`. Where the text goes decides whether Pencil takes it: in what a collection draws it's two branches, as a whole range
   an interval, and anywhere else the figure's error says why.
-- **What has no Pencil form is an error,** and the LaTeX pastes as written: Desmos's piecewise braces, `with` and `for`, comparisons, lists, derivatives, an n-th root (`x^(1/n)` differs from it for negative x), 3D points, and infinity.
+- **What has no Pencil form is an error,** and the LaTeX pastes as written: Desmos's piecewise braces, `with` and `for`, comparisons, lists, a derivative written `\frac{d}{dx}`, an n-th root (`x^(1/n)` differs from it for negative x), 3D points, and infinity.
 
 ### Numbers
 
@@ -799,6 +829,7 @@ perspective.
 | Function | Meaning |
 |---|---|
 | `length(P)`, `dist(A, B)`, `dot(A, B)` | Numbers from points. `length(P)` is `abs(P)`, MathJSON's `Abs`. |
+| `det(u, v)` | The determinant of the two vectors as a matrix's rows, `u.x·v.y − u.y·v.x`: the area they span, with a sign, and 0 when they're parallel. |
 | `midpoint(A, B)` | Halfway between. |
 | `circle(C, T)` | About `C` through `T`. Fields `.x`, `.y`, `.r`. Its disk is its negative side. |
 | `circle(A, B, C)` | Through three points, in order (below). Fields `.a`, which is its signed curvature, and `.x`, `.y`, `.r`, which don't exist on a line. |

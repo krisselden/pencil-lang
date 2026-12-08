@@ -82,6 +82,10 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      step" sets a = v_1.x, b = v_1.y` is a button that sets params from the figure as it stands. The figure is a made-up
      system, a circle and a hyperbola, and not one of the site's: its start is dragged, its path is the sequence, and
      its button moves the start to the next term.
+   - **Built 2026-12-07: derivatives a figure can name** (`language.md`, Derivatives; issue #1). `f'(x)` and `f''(x)`
+     for a function of one number, `∇F(p)` for a function of a point or of several numbers, and `det(u, v)`, each
+     worked out exactly. `025-newton-steps` writes its step from `∇F`, `∇G` and `det`, and nothing by hand. There's no
+     notation for one partial, which is a part of the gradient, and no matrices.
      - **What they're for:** the site's four Newton figures (#1), and `SkewSliders`' button (#7). None of those is
        ported yet, and the Doyle system's step still needs the derivative #1 is waiting on, or central differences.
      - **`solve` is unchanged:** an answer, with its steps not readable.

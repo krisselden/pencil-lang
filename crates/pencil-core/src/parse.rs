@@ -442,6 +442,15 @@ const PUNCT: [&str; 16] = [
     "::", "..", "+", "-", "*", "/", "^", "(", ")", "{", "}", ",", ":", "=", ";", ".",
 ];
 
+/// A part of a value that isn't named: `next(p).x` is `(Part (next p) x)`.
+pub const PART: &str = "Part";
+
+/// The sign that starts a gradient's name, `∇F`.
+pub const NABLA: char = '∇';
+
+/// The mark that ends a derivative's name, `f'`, however it was typed.
+pub const PRIME: char = '\'';
+
 /// What opens an index that's worked out, in `v_{n+1}`.
 const INDEX_OPEN: &str = "_{";
 
@@ -779,8 +788,15 @@ fn lex(src: &str) -> Result<Vec<Lexed>, Error> {
                 col: start_col,
             });
             advance(1, &mut i, &mut col);
-        } else if c.is_alphabetic() || c == '_' {
+        } else if c.is_alphabetic()
+            || c == '_'
+            || (c == NABLA && chars.get(i + 1).is_some_and(|c| c.is_alphabetic()))
+        {
             let start = i;
+            // `∇F`: the gradient of `F`, named with its sign.
+            if c == NABLA {
+                advance(1, &mut i, &mut col);
+            }
             // A constant's own glyph is a name by itself, so `iπ` and `2πr` are products. It can
             // still have a subscript, as `π_1`.
             let glyph = GLYPHS.contains(&c);
@@ -836,9 +852,27 @@ fn lex(src: &str) -> Result<Vec<Lexed>, Error> {
                 name.push_str(&inner);
                 advance(close + 1 - i, &mut i, &mut col);
             }
+            let mut name = subscripted(&name);
+            // `f'(x)`: primes right before a call are part of the name, and say a derivative.
+            let primes: usize = chars[i..]
+                .iter()
+                .map_while(|c| match c {
+                    '\'' | '′' => Some(1),
+                    '″' => Some(2),
+                    _ => None,
+                })
+                .sum();
+            let marks = chars[i..]
+                .iter()
+                .take_while(|c| matches!(c, '\'' | '′' | '″'))
+                .count();
+            if marks > 0 && chars.get(i + marks) == Some(&'(') {
+                name.push_str(&PRIME.to_string().repeat(primes));
+                advance(marks, &mut i, &mut col);
+            }
             out.push(Lexed {
                 spaced: false,
-                tok: Tok::Ident(subscripted(&name)),
+                tok: Tok::Ident(name),
                 line: start_line,
                 col: start_col,
             });
@@ -931,7 +965,7 @@ struct Parser {
 /// Builtin names in source, and their MathJSON heads. Anything else is left under
 /// its own name for `compile` to resolve as a user function. `docs/language.md` must
 /// describe every one, and a test holds it to that.
-pub const FUNCTIONS: [(&str, &str); 68] = [
+pub const FUNCTIONS: [(&str, &str); 69] = [
     ("sqrt", "Sqrt"),
     ("sin", "Sin"),
     ("cos", "Cos"),
@@ -957,6 +991,7 @@ pub const FUNCTIONS: [(&str, &str); 68] = [
     ("length", "Abs"),
     ("dist", "Distance"),
     ("dot", "Dot"),
+    ("det", "Det"),
     ("midpoint", "Midpoint"),
     ("circle", "Circle"),
     ("line", "Line"),
@@ -2482,7 +2517,19 @@ impl Parser {
                     .iter()
                     .find(|(f, _)| subscripted(f) == name)
                     .map_or(name.as_str(), |(_, head)| head);
-                Ok(Expr::app(head, args))
+                let call = Expr::app(head, args);
+                // `∇F(p).x`: a part of what a call gives.
+                if *self.peek() == Tok::Punct(".")
+                    && matches!(
+                        self.toks.get(self.pos + 1).map(|t| &t.tok),
+                        Some(Tok::Ident(_))
+                    )
+                {
+                    self.bump();
+                    let part = self.ident("a part")?;
+                    return Ok(Expr::app(PART, vec![call, Expr::Sym(part)]));
+                }
+                Ok(call)
             }
             _ if self.eat("(") => {
                 let inner = self.expr()?;

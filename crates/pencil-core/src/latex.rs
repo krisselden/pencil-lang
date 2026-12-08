@@ -787,6 +787,21 @@ impl<'a> Reader<'a> {
         if *self.peek() == T::Ch('.') {
             return self.part(name);
         }
+        // `f'\left(x\right)`: primes before parentheses are a derivative, and so a call.
+        let primes = self.toks[self.pos..]
+            .iter()
+            .take_while(|t| t.0 == T::Ch('\''))
+            .count();
+        if primes > 0
+            && matches!(
+                self.toks.get(self.pos + primes).map(|t| &t.0),
+                Some(T::Open('('))
+            )
+        {
+            self.pos += primes;
+            let args = self.arguments()?;
+            return Ok(Node::Call(format!("{name}{}", "'".repeat(primes)), args));
+        }
         if !matches!(self.peek(), T::Open('(')) {
             return Ok(Node::Name(name));
         }
@@ -1348,6 +1363,17 @@ mod tests {
             pencil(r"a\pm\frac{1}{2}"),
         );
         crate::build(&doc, &[]).unwrap_or_else(|e| panic!("{doc}: {e}"));
+    }
+
+    #[test]
+    fn primes_before_parentheses_are_a_derivative() {
+        assert_eq!(pencil(r"f'\left(x\right)"), "f'(x)");
+        assert_eq!(
+            pencil(r"X'\left(t\right)Y''\left(t\right)-Y'\left(t\right)X''\left(t\right)"),
+            "X'(t)·Y''(t) - Y'(t)·X''(t)"
+        );
+        // Anywhere else a prime has no Pencil form.
+        assert!(error(r"x'+1").contains("no Pencil form"));
     }
 
     #[test]

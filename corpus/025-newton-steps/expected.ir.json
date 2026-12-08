@@ -56,51 +56,51 @@
       "id": "v_0.y"
     },
     {
-      "expr": ["Subtract","v_0.x",["Divide",["Subtract",["Multiply","v_0.x",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_0.y"],["Subtract",["Multiply","v_0.x","v_0.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_0.x",2.0]],["Multiply",2.0,["Power","v_0.y",2.0]]]]],
+      "expr": ["Subtract","v_0.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0],"v_0.x"],["Multiply",["Subtract",["Multiply","v_0.x","v_0.y"],1.0],["Multiply",2.0,"v_0.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_0.x"],"v_0.x"],["Multiply",["Multiply",2.0,"v_0.y"],"v_0.y"]]]],
       "id": "v_1.x"
     },
     {
-      "expr": ["Subtract","v_0.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_0.x"],["Subtract",["Multiply","v_0.x","v_0.y"],1.0]],["Multiply","v_0.y",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_0.x",2.0]],["Multiply",2.0,["Power","v_0.y",2.0]]]]],
+      "expr": ["Subtract","v_0.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_0.x"],["Subtract",["Multiply","v_0.x","v_0.y"],1.0]],["Multiply","v_0.y",["Subtract",["Add",["Power","v_0.x",2.0],["Power","v_0.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_0.x"],"v_0.x"],["Multiply",["Multiply",2.0,"v_0.y"],"v_0.y"]]]],
       "id": "v_1.y"
     },
     {
-      "expr": ["Subtract","v_1.x",["Divide",["Subtract",["Multiply","v_1.x",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_1.y"],["Subtract",["Multiply","v_1.x","v_1.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_1.x",2.0]],["Multiply",2.0,["Power","v_1.y",2.0]]]]],
+      "expr": ["Subtract","v_1.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0],"v_1.x"],["Multiply",["Subtract",["Multiply","v_1.x","v_1.y"],1.0],["Multiply",2.0,"v_1.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_1.x"],"v_1.x"],["Multiply",["Multiply",2.0,"v_1.y"],"v_1.y"]]]],
       "id": "v_2.x"
     },
     {
-      "expr": ["Subtract","v_1.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_1.x"],["Subtract",["Multiply","v_1.x","v_1.y"],1.0]],["Multiply","v_1.y",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_1.x",2.0]],["Multiply",2.0,["Power","v_1.y",2.0]]]]],
+      "expr": ["Subtract","v_1.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_1.x"],["Subtract",["Multiply","v_1.x","v_1.y"],1.0]],["Multiply","v_1.y",["Subtract",["Add",["Power","v_1.x",2.0],["Power","v_1.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_1.x"],"v_1.x"],["Multiply",["Multiply",2.0,"v_1.y"],"v_1.y"]]]],
       "id": "v_2.y"
     },
     {
-      "expr": ["Subtract","v_2.x",["Divide",["Subtract",["Multiply","v_2.x",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_2.y"],["Subtract",["Multiply","v_2.x","v_2.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_2.x",2.0]],["Multiply",2.0,["Power","v_2.y",2.0]]]]],
+      "expr": ["Subtract","v_2.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0],"v_2.x"],["Multiply",["Subtract",["Multiply","v_2.x","v_2.y"],1.0],["Multiply",2.0,"v_2.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_2.x"],"v_2.x"],["Multiply",["Multiply",2.0,"v_2.y"],"v_2.y"]]]],
       "id": "v_3.x"
     },
     {
-      "expr": ["Subtract","v_2.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_2.x"],["Subtract",["Multiply","v_2.x","v_2.y"],1.0]],["Multiply","v_2.y",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_2.x",2.0]],["Multiply",2.0,["Power","v_2.y",2.0]]]]],
+      "expr": ["Subtract","v_2.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_2.x"],["Subtract",["Multiply","v_2.x","v_2.y"],1.0]],["Multiply","v_2.y",["Subtract",["Add",["Power","v_2.x",2.0],["Power","v_2.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_2.x"],"v_2.x"],["Multiply",["Multiply",2.0,"v_2.y"],"v_2.y"]]]],
       "id": "v_3.y"
     },
     {
-      "expr": ["Subtract","v_3.x",["Divide",["Subtract",["Multiply","v_3.x",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_3.y"],["Subtract",["Multiply","v_3.x","v_3.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_3.x",2.0]],["Multiply",2.0,["Power","v_3.y",2.0]]]]],
+      "expr": ["Subtract","v_3.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0],"v_3.x"],["Multiply",["Subtract",["Multiply","v_3.x","v_3.y"],1.0],["Multiply",2.0,"v_3.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_3.x"],"v_3.x"],["Multiply",["Multiply",2.0,"v_3.y"],"v_3.y"]]]],
       "id": "v_4.x"
     },
     {
-      "expr": ["Subtract","v_3.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_3.x"],["Subtract",["Multiply","v_3.x","v_3.y"],1.0]],["Multiply","v_3.y",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_3.x",2.0]],["Multiply",2.0,["Power","v_3.y",2.0]]]]],
+      "expr": ["Subtract","v_3.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_3.x"],["Subtract",["Multiply","v_3.x","v_3.y"],1.0]],["Multiply","v_3.y",["Subtract",["Add",["Power","v_3.x",2.0],["Power","v_3.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_3.x"],"v_3.x"],["Multiply",["Multiply",2.0,"v_3.y"],"v_3.y"]]]],
       "id": "v_4.y"
     },
     {
-      "expr": ["Subtract","v_4.x",["Divide",["Subtract",["Multiply","v_4.x",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_4.y"],["Subtract",["Multiply","v_4.x","v_4.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_4.x",2.0]],["Multiply",2.0,["Power","v_4.y",2.0]]]]],
+      "expr": ["Subtract","v_4.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0],"v_4.x"],["Multiply",["Subtract",["Multiply","v_4.x","v_4.y"],1.0],["Multiply",2.0,"v_4.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_4.x"],"v_4.x"],["Multiply",["Multiply",2.0,"v_4.y"],"v_4.y"]]]],
       "id": "v_5.x"
     },
     {
-      "expr": ["Subtract","v_4.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_4.x"],["Subtract",["Multiply","v_4.x","v_4.y"],1.0]],["Multiply","v_4.y",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_4.x",2.0]],["Multiply",2.0,["Power","v_4.y",2.0]]]]],
+      "expr": ["Subtract","v_4.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_4.x"],["Subtract",["Multiply","v_4.x","v_4.y"],1.0]],["Multiply","v_4.y",["Subtract",["Add",["Power","v_4.x",2.0],["Power","v_4.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_4.x"],"v_4.x"],["Multiply",["Multiply",2.0,"v_4.y"],"v_4.y"]]]],
       "id": "v_5.y"
     },
     {
-      "expr": ["Subtract","v_5.x",["Divide",["Subtract",["Multiply","v_5.x",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0]],["Multiply",["Multiply",2.0,"v_5.y"],["Subtract",["Multiply","v_5.x","v_5.y"],1.0]]],["Subtract",["Multiply",2.0,["Power","v_5.x",2.0]],["Multiply",2.0,["Power","v_5.y",2.0]]]]],
+      "expr": ["Subtract","v_5.x",["Divide",["Subtract",["Multiply",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0],"v_5.x"],["Multiply",["Subtract",["Multiply","v_5.x","v_5.y"],1.0],["Multiply",2.0,"v_5.y"]]],["Subtract",["Multiply",["Multiply",2.0,"v_5.x"],"v_5.x"],["Multiply",["Multiply",2.0,"v_5.y"],"v_5.y"]]]],
       "id": "v_6.x"
     },
     {
-      "expr": ["Subtract","v_5.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_5.x"],["Subtract",["Multiply","v_5.x","v_5.y"],1.0]],["Multiply","v_5.y",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0]]],["Subtract",["Multiply",2.0,["Power","v_5.x",2.0]],["Multiply",2.0,["Power","v_5.y",2.0]]]]],
+      "expr": ["Subtract","v_5.y",["Divide",["Subtract",["Multiply",["Multiply",2.0,"v_5.x"],["Subtract",["Multiply","v_5.x","v_5.y"],1.0]],["Multiply","v_5.y",["Subtract",["Add",["Power","v_5.x",2.0],["Power","v_5.y",2.0]],4.0]]],["Subtract",["Multiply",["Multiply",2.0,"v_5.x"],"v_5.x"],["Multiply",["Multiply",2.0,"v_5.y"],"v_5.y"]]]],
       "id": "v_6.y"
     },
     {

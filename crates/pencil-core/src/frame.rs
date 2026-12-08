@@ -2470,8 +2470,8 @@ mod tests {
         param count = 0 in 0..5 step 1\n\
         fn F(m, n) = m² + n² - 4\n\
         fn G(m, n) = m·n - 1\n\
-        fn det(m, n) = 2·m² - 2·n²\n\
-        action refine \"one Newton step\" sets mu = mu - (F(mu, nu)·mu - 2·nu·G(mu, nu)) / det(mu, nu), nu = nu - (2·mu·G(mu, nu) - nu·F(mu, nu)) / det(mu, nu)\n\
+        fn J(m, n) = 2·m² - 2·n²\n\
+        action refine \"one Newton step\" sets mu = mu - (F(mu, nu)·mu - 2·nu·G(mu, nu)) / J(mu, nu), nu = nu - (2·mu·G(mu, nu) - nu·F(mu, nu)) / J(mu, nu)\n\
         action back \"start again\" sets mu = 2, nu = 1\n\
         action swap sets mu = nu, nu = mu\n\
         action far sets mu = mu + 10, count = count + 0.6\n\

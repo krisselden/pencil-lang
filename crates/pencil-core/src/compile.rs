@@ -617,6 +617,21 @@ fn meet_circles(c1: &[Expr; 2], r1: &Expr, c2: &[Expr; 2], r2: &Expr, which: usi
     point(plus_scaled(&base, &n, &along)).only_where(&exists)
 }
 
+/// `e` with each of `places`' names replaced by its expression.
+fn placed(e: &Expr, places: &[(String, Expr)]) -> Expr {
+    match e {
+        Expr::Sym(s) => match places.iter().find(|(name, _)| name == s) {
+            Some((_, value)) => value.clone(),
+            None => e.clone(),
+        },
+        Expr::App(head, parts) => Expr::App(
+            head.clone(),
+            parts.iter().map(|p| placed(p, places)).collect(),
+        ),
+        Expr::Num(_) => e.clone(),
+    }
+}
+
 type Locals = HashMap<String, Val>;
 
 impl Lowerer {
@@ -783,6 +798,17 @@ impl Lowerer {
                 if head == PUSHED {
                     return self.pushed(args, locals, depth);
                 }
+                if head == crate::parse::PART
+                    && let [whole, Expr::Sym(part)] = args.as_slice()
+                {
+                    // Read as a name's part is, with the value under a name nothing else has.
+                    const HELD: &str = "\u{0}part";
+                    let mut held = locals.clone();
+                    held.insert(HELD.to_string(), self.lower(whole, locals, depth + 1)?);
+                    return self
+                        .lower(&Expr::sym(format!("{HELD}.{part}")), &held, depth + 1)
+                        .map_err(|_| Error::new(format!("this value has no part `{part}`")));
+                }
                 if head == crate::parse::TERM {
                     return match args.as_slice() {
                         [Expr::Sym(stem), index] => self.term(stem, index, None, locals, depth),
@@ -798,6 +824,9 @@ impl Lowerer {
                 for a in args {
                     low.push(self.lower(a, locals, depth + 1)?);
                 }
+                if head.starts_with(crate::parse::NABLA) || head.ends_with(crate::parse::PRIME) {
+                    return self.derived(head, low, depth);
+                }
                 if let Some(function) = self.functions.get(head) {
                     if function.params.len() != args.len() {
                         return Err(Error::new(format!(
@@ -810,6 +839,110 @@ impl Lowerer {
                     return self.lower(&function.body, &inner, depth + 1);
                 }
                 self.builtin(head, low)?
+            }
+        })
+    }
+
+    /// A function's derivative at its arguments, worked out exactly from what the function
+    /// says: `f'(x)` and `f''(x)` for a function of one number, whose value is a number or a
+    /// point, and `∇F(p)` for a function of a point, or of two or three numbers, whose value is
+    /// a number. The gradient is a vector of the partial derivatives, in the arguments' order.
+    fn derived(&self, head: &str, low: Vec<Val>, depth: usize) -> Result<Val, Error> {
+        use Val::{Point, Point3, Scalar};
+        let gradient = head.starts_with(crate::parse::NABLA);
+        let name = head
+            .trim_start_matches(crate::parse::NABLA)
+            .trim_end_matches(crate::parse::PRIME);
+        let primes = head.chars().filter(|c| *c == crate::parse::PRIME).count();
+        let Some(function) = self.functions.get(name) else {
+            return Err(Error::new(format!(
+                "`{head}` is a derivative of `{name}`, and there's no `fn {name}`"
+            )));
+        };
+        // The function's arguments, each part under a name of its own to differentiate by.
+        let part = |i: usize| format!("\u{0}d{i}");
+        let sym = |i: usize| Expr::sym(part(i));
+        let (inner, at): (Locals, Vec<Expr>) = if gradient {
+            if primes > 0 {
+                return Err(Error::new(format!(
+                    "`{head}` is two derivatives at once: write `∇{name}`, a gradient, or a prime"
+                )));
+            }
+            let wrong = || {
+                Error::new(format!(
+                    "`∇{name}` is the gradient of a function of a point, or of two or three numbers"
+                ))
+            };
+            match (function.params.as_slice(), low.as_slice()) {
+                ([p], [Point(x, y)]) => (
+                    [(p.clone(), Point(sym(0), sym(1)))].into(),
+                    vec![x.clone(), y.clone()],
+                ),
+                ([p], [Point3(x, y, z)]) => (
+                    [(p.clone(), Point3(sym(0), sym(1), sym(2)))].into(),
+                    vec![x.clone(), y.clone(), z.clone()],
+                ),
+                (params, low) if matches!(params.len(), 2 | 3) && params.len() == low.len() => {
+                    let mut at = Vec::new();
+                    for v in low {
+                        match v {
+                            Scalar(e) => at.push(e.clone()),
+                            _ => return Err(wrong()),
+                        }
+                    }
+                    let inner = params
+                        .iter()
+                        .enumerate()
+                        .map(|(i, p)| (p.clone(), Scalar(sym(i))))
+                        .collect();
+                    (inner, at)
+                }
+                _ => return Err(wrong()),
+            }
+        } else {
+            match (function.params.as_slice(), low.as_slice()) {
+                ([p], [Scalar(x)]) => ([(p.clone(), Scalar(sym(0)))].into(), vec![x.clone()]),
+                _ => {
+                    return Err(Error::new(format!(
+                        "`{head}` is the derivative of a function of one number: for more, `∇{name}` is its gradient"
+                    )));
+                }
+            }
+        };
+        let body = self.lower(&function.body, &inner, depth + 1)?;
+        let places: Vec<(String, Expr)> = at
+            .into_iter()
+            .enumerate()
+            .map(|(i, e)| (part(i), e))
+            .collect();
+        let by = |e: &Expr, i: usize, times: usize| -> Result<Expr, Error> {
+            let mut e = e.clone();
+            for _ in 0..times {
+                e = derivative(&e, &part(i))
+                    .map_err(|err| Error::new(format!("`{head}`: {}", err.message)))?;
+            }
+            Ok(placed(&e, &places))
+        };
+        Ok(if gradient {
+            let Scalar(e) = &body else {
+                return Err(Error::new(format!(
+                    "`∇{name}` is the gradient of a function whose value is a number"
+                )));
+            };
+            match places.len() {
+                2 => Point(by(e, 0, 1)?, by(e, 1, 1)?),
+                _ => Point3(by(e, 0, 1)?, by(e, 1, 1)?, by(e, 2, 1)?),
+            }
+        } else {
+            match &body {
+                Scalar(e) => Scalar(by(e, 0, primes)?),
+                Point(x, y) => Point(by(x, 0, primes)?, by(y, 0, primes)?),
+                Point3(x, y, z) => Point3(by(x, 0, primes)?, by(y, 0, primes)?, by(z, 0, primes)?),
+                _ => {
+                    return Err(Error::new(format!(
+                        "`{head}` is the derivative of a function whose value is a number or a point"
+                    )));
+                }
             }
         })
     }
@@ -1000,7 +1133,7 @@ impl Lowerer {
         // Where a function wants points, a number is one on the real axis.
         let low = if matches!(
             head,
-            "Circle" | "Line" | "Ray" | "Distance" | "Dot" | "Midpoint"
+            "Circle" | "Line" | "Ray" | "Distance" | "Dot" | "Det" | "Midpoint"
         ) {
             low.into_iter()
                 .map(|v| match v {
@@ -1297,6 +1430,12 @@ impl Lowerer {
                 sub(bx.clone(), ax.clone()),
                 sub(by.clone(), ay.clone()),
             ])),
+            // The determinant of the matrix whose rows are the two vectors: the area they span,
+            // signed, and 0 when they're parallel.
+            ("Det", [Point(ax, ay), Point(bx, by)]) => Scalar(sub(
+                mul(ax.clone(), by.clone()),
+                mul(ay.clone(), bx.clone()),
+            )),
             ("Dot", [Point(ax, ay), Point(bx, by)]) => {
                 Scalar(dot2(&[ax.clone(), ay.clone()], &[bx.clone(), by.clone()]))
             }
@@ -4104,6 +4243,29 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 body,
                 line,
             } => {
+                if name.starts_with(crate::parse::NABLA) || name.ends_with(crate::parse::PRIME) {
+                    let of = name
+                        .trim_start_matches(crate::parse::NABLA)
+                        .trim_end_matches(crate::parse::PRIME);
+                    return Err(Error::at(
+                        *line,
+                        1,
+                        format!(
+                            "`{name}` is a derivative of `{of}`, which is worked out from `fn {of}` and isn't written"
+                        ),
+                    ));
+                }
+                // A call by a built-in's name is the built-in, so a function can't take one.
+                if crate::parse::FUNCTIONS
+                    .iter()
+                    .any(|(f, _)| crate::parse::subscripted(f) == *name)
+                {
+                    return Err(Error::at(
+                        *line,
+                        1,
+                        format!("`{name}` is built in, so a function needs another name"),
+                    ));
+                }
                 claim(name, *line)?;
                 lowerer.functions.insert(
                     name.clone(),
@@ -7501,6 +7663,131 @@ mod tests {
         // Between two whole numbers it's the nearer one's.
         assert_eq!(env_with(&s, &[("k", 2.4)]).get("across"), Some(3.0));
         assert_eq!(env_with(&s, &[("k", 2.6)]).get("across"), Some(5.0));
+    }
+
+    #[test]
+    fn a_derivative_is_worked_out_from_what_the_function_says() {
+        let s = scene(
+            "param a = 1.3 in -3..3\n\
+             param b = 0.7 in -3..3\n\
+             let c = a²\n\
+             fn f(x) = x³ - 2·x + c·sin(x)\n\
+             fn g(x) = f(x)² / (1 + x²)\n\
+             fn Z(t) = (cos(t), sin(2·t))\n\
+             fn F(p) = p.x²·p.y + sin(p.y)\n\
+             fn H(m, n) = m·exp(n) - n³\n\
+             fn S(q) = q.x·q.y + q.z²\n\
+             let df = f'(a)\n\
+             let ddf = f''(a)\n\
+             let ddf_typed = f″(a)\n\
+             let df_typed = f′(a)\n\
+             let dg = g'(b)\n\
+             let dz = Z'(a)\n\
+             let ddz = Z''(a)\n\
+             let dF = ∇F((a, b))\n\
+             let dFy = ∇F((a, b)).y\n\
+             let dH = ∇H(a, b)\n\
+             let dS = ∇S((a, b, 2))\n\
+             let area = det((a, b), (3, 4))\n\
+             let flat = det((a, b), (2·a, 2·b))\n\
+             let part = Z(a).y",
+        )
+        .unwrap();
+        for (a, b) in [(1.3_f64, 0.7_f64), (-2.1, 1.9)] {
+            let env = env_with(&s, &[("a", a), ("b", b)]);
+            let c = a * a;
+            let f = |x: f64| x.powi(3) - 2.0 * x + c * x.sin();
+            let g = |x: f64| f(x).powi(2) / (1.0 + x * x);
+            let slope = |f: &dyn Fn(f64) -> f64, x: f64| (f(x + 1e-6) - f(x - 1e-6)) / 2e-6;
+            let get = |name: &str| env.get(name).unwrap_or_else(|| panic!("no `{name}`"));
+            let close = |name: &str, want: f64| {
+                let got = get(name);
+                assert!(
+                    (got - want).abs() < 1e-6 * (1.0 + want.abs()),
+                    "{name} at ({a}, {b}): {got}, and by hand {want}"
+                );
+            };
+            // By the rules, by hand.
+            close("df", 3.0 * a * a - 2.0 + c * a.cos());
+            close("ddf", 6.0 * a - c * a.sin());
+            close("df_typed", get("df"));
+            close("ddf_typed", get("ddf"));
+            // Through another function, against a difference.
+            close("dg", slope(&g, b));
+            close("dz.x", -a.sin());
+            close("dz.y", 2.0 * (2.0 * a).cos());
+            close("ddz.x", -a.cos());
+            close("ddz.y", -4.0 * (2.0 * a).sin());
+            close("dF.x", 2.0 * a * b);
+            close("dF.y", a * a + b.cos());
+            close("dFy", a * a + b.cos());
+            close("dH.x", b.exp());
+            close("dH.y", a * b.exp() - 3.0 * b * b);
+            close("dS.x", b);
+            close("dS.y", a);
+            close("dS.z", 4.0);
+            close("area", 4.0 * a - 3.0 * b);
+            close("flat", 0.0);
+            close("part", (2.0 * a).sin());
+        }
+    }
+
+    #[test]
+    fn newtons_step_is_written_with_the_functions_own_derivative() {
+        // The step names no slope: change `f` and nothing else changes.
+        let s = scene(
+            "param a = 2 in 1..9\n\
+             fn f(x) = x² - a\n\
+             fn next(x) = x - f(x) / f'(x)\n\
+             sequence x_0 = 3, x_{n+1} = next(x_n) for n in 0..5",
+        )
+        .unwrap();
+        for a in [2.0, 7.0] {
+            let env = env_with(&s, &[("a", a)]);
+            let mut x: f64 = 3.0;
+            for n in 0..=6 {
+                assert!(near(env.get(&format!("x_{n}")).unwrap(), x), "x_{n}");
+                x -= (x * x - a) / (2.0 * x);
+            }
+        }
+    }
+
+    #[test]
+    fn a_derivative_that_cannot_be_taken_says_why() {
+        for (doc, says) in [
+            ("let y = f'(2)", "there's no `fn f`"),
+            (
+                "fn h(m, n) = m·n\nlet y = h'(1, 2)",
+                "`h'` is the derivative of a function of one number: for more, `∇h` is its gradient",
+            ),
+            (
+                "fn f(x) = x²\nlet y = ∇f(2)",
+                "`∇f` is the gradient of a function of a point, or of two or three numbers",
+            ),
+            (
+                "fn Z(p) = (p.x, p.y)\nlet y = ∇Z((1, 2))",
+                "`∇Z` is the gradient of a function whose value is a number",
+            ),
+            (
+                "fn f(x) = smoothstep(0, 1, x)\nlet y = f'(2)",
+                "`f'`: can't differentiate",
+            ),
+            (
+                "fn f(x) = x²\nfn f'(x) = 2·x",
+                "`f'` is a derivative of `f`, which is worked out from `fn f` and isn't written",
+            ),
+            (
+                "fn det(m, n) = m·n",
+                "`det` is built in, so a function needs another name",
+            ),
+            (
+                "fn Z(t) = (t, t²)\nlet y = Z(1).q",
+                "this value has no part `q`",
+            ),
+        ] {
+            let err = scene(doc).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {err}");
+        }
     }
 
     #[test]
