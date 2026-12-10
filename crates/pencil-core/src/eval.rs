@@ -747,6 +747,7 @@ impl<'a> Frame<'a> {
                 }
                 Form::Parametric(_)
                 | Form::Polyline { .. }
+                | Form::Path(_)
                 | Form::Arrow { .. }
                 | Form::Many { .. } => None,
             };

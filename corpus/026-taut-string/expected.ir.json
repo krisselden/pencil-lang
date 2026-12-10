@@ -1,0 +1,253 @@
+{
+  "beats": [],
+  "bindings": [
+    {
+      "expr": -2.5,
+      "id": "ax"
+    },
+    {
+      "expr": -0.9,
+      "id": "ay"
+    },
+    {
+      "expr": 1.0,
+      "id": "r"
+    },
+    {
+      "expr": 0.0,
+      "id": "O.x"
+    },
+    {
+      "expr": 0.0,
+      "id": "O.y"
+    },
+    {
+      "expr": "ax",
+      "id": "A.x"
+    },
+    {
+      "expr": "ay",
+      "id": "A.y"
+    },
+    {
+      "expr": 2.6,
+      "id": "B.x"
+    },
+    {
+      "expr": -0.7,
+      "id": "B.y"
+    },
+    {
+      "expr": ["Subtract",["Mod",["Arctan2","A.y","A.x"],["Multiply",2.0,"Pi"]],["Arccos",["Divide","r",["Sqrt",["Add",["Power","A.x",2.0],["Power","A.y",2.0]]]]]],
+      "id": "meet"
+    },
+    {
+      "expr": ["Add",["Arctan2","B.y","B.x"],["Arccos",["Divide","r",["Sqrt",["Add",["Power","B.x",2.0],["Power","B.y",2.0]]]]]],
+      "id": "leave"
+    },
+    {
+      "expr": "O.x",
+      "id": "disk.x"
+    },
+    {
+      "expr": "O.y",
+      "id": "disk.y"
+    },
+    {
+      "expr": ["Sqrt",["Add",["Power",["Subtract",["Multiply","r",["Cos",0.0]],"O.x"],2.0],["Power",["Subtract",["Multiply","r",["Sin",0.0]],"O.y"],2.0]]],
+      "id": "disk.r"
+    },
+    {
+      "expr": ["Multiply","r",["Cos","meet"]],
+      "id": "T.x"
+    },
+    {
+      "expr": ["Multiply","r",["Sin","meet"]],
+      "id": "T.y"
+    },
+    {
+      "expr": ["Multiply","r",["Cos","leave"]],
+      "id": "U.x"
+    },
+    {
+      "expr": ["Multiply","r",["Sin","leave"]],
+      "id": "U.y"
+    }
+  ],
+  "doc": "taut_string",
+  "duration": null,
+  "expressions": [],
+  "handles": [
+    {
+      "mark": "A",
+      "sets": [
+        {
+          "inverse": "pointer.x",
+          "param": "ax"
+        },
+        {
+          "inverse": "pointer.y",
+          "param": "ay"
+        }
+      ]
+    }
+  ],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "curvature": ["Divide",1.0,"disk.r"],
+        "field": ["Subtract",["Sqrt",["Add",["Power",["Subtract","x","disk.x"],2.0],["Power",["Subtract","y","disk.y"],2.0]]],"disk.r"],
+        "grad": [["Divide",["Multiply",2.0,["Subtract","x","disk.x"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","disk.x"],2.0],["Power",["Subtract","y","disk.y"],2.0]]]]],["Divide",["Multiply",2.0,["Subtract","y","disk.y"]],["Multiply",2.0,["Sqrt",["Add",["Power",["Subtract","x","disk.x"],2.0],["Power",["Subtract","y","disk.y"],2.0]]]]]],
+        "kind": "sdf",
+        "line": {
+          "point": [["Add","disk.x",["Multiply","disk.r",["Cos","t"]]],["Add","disk.y",["Multiply","disk.r",["Sin","t"]]]],
+          "range": [0.0,["Multiply",2.0,"Pi"]],
+          "var": "t"
+        },
+        "vars": ["x","y"]
+      },
+      "id": "disk",
+      "tags": ["circle"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "path",
+        "parts": [
+          ["A.x","A.y"],
+          {
+            "point": [["Multiply","r",["Cos","t"]],["Multiply","r",["Sin","t"]]],
+            "range": ["meet","leave"],
+            "var": "t"
+          },
+          ["B.x","B.y"]
+        ]
+      },
+      "id": "string",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["O.x","O.y"],["T.x","T.y"]]
+      },
+      "id": "radius_t",
+      "tags": ["segment","radius"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["O.x","O.y"],["U.x","U.y"]]
+      },
+      "id": "radius_u",
+      "tags": ["segment","radius"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add","T.x",["Multiply",0.1,["Divide",["Subtract","O.x","T.x"],["Sqrt",["Add",["Power",["Subtract","O.x","T.x"],2.0],["Power",["Subtract","O.y","T.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add","T.y",["Multiply",0.1,["Divide",["Subtract","O.y","T.y"],["Sqrt",["Add",["Power",["Subtract","O.x","T.x"],2.0],["Power",["Subtract","O.y","T.y"],2.0]]]]]]]],[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add",["Add","T.x",["Multiply",0.1,["Divide",["Subtract","O.x","T.x"],["Sqrt",["Add",["Power",["Subtract","O.x","T.x"],2.0],["Power",["Subtract","O.y","T.y"],2.0]]]]]],["Multiply",0.1,["Divide",["Subtract","A.x","T.x"],["Sqrt",["Add",["Power",["Subtract","A.x","T.x"],2.0],["Power",["Subtract","A.y","T.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add",["Add","T.y",["Multiply",0.1,["Divide",["Subtract","O.y","T.y"],["Sqrt",["Add",["Power",["Subtract","O.x","T.x"],2.0],["Power",["Subtract","O.y","T.y"],2.0]]]]]],["Multiply",0.1,["Divide",["Subtract","A.y","T.y"],["Sqrt",["Add",["Power",["Subtract","A.x","T.x"],2.0],["Power",["Subtract","A.y","T.y"],2.0]]]]]]]],[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add","T.x",["Multiply",0.1,["Divide",["Subtract","A.x","T.x"],["Sqrt",["Add",["Power",["Subtract","A.x","T.x"],2.0],["Power",["Subtract","A.y","T.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","O.x"],2.0],["Power",["Subtract","T.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],2.0],1e-12]],["Add","T.y",["Multiply",0.1,["Divide",["Subtract","A.y","T.y"],["Sqrt",["Add",["Power",["Subtract","A.x","T.x"],2.0],["Power",["Subtract","A.y","T.y"],2.0]]]]]]]]]
+      },
+      "id": "square_t",
+      "tags": ["decoration"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add","U.x",["Multiply",0.1,["Divide",["Subtract","O.x","U.x"],["Sqrt",["Add",["Power",["Subtract","O.x","U.x"],2.0],["Power",["Subtract","O.y","U.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add","U.y",["Multiply",0.1,["Divide",["Subtract","O.y","U.y"],["Sqrt",["Add",["Power",["Subtract","O.x","U.x"],2.0],["Power",["Subtract","O.y","U.y"],2.0]]]]]]]],[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add",["Add","U.x",["Multiply",0.1,["Divide",["Subtract","O.x","U.x"],["Sqrt",["Add",["Power",["Subtract","O.x","U.x"],2.0],["Power",["Subtract","O.y","U.y"],2.0]]]]]],["Multiply",0.1,["Divide",["Subtract","B.x","U.x"],["Sqrt",["Add",["Power",["Subtract","B.x","U.x"],2.0],["Power",["Subtract","B.y","U.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add",["Add","U.y",["Multiply",0.1,["Divide",["Subtract","O.y","U.y"],["Sqrt",["Add",["Power",["Subtract","O.x","U.x"],2.0],["Power",["Subtract","O.y","U.y"],2.0]]]]]],["Multiply",0.1,["Divide",["Subtract","B.y","U.y"],["Sqrt",["Add",["Power",["Subtract","B.x","U.x"],2.0],["Power",["Subtract","B.y","U.y"],2.0]]]]]]]],[["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add","U.x",["Multiply",0.1,["Divide",["Subtract","B.x","U.x"],["Sqrt",["Add",["Power",["Subtract","B.x","U.x"],2.0],["Power",["Subtract","B.y","U.y"],2.0]]]]]]],["Where",["Min",["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","O.x"],2.0],["Power",["Subtract","U.y","O.y"],2.0]]],2.0],1e-12],["Subtract",["Power",["Sqrt",["Add",["Power",["Subtract","U.x","B.x"],2.0],["Power",["Subtract","U.y","B.y"],2.0]]],2.0],1e-12]],["Add","U.y",["Multiply",0.1,["Divide",["Subtract","B.y","U.y"],["Sqrt",["Add",["Power",["Subtract","B.x","U.x"],2.0],["Power",["Subtract","B.y","U.y"],2.0]]]]]]]]]
+      },
+      "id": "square_u",
+      "tags": ["decoration"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["O.x","O.y"],
+        "kind": "dot"
+      },
+      "id": "O",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["B.x","B.y"],
+        "kind": "dot"
+      },
+      "id": "B",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["A.x","A.y"],
+        "kind": "dot"
+      },
+      "id": "A",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["A.x","A.y"],
+        "away": [-1.0,0.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "A",
+        "values": []
+      },
+      "id": "name_a",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["B.x","B.y"],
+        "away": [1.0,0.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "B",
+        "values": []
+      },
+      "id": "name_b",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "kind": "label",
+        "readout": true,
+        "text": "string {}, straight {}",
+        "values": [["Add",["Add",["Sqrt",["Add",["Power",["Subtract","T.x","A.x"],2.0],["Power",["Subtract","T.y","A.y"],2.0]]],["Multiply","r",["Subtract","meet","leave"]]],["Sqrt",["Add",["Power",["Subtract","B.x","U.x"],2.0],["Power",["Subtract","B.y","U.y"],2.0]]]],["Sqrt",["Add",["Power",["Subtract","B.x","A.x"],2.0],["Power",["Subtract","B.y","A.y"],2.0]]]]
+      },
+      "id": "length",
+      "tags": ["label","readout"]
+    }
+  ],
+  "params": [
+    {
+      "id": "ax",
+      "range": [-3.0,-1.4]
+    },
+    {
+      "id": "ay",
+      "range": [-1.2,0.8]
+    }
+  ],
+  "places": [],
+  "systems": [],
+  "viewport": {
+    "fit": 0,
+    "pad": 0.1,
+    "x": [-3.3,3.3],
+    "y": [-1.65,1.65]
+  }
+}

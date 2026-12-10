@@ -128,9 +128,12 @@ pub enum Item {
         size: Expr,
         line: usize,
     },
+    /// A boundary of points and arcs: a `path`, open unless it says `closed`, or a `region`,
+    /// which is closed by its name.
     Region {
         name: String,
         parts: Vec<PartSyntax>,
+        closed: bool,
         line: usize,
     },
     Dots {
@@ -372,6 +375,53 @@ pub enum PartSyntax {
         point: Expr,
         range: [Expr; 2],
     },
+    /// `v_j for j in {0, 1, …, 6}`: a point for each value of a list.
+    Each {
+        var: String,
+        point: Expr,
+        over: Listed,
+    },
+}
+
+/// A list in braces, which is its values one by one: each written, or the first, the last and
+/// the step between them, which the second shows.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Listed {
+    Values(Vec<Expr>),
+    Stepped {
+        first: Expr,
+        second: Option<Expr>,
+        last: Expr,
+    },
+}
+
+impl Listed {
+    pub fn exprs(&self) -> Vec<&Expr> {
+        match self {
+            Listed::Values(values) => values.iter().collect(),
+            Listed::Stepped {
+                first,
+                second,
+                last,
+            } => [first].into_iter().chain(second).chain([last]).collect(),
+        }
+    }
+}
+
+/// A piece's point at one value of what it counts over: the variable is that number, and where
+/// the number is whole a name subscripted by the variable is the sequence's term there.
+pub fn piece_at(point: &Expr, var: &str, value: f64) -> Expr {
+    if value.fract() == 0.0 && value.abs() <= MAX_TERMS as f64 {
+        return term_at(point, var, value as i64);
+    }
+    match point {
+        Expr::Sym(s) if s == var => Expr::Num(value),
+        Expr::App(head, parts) => Expr::App(
+            head.clone(),
+            parts.iter().map(|p| piece_at(p, var, value)).collect(),
+        ),
+        _ => point.clone(),
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -442,6 +492,12 @@ const PUNCT: [&str; 16] = [
     "::", "..", "+", "-", "*", "/", "^", "(", ")", "{", "}", ",", ":", "=", ";", ".",
 ];
 
+/// What stands for the rest of a list, `{0, 1, …, 6}`.
+const ELLIPSIS: &str = "…";
+
+/// The word that ends a path's pieces and joins its last to its first.
+const CLOSED: &str = "closed";
+
 /// A part of a value that isn't named: `next(p).x` is `(Part (next p) x)`.
 pub const PART: &str = "Part";
 
@@ -459,7 +515,7 @@ const INDEX_OPEN: &str = "_{";
 pub const TERM: &str = "Term";
 
 /// The most terms one sequence statement writes.
-const MAX_TERMS: i64 = 4096;
+pub const MAX_TERMS: i64 = 4096;
 
 /// A sequence statement as written, until the document's `let`s are all read.
 struct Written {
@@ -910,6 +966,15 @@ fn lex(src: &str) -> Result<Vec<Lexed>, Error> {
                 line: start_line,
                 col: start_col,
             });
+        } else if c == '…' || chars[i..].starts_with(&['.', '.', '.']) {
+            // The rest of a list: `{0, 1, …, 6}`, with three dots typed for it.
+            advance(if c == '…' { 1 } else { 3 }, &mut i, &mut col);
+            out.push(Lexed {
+                spaced: false,
+                tok: Tok::Punct(ELLIPSIS),
+                line: start_line,
+                col: start_col,
+            });
         } else if c == '±' || c == '∓' {
             advance(1, &mut i, &mut col);
             out.push(Lexed {
@@ -1225,7 +1290,7 @@ impl Parser {
                 items.push(Item::Poster { values, line });
             }
             "curve" => items.push(self.curve(line)?),
-            "segment" | "path" | "polygon" => {
+            "segment" | "polygon" => {
                 let name = self.ident("a name")?;
                 self.expect("=")?;
                 let points = self.expr_list()?;
@@ -1252,7 +1317,7 @@ impl Parser {
                     line,
                 });
             }
-            "region" => items.push(self.region(line)?),
+            "region" | "path" => items.push(self.region(word == "region", line)?),
             "dot" => {
                 let mut names = vec![self.ident("a point")?];
                 while self.eat(",") {
@@ -2185,21 +2250,51 @@ impl Parser {
         Ok(Item::Curve { name, form, line })
     }
 
-    fn region(&mut self, line: usize) -> Result<Item, Error> {
-        let name = self.ident("a region name")?;
+    /// `path p = A, f(t) for t in 0..1, v_j for j in {0, 1, …, 6}`, with `closed` to end it, and
+    /// `region`, which is the same and closed without saying so.
+    fn region(&mut self, region: bool, line: usize) -> Result<Item, Error> {
+        let name = self.ident(if region {
+            "a region name"
+        } else {
+            "a path name"
+        })?;
         self.expect("=")?;
         let mut parts = Vec::new();
+        let mut closed = region;
         loop {
+            // `closed` ends the pieces, so it's the word only where nothing follows it on its
+            // line: a point can still have the name.
+            if !parts.is_empty()
+                && self.at_word(CLOSED)
+                && self
+                    .toks
+                    .get(self.pos + 1)
+                    .is_none_or(|next| next.tok == Tok::Eof || next.line > self.line())
+            {
+                if region {
+                    return Err(self.error(format!(
+                        "a region is closed already, so `{name}` doesn't say `{CLOSED}`"
+                    )));
+                }
+                self.bump();
+                closed = true;
+                break;
+            }
             let point = self.expr()?;
-            if matches!(self.peek(), Tok::Ident(w) if w == "for") {
+            if self.at_word("for") {
                 self.bump();
                 let var = self.ident("a parameter")?;
                 self.keyword("in")?;
-                parts.push(PartSyntax::Arc {
-                    var,
-                    point,
-                    range: self.range()?,
-                });
+                if matches!(self.peek(), Tok::Punct(p) if *p == "{") {
+                    let over = self.listed(&var)?;
+                    parts.push(PartSyntax::Each { var, point, over });
+                } else {
+                    parts.push(PartSyntax::Arc {
+                        var,
+                        point,
+                        range: self.range()?,
+                    });
+                }
             } else {
                 parts.push(PartSyntax::Point(point));
             }
@@ -2207,7 +2302,73 @@ impl Parser {
                 break;
             }
         }
-        Ok(Item::Region { name, parts, line })
+        // A line through points is a segment's form, which has its own way of being drawn.
+        if !closed && parts.iter().all(|p| matches!(p, PartSyntax::Point(_))) {
+            let points = parts
+                .into_iter()
+                .map(|p| match p {
+                    PartSyntax::Point(point) => point,
+                    _ => unreachable!(),
+                })
+                .collect();
+            return Ok(Item::Segment {
+                name,
+                points,
+                closed: false,
+                line,
+            });
+        }
+        Ok(Item::Region {
+            name,
+            parts,
+            closed,
+            line,
+        })
+    }
+
+    /// `{0, 2, 5}`, or `{0, 1, …, 6}` and `{0, …, 6}` for the values a step apart.
+    fn listed(&mut self, var: &str) -> Result<Listed, Error> {
+        self.expect("{")?;
+        if *self.peek() == Tok::Punct("}") {
+            return Err(self.error(format!("`{var}` counts over nothing: a list needs a value")));
+        }
+        let mut values = Vec::new();
+        loop {
+            if self.eat(ELLIPSIS) {
+                let shape = || {
+                    format!(
+                        "a list's `…` stands for the values between: `{var} in {{0, 1, …, 6}}`, where the second value shows the step, or `{var} in {{0, …, 6}}` for a step of 1"
+                    )
+                };
+                if values.is_empty() || values.len() > 2 {
+                    return Err(self.error(shape()));
+                }
+                self.expect(",")
+                    .map_err(|e| Error::at(e.line, e.col, shape()))?;
+                let last = self.expr()?;
+                if *self.peek() != Tok::Punct("}") {
+                    return Err(self.error(shape()));
+                }
+                self.bump();
+                let mut values = values.into_iter();
+                return Ok(Listed::Stepped {
+                    first: values.next().unwrap(),
+                    second: values.next(),
+                    last,
+                });
+            }
+            values.push(self.expr()?);
+            if *self.peek() == Tok::Punct("..") {
+                return Err(self.error(format!(
+                    "a list's values are written one by one, `{var} in {{1, 2, 3}}`, or with `…` for the ones between, `{var} in {{1, 2, …, 6}}`. A range has no braces, and is every value between its ends: `{var} in 1..3`"
+                )));
+            }
+            if !self.eat(",") {
+                break;
+            }
+        }
+        self.expect("}")?;
+        Ok(Listed::Values(values))
     }
 
     fn label(&mut self, line: usize) -> Result<Item, Error> {

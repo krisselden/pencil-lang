@@ -92,6 +92,15 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      - **Not built:** an action in a group or under `use … as`, an index worked out outside a sequence's own statement
        other than `v_{k+1}` forms on a name (those work), and a count that isn't constant.
      - **Not checked by Kris:** the syntax of either, and how the button sits in a page's controls.
+   - **Built 2026-12-10: a path of points and arcs, and a taut string as `corpus/026-taut-string`** (`language.md`,
+     Paths; issue #60). `path string = A, rim(t) for t in meet..leave, B` is one line through points and an arc, open
+     unless it ends with `closed`, and `region` is the same statement closed by its name. A piece can be a point for
+     each value of a list, `v_j for j in {0, 1, …, N}`, which is how `025-newton-steps` now draws its path from its
+     sequence with nothing listed by hand. The taut string is a made-up figure, not one of the site's: a string from
+     a dragged point over a disk, whose test finds the tangents and the shortest way without the figure's angles.
+     - **Not built:** a path with an arc in a group that takes arguments or under `use … as` (a region can't go there
+       either), `polygon` as a closed path, and the list with `…` anywhere but a path or a region.
+     - **Not checked by Kris:** the syntax, `closed` as a trailing word, and that a list which stops short is an error.
    - **Built 2026-12-04: a view that pitches and that a reader turns, and `LevelCurve` as `corpus/024-level-curve`**
      (`language.md`, Points in space; issue #3). A viewport's `up: z` makes the plane the floor and `z` a height, `pitch`
      tilts the far side up, as the site's `wire3d.ts` does, and `handle view sets turn = pointer.yaw, tilt = pointer.pitch`

@@ -270,6 +270,7 @@ impl MarkStyle {
             Form::Parametric(_) => self.draw != Draw::Field,
             Form::Polyline { .. }
             | Form::Region(_)
+            | Form::Path(_)
             | Form::Arrow { .. }
             | Form::Outline { .. }
             | Form::Many { .. } => true,
@@ -1768,7 +1769,10 @@ fn apply(
         // Drawing part of a stroke needs a start: a parameter, or the first of its points.
         if prop == "trim" && !clear {
             let has_start = match form {
-                Form::Parametric(_) | Form::Polyline { .. } | Form::Arrow { .. } => true,
+                Form::Parametric(_)
+                | Form::Polyline { .. }
+                | Form::Path(_)
+                | Form::Arrow { .. } => true,
                 Form::Field { line, .. } => line.is_some(),
                 Form::Many { shape, .. } => matches!(shape, Shape::Curves(_)),
                 _ => false,

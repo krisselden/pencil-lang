@@ -472,7 +472,7 @@ export const DEMOS: Demo[] = [
     number: '025',
     title: 'Newton’s steps toward two curves at once',
     about:
-      'Newton’s method for a point on both the circle x² + y² = 4 and the hyperbola x·y = 1. Drag the start, and the path of six steps follows it. The steps are a `sequence`, written once, and the step slider reads one by its index. “One step” is an `action`: it sets the start’s two params to the sequence’s next term, so the steps left are the same path, one shorter.',
+      'Newton’s method for a point on both the circle x² + y² = 4 and the hyperbola x·y = 1. Drag the start, and the path of six steps follows it. The steps are a `sequence`, written once, the path is drawn through its terms, and the step slider reads one by its index. “One step” is an `action`: it sets the start’s two params to the sequence’s next term, so the steps left are the same path, one shorter.',
     label:
       'A red circle and a blue hyperbola that cross at four points, with a path of straight steps from a purple start point to one of the crossings, a dot where each step lands, and a ring around the step the slider picks.',
     folder: 'corpus/025-newton-steps',
@@ -483,6 +483,27 @@ export const DEMOS: Demo[] = [
         narrow: ['corpus/025-newton-steps/narrow.style'],
         dark: [DARK],
         playground: 'newton-steps',
+      },
+    ],
+    paused: true,
+  },
+  {
+    id: 'taut-string',
+    tier: 'supporting',
+    number: '026',
+    title: 'A string pulled tight over a disk',
+    about:
+      'A string from A to B with a disk in the way: straight to the disk, round it, and straight on. Drag A, and the string stays taut. It’s one `path`, two points with an arc between them, and where it meets the disk it’s a tangent, so the radius there is at a right angle to it.',
+    label:
+      'A gray disk with a purple string over the top of it, from a point A at the lower left to a point B at the lower right. The string is straight to the disk on each side and follows its edge between, and a radius meets it at a right angle where each straight part ends.',
+    folder: 'corpus/026-taut-string',
+    looks: [
+      {
+        pen: 'corpus/026-taut-string/taut-string.pen',
+        sheets: [THEME, 'corpus/026-taut-string/plain.style'],
+        narrow: ['corpus/026-taut-string/narrow.style'],
+        dark: [DARK],
+        playground: 'taut-string',
       },
     ],
     paused: true,

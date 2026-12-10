@@ -27,8 +27,8 @@ sequence v_0 = (a, b), v_{n+1} = next(v_n) for n in 0..N-1
 curve circle = implicit (x, y): F((x, y)) = 0
 curve hyperbola = implicit (x, y): G((x, y)) = 0
 
-// The path the steps take, and where each one lands.
-segment path = v_0, v_1, v_2, v_3, v_4, v_5, v_6
+// The path the steps take, through every term, and where each one lands.
+path steps = v_j for j in {0, 1, …, N}
 dots landings = v_j for j in 1..N
 
 // The step the slider picks, which a ring goes round.

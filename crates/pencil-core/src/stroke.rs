@@ -357,6 +357,46 @@ pub fn lines(
                 params: Vec::new(),
             }])
         }
+        // One line from its first piece to its last. Where an arc's point doesn't exist the
+        // line has a gap, as the arc drawn alone has, and nothing is drawn across it.
+        Form::Path(parts) => {
+            let mut found = Vec::new();
+            let mut world: Vec<[f64; 2]> = Vec::new();
+            let mut flush = |world: &mut Vec<[f64; 2]>| {
+                if world.len() > 1 {
+                    found.push(Polyline {
+                        points: std::mem::take(world),
+                        closed: false,
+                        params: Vec::new(),
+                    });
+                }
+                world.clear();
+            };
+            for part in parts {
+                match part {
+                    Part::Point(p) => {
+                        world.push([eval::real(&p[0], env)?, eval::real(&p[1], env)?]);
+                    }
+                    Part::Arc(arc) => {
+                        let sampled = sample_arc(arc, env, view, width, height)?;
+                        if !sampled.complete {
+                            flush(&mut world);
+                        }
+                        for (k, piece) in sampled.pieces.into_iter().enumerate() {
+                            if k > 0 {
+                                flush(&mut world);
+                            }
+                            world.extend(piece);
+                        }
+                        if !sampled.complete {
+                            flush(&mut world);
+                        }
+                    }
+                }
+            }
+            flush(&mut world);
+            Ok(found)
+        }
         // An arrow is built in device pixels, where its head has its size.
         Form::Dot(_)
         | Form::Label { .. }

@@ -182,7 +182,7 @@
         "kind": "polyline",
         "points": [["v_0.x","v_0.y"],["v_1.x","v_1.y"],["v_2.x","v_2.y"],["v_3.x","v_3.y"],["v_4.x","v_4.y"],["v_5.x","v_5.y"],["v_6.x","v_6.y"]]
       },
-      "id": "path",
+      "id": "steps",
       "tags": ["segment"]
     },
     {

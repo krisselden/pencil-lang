@@ -44,7 +44,7 @@ fn form_exprs(form: &Form) -> Vec<&Expr> {
             out.extend(&arc.depth);
         }
         Form::Polyline { points, .. } => out.extend(points.iter().flatten()),
-        Form::Region(parts) => {
+        Form::Region(parts) | Form::Path(parts) => {
             for part in parts {
                 match part {
                     Part::Point(p) => out.extend(p),
@@ -173,7 +173,7 @@ pub fn present(mark: &Mark, style: &MarkStyle, env: &Env) -> Result<bool, Error>
         }
         Form::Parametric(arc) => all_evaluate(arc.range.iter(), env),
         Form::Polyline { points, .. } => all_evaluate(points.iter().flatten(), env),
-        Form::Region(parts) => {
+        Form::Region(parts) | Form::Path(parts) => {
             for part in parts {
                 let exists = match part {
                     Part::Point(p) => all_evaluate(p.iter(), env)?,

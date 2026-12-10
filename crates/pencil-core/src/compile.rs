@@ -12,7 +12,7 @@ use crate::ir::{
     Scene, Shown, Spot, Subject, System, Viewport,
 };
 use crate::parse::{
-    CONTROL, CurveSyntax, Document, Item, MINUS_PLUS, ManyKind, Mapped, Over, PLUS_MINUS,
+    CONTROL, CurveSyntax, Document, Item, Listed, MINUS_PLUS, ManyKind, Mapped, Over, PLUS_MINUS,
     PartSyntax, Scope, Up, reserved_control,
 };
 
@@ -2292,6 +2292,69 @@ enum Unsettled {
 
 /// What a constant has to be besides constant, and how an error says it.
 type Need = (fn(f64) -> bool, &'static str);
+/// A list's values, which are numbers that hold for the whole figure. `{0, 1, …, 6}` is the
+/// first, the last and each a step between, where the second shows the step.
+fn listed_values(
+    over: &Listed,
+    var: &str,
+    constant: impl Fn(&Expr, &str) -> Result<f64, Error>,
+) -> Result<Vec<f64>, Error> {
+    let most = crate::parse::MAX_TERMS as f64;
+    match over {
+        Listed::Values(values) => values
+            .iter()
+            .map(|v| constant(v, &format!("a value `{var}` takes")))
+            .collect(),
+        Listed::Stepped {
+            first,
+            second,
+            last,
+        } => {
+            let from = constant(first, &format!("where `{var}` starts"))?;
+            let to = constant(last, &format!("where `{var}` ends"))?;
+            let step = match second {
+                Some(second) => constant(second, &format!("`{var}`'s second value"))? - from,
+                None => 1.0,
+            };
+            if step == 0.0 {
+                return Err(Error::new(format!(
+                    "`{var}`'s first two values are both {from}, so the list has no step"
+                )));
+            }
+            let steps = (to - from) / step;
+            let whole = steps.round();
+            if whole < 0.0 {
+                return Err(Error::new(format!(
+                    "`{var}` steps by {step} from {from}, which is away from {to}"
+                )));
+            }
+            if whole >= most {
+                return Err(Error::new(format!(
+                    "a list has at most {most} values, and `{var}`'s asks for {}",
+                    whole + 1.0
+                )));
+            }
+            // Explicit where it could be quiet: a list that says it ends at a value has it.
+            if (steps - whole).abs() > 1e-9 * (1.0 + steps.abs()) {
+                let before = from + steps.floor() * step;
+                return Err(Error::new(format!(
+                    "`{var}` steps by {step} from {from}, which passes {to}: the value before it is {before}. End the list on one of its values"
+                )));
+            }
+            // The last is the one written, not what the steps add up to.
+            Ok((0..=whole as usize)
+                .map(|k| {
+                    if k as f64 == whole {
+                        to
+                    } else {
+                        from + k as f64 * step
+                    }
+                })
+                .collect())
+        }
+    }
+}
+
 const FINITE: Need = (f64::is_finite, "a finite number");
 const POSITIVE: Need = (|v| v.is_finite() && v > 0.0, "a positive number");
 
@@ -3277,6 +3340,9 @@ fn needs(item: &Item) -> Vec<String> {
                     PartSyntax::Point(e) => refers(e, &mut out),
                     PartSyntax::Arc { point, range, .. } => {
                         all(&mut [point].into_iter().chain(range), &mut out)
+                    }
+                    PartSyntax::Each { point, over, .. } => {
+                        all(&mut [point].into_iter().chain(over.exprs()), &mut out)
                     }
                 }
             }
@@ -4580,20 +4646,58 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     "decoration"
                 );
             }
-            Item::Region { name, parts, line } => {
+            Item::Region {
+                name,
+                parts,
+                closed,
+                line,
+            } => {
                 claim(name, *line)?;
                 let fail = at_line(*line);
-                let parts = parts
-                    .iter()
-                    .map(|p| match p {
-                        PartSyntax::Point(q) => lowerer.point(q, &none).map(Part::Point),
-                        PartSyntax::Arc { var, point, range } => {
-                            lowerer.arc(var, point, range).map(Part::Arc)
+                let mut pieces = Vec::new();
+                for part in parts {
+                    match part {
+                        PartSyntax::Point(q) => {
+                            pieces.push(Part::Point(lowerer.point(q, &none).map_err(&fail)?));
                         }
-                    })
-                    .collect::<Result<Vec<_>, _>>()
-                    .map_err(&fail)?;
-                mark!(name.clone(), Form::Region(parts), "region");
+                        PartSyntax::Arc { var, point, range } => {
+                            pieces.push(Part::Arc(lowerer.arc(var, point, range).map_err(&fail)?));
+                        }
+                        // A point for each of the list's values, which are the figure's own.
+                        PartSyntax::Each { var, point, over } => {
+                            let values = listed_values(over, var, |e, what| {
+                                lowerer.constant(&scene, e, what)
+                            })
+                            .map_err(&fail)?;
+                            for value in values {
+                                let at = crate::parse::piece_at(point, var, value);
+                                pieces.push(Part::Point(lowerer.point(&at, &none).map_err(&fail)?));
+                            }
+                        }
+                    }
+                }
+                if *closed {
+                    mark!(name.clone(), Form::Region(pieces), "region");
+                } else if pieces.iter().all(|p| matches!(p, Part::Point(_))) {
+                    // A line through points, whatever wrote them, is a segment's form.
+                    let points = pieces
+                        .into_iter()
+                        .filter_map(|p| match p {
+                            Part::Point(q) => Some(q),
+                            Part::Arc(_) => None,
+                        })
+                        .collect();
+                    mark!(
+                        name.clone(),
+                        Form::Polyline {
+                            points,
+                            closed: false,
+                        },
+                        "segment"
+                    );
+                } else {
+                    mark!(name.clone(), Form::Path(pieces), "segment");
+                }
             }
             Item::Dots { names, line } => {
                 for name in names {
@@ -6159,6 +6263,7 @@ mod tests {
              curve c = parametric (t): (t, t) for t in 0..1
              segment d = (0, 0), (1, 1)
              region e = (0, 0), (t, 1) for t in 0..1
+             path g = (0, 0), (t, 1) for t in 0..1
              let P = (0, 0)
              dot P
              label f = \"F\" at P",
@@ -6173,6 +6278,7 @@ mod tests {
                 Form::Parametric(_) => "parametric",
                 Form::Polyline { .. } => "polyline",
                 Form::Region(_) => "region",
+                Form::Path(_) => "path",
                 Form::Dot(_) => "dot",
                 Form::Arrow { .. } => "arrow",
                 Form::Many { .. } => "many",
@@ -6189,10 +6295,139 @@ mod tests {
                 "parametric",
                 "polyline",
                 "region",
+                "path",
                 "dot",
                 "label"
             ]
         );
+    }
+
+    /// A path's points as numbers, when it's a line through points.
+    fn line_through(s: &Scene, id: &str) -> Vec<[f64; 2]> {
+        let env = env_with(s, &[]);
+        let mark = s.marks.iter().find(|m| m.id == id).unwrap();
+        let Form::Polyline { points, closed } = &mark.form else {
+            panic!("{id} is {:?}", mark.form);
+        };
+        assert!(!closed);
+        points
+            .iter()
+            .map(|p| {
+                [
+                    eval::real(&p[0], &env).unwrap(),
+                    eval::real(&p[1], &env).unwrap(),
+                ]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_path_is_open_unless_it_says_closed() {
+        let s = scene(
+            "let A = (0, 0)
+             let B = (1, 0)
+             let closed = (2, 2)
+             path line = A, B, (1, 1)
+             path named = A, B,
+               closed, A
+             path mixed = A, (cos(t), sin(t)) for t in 0..1, B
+             path shut = A, (cos(t), sin(t)) for t in 0..1, closed
+             path corners = A, B, (1, 1),
+               closed
+             region r = A, (cos(t), sin(t)) for t in 0..1",
+        )
+        .unwrap();
+        let form = |id: &str| &s.marks.iter().find(|m| m.id == id).unwrap().form;
+        // A line through points keeps the form a segment has.
+        assert_eq!(line_through(&s, "line").len(), 3);
+        // A point can be named `closed`: the word ends a path only as the last thing on its line.
+        assert_eq!(line_through(&s, "named")[2], [2.0, 2.0]);
+        assert!(matches!(form("mixed"), Form::Path(parts) if parts.len() == 3));
+        // Closed, it's what a region is, with or without an arc.
+        assert_eq!(form("shut"), form("r"));
+        assert!(matches!(form("corners"), Form::Region(parts) if parts.len() == 3));
+        // A path's type is the one its form has.
+        let is = |id: &str, kind: &str| {
+            let mark = s.marks.iter().find(|m| m.id == id).unwrap();
+            mark.tags.iter().any(|t| t == kind)
+        };
+        assert!(is("line", "segment") && is("mixed", "segment"));
+        assert!(is("shut", "region") && is("r", "region"));
+        let err = scene("region r = (0, 0), (1, 0), (1, 1), closed").unwrap_err();
+        assert!(err.message.contains("closed already"), "{err}");
+    }
+
+    #[test]
+    fn a_paths_piece_can_be_a_point_for_each_value_of_a_list() {
+        let s = scene(
+            "let N = 3
+             sequence v_0 = (1, 0), v_{n+1} = 2·v_n for n in 0..N-1
+             path terms = v_j for j in {0, 1, …, N}
+             path typed = v_j for j in {0, ..., N}
+             path evens = (k, k²) for k in {0, 2, …, 6}
+             path down = (k, 0) for k in {1, 0.5, …, -1}
+             path turns = (cos(a), sin(a)) for a in {0, π/2, …, 2·π}
+             path picked = (k, 1) for k in {5, -1, 2}
+             path between = (9, 9), v_j for j in {1, …, 2}, (8, 8)",
+        )
+        .unwrap();
+        // Each term of the sequence by its own name, not a choice among them all.
+        let Form::Polyline { points, .. } = &s.marks[0].form else {
+            panic!()
+        };
+        assert_eq!(points[2][0], Expr::sym("v_2.x"));
+        assert_eq!(
+            line_through(&s, "terms"),
+            [[1.0, 0.0], [2.0, 0.0], [4.0, 0.0], [8.0, 0.0]]
+        );
+        assert_eq!(line_through(&s, "typed"), line_through(&s, "terms"));
+        assert_eq!(
+            line_through(&s, "evens"),
+            [[0.0, 0.0], [2.0, 4.0], [4.0, 16.0], [6.0, 36.0]]
+        );
+        let xs = |id: &str| -> Vec<f64> { line_through(&s, id).iter().map(|p| p[0]).collect() };
+        assert_eq!(xs("down"), [1.0, 0.5, 0.0, -0.5, -1.0]);
+        // A step that isn't a whole number, with no index to convert: the last value is the one
+        // written, so the circle comes back to where it began as nearly as cos can say.
+        let turns = line_through(&s, "turns");
+        assert_eq!(turns.len(), 5);
+        assert!(near(turns[4][0], 1.0) && near(turns[1][1], 1.0));
+        assert_eq!(xs("picked"), [5.0, -1.0, 2.0]);
+        assert_eq!(xs("between"), [9.0, 2.0, 4.0, 8.0]);
+    }
+
+    #[test]
+    fn a_list_that_cannot_be_counted_says_why() {
+        let message = |doc: &str| scene(doc).unwrap_err().message;
+        // A list ends on one of its values, and says so where it wouldn't.
+        let short = message("path p = (k, 0) for k in {0, 0.4, …, 1}");
+        assert!(
+            short.contains("passes 1") && short.contains("0.8"),
+            "{short}"
+        );
+        let away = message("path p = (k, 0) for k in {0, 1, …, -3}");
+        assert!(away.contains("away from -3"), "{away}");
+        let still = message("path p = (k, 0) for k in {2, 2, …, 5}");
+        assert!(still.contains("no step"), "{still}");
+        // What a reader can change isn't a list's value: the path would have to change its form.
+        let moved = message("param n = 3 in 1..5\npath p = (k, 0) for k in {0, 1, …, n}");
+        assert!(
+            moved.contains("must be constant") || moved.contains("`n`"),
+            "{moved}"
+        );
+        // A range is every value between its ends, so it's an arc and has no braces.
+        let ranged = message("path p = (k, 0) for k in {0..3}");
+        assert!(ranged.contains("A range has no braces"), "{ranged}");
+        let shape = message("path p = (k, 0) for k in {0, 1, 2, …, 9}");
+        assert!(shape.contains("the second value shows the step"), "{shape}");
+        let open = message("path p = (k, 0) for k in {0, 1, …}");
+        assert!(open.contains("the second value shows the step"), "{open}");
+        // A sequence has only the terms it has.
+        let past = message(
+            "sequence v_0 = (1, 0), v_{n+1} = 2·v_n for n in 0..2\n\
+             path p = v_j for j in {0, …, 5}",
+        );
+        assert!(past.contains("terms 0 to 3"), "{past}");
     }
 
     #[test]

@@ -172,6 +172,9 @@ pub enum Form {
         closed: bool,
     },
     Region(Vec<Part>),
+    /// An open line through points and arcs. It has no inside, so it's a stroke only: closed,
+    /// it's a region.
+    Path(Vec<Part>),
     Dot([Expr; 2]),
     /// A shaft and a head, as one line. The head's size is in pixels, so it's a style's.
     Arrow {
@@ -523,6 +526,13 @@ impl Scene {
                 }),
                 Form::Region(parts) => json!({
                     "kind": "region",
+                    "parts": parts.iter().map(|p| match p {
+                        Part::Point(q) => pair(q),
+                        Part::Arc(a) => arc_json(a),
+                    }).collect::<Vec<_>>(),
+                }),
+                Form::Path(parts) => json!({
+                    "kind": "path",
                     "parts": parts.iter().map(|p| match p {
                         Part::Point(q) => pair(q),
                         Part::Arc(a) => arc_json(a),

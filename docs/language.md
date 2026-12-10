@@ -58,10 +58,10 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `pause 0.4` | A hold between moves, in seconds, a constant (see Constants). |
 | `curve c = …` | A drawn curve, in one of the forms below. |
 | `segment s = A, B` | A straight line between points. |
-| `path p = A, B, C` | An open line through points. |
+| `path p = A, f(t) for t in 0..1, B` | A line through points and arcs, open unless it ends with `closed` (see Paths). |
 | `polygon p = A, B, C` | A closed line through points. |
 | `rightangle m = A, V, B size 0.2` | A right-angle mark at `V`, a world size along each side. |
-| `region r = A, f(t) for t in 0..1` | A filled area bounded by points and arcs. |
+| `region r = A, f(t) for t in 0..1` | An area bounded by points and arcs: a path that's closed without saying so (see Paths). |
 | `dot P, Q` | Draws point bindings. A dot takes its point's name, so a style can target it. |
 | `label n = "−{q}" at P away D` | Text at a point, on the side `D` points to, in the figure's own coordinates. Its style's `distance` says how far. `{expr}` in the text is a value: a number, written to the style's `digits` and whole if it's whole, or a point, written as its style's `format` says. `$…$` in the text is mathematics, laid out (see Mathematics in labels). What a label says about a value is its style's `text`. Without text, each panel gives it (see Panels). A figure without panels needs text, unless the label is a value's. |
 | `label root at P` | A label named after a value is that value's label, as a dot is its point's, so one rule styles both. It's about that value, and its style's `text` says what it shows of it: with no text of its own, its image, which is the value unless a group is drawn through a map (see Panels). A value has one label. A label whose text is one value, `"{q - 1}"`, is about that value in the same way. |
@@ -127,6 +127,38 @@ it takes of a range's ends, and it doesn't make a collection two branches, so `f
 the whole range or nothing. `±x` alone would be the two values +x and −x, so it's an error that offers `{x, -x}` for those
 and `-x..x` or `0 ± x` for the interval. `∓` isn't a range, and a `±` in one end of a range, `0..(2 ± 1)`, would make two
 ranges: with both signs, count over them first, `for s in {1, -1}, k in 0..(2 + s)`.
+
+### Paths
+
+A `path` is one line through its pieces, in the order written. A piece is a point, an arc, or a point for each value
+of a list:
+
+```
+path string = A, rim(t) for t in meet..leave, B
+path steps = v_j for j in {0, 1, …, N}
+path lens = A, f(t) for t in 0..1, B, g(t) for t in 0..1, closed
+```
+
+- **An arc is `point for t in a..b`,** every value between the range's ends, as a parametric curve's is. It runs from
+  `a` to `b`, whichever is larger.
+- **A list in braces is its values one by one,** `for j in {0, 2, 5}`. With `…` it's the values a step apart, from the
+  first to the last, where the second shows the step: `{0, 1, …, 6}`, `{0, π/6, …, π}`, `{1, 0.5, …, -1}`. Without a
+  second, `{0, …, 6}`, the step is 1. Three dots, `...`, type the `…`. The values are constants (see Constants), so a
+  `let` can name one, and a list ends on one of its values: `{0, 0.4, …, 1}` is an error that says the value before 1
+  is 0.8. Where the value is a whole number, a name subscripted by the variable is a sequence's term there, so `v_j`
+  is `v_0`, `v_1` and on by their own names.
+- **It's open unless it says `closed`,** as the last word of its pieces, which joins the last to the first. A point
+  can still be named `closed`: it's the word only where nothing follows it on its line.
+- **Open, it's a stroke.** It has no inside, so a `fill` asks for nothing. A line through points is the same mark a
+  `segment` of those points is, and one with an arc in it is styled as a segment too: its type is `segment`. Where an
+  arc's point doesn't exist the line has a gap there, as the arc alone would.
+- **Closed, it's a `region`,** which is the same statement closed by its name. With nothing said it's its outline as a
+  stroke, and `fill` fills it. Its type is `region`.
+- **`polygon` is still a closed line through points with no fill.** `path p = A, B, C, closed` is the one a `fill`
+  fills.
+
+Only a path and a region take a list with `…` for now. A collection's list is still written one by one, and its
+range still counts whole numbers (see Collections).
 
 ### Viewport
 
@@ -905,6 +937,7 @@ the difference. What that means for each thing that uses one:
 | A style value | Hides the mark. To respond instead, `let shown = exists(P)` and use `shown`. |
 | A parametric curve's point | Leaves a gap there, and the curve can come in pieces. |
 | A region's boundary | Hides the region: with a gap it doesn't enclose anything. |
+| An open path's arc | Leaves a gap there, and nothing is drawn across it. |
 | `fit` | Skips it, and if nothing is left, uses the declared `x` and `y`. |
 | `handle` | Can't be grabbed. An inverse with no answer leaves its param where it is, and a handle's other param still moves. |
 | `action` | A next value with no answer leaves its param where it is, and the action's other params are still set. |
@@ -1006,7 +1039,7 @@ pixels, so they can't be in `em`.
 | `head` | Arrows | The head's length. Defaults to 14 px. |
 | `distance` | Labels | How far a label written with `away` sits from its point. Defaults to 16/17 em. With `place: sides`, the gap from its dot's edge to its text's nearest edge, 0.3 em by default. |
 | `show` | Any mark | Draws it only while this is above 0, decided per frame. Can also read `view.width`, the view's width in world units, for zoom levels. |
-| `trim` | Curves, lines, arrows, circles | How much of the stroke is drawn, from its start: 0 to 1 of a curve's parameter, or of a straight line's length. An arrow grows from its tail. A circle starts due east of its center and runs counterclockwise, and is drawn as a line to be trimmed. A collection of curves can trim each one with its variables. A traced curve, a region, dots and circles in a collection have no start, so they can't. |
+| `trim` | Curves, lines, arrows, circles | How much of the stroke is drawn, from its start: 0 to 1 of a curve's parameter, or of a straight line's length. An arrow grows from its tail. A circle starts due east of its center and runs counterclockwise, and is drawn as a line to be trimmed. A collection of curves can trim each one with its variables. An open path is trimmed by its length, each piece of it if it has a gap. A traced curve, a region, dots and circles in a collection have no start, so they can't. |
 
 ### What's drawn with nothing said
 

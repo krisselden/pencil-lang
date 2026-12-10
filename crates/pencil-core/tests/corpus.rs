@@ -7691,3 +7691,127 @@ fn newton_steps_button_takes_the_sequences_next_step() {
     .unwrap();
     assert_eq!((value(&pressed, "a"), value(&pressed, "b")), (1.5, 1.5));
 }
+
+fn taut_string() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("026-taut-string/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("026-taut-string/taut-string.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn taut_string_ir_matches_golden() {
+    let figure = taut_string();
+    // One mark from end to end: two points with an arc between them, and open.
+    let pencil_core::ir::Form::Path(parts) = mark_form(&figure, "string") else {
+        panic!("the string is a path");
+    };
+    assert!(matches!(
+        parts[..],
+        [
+            pencil_core::ir::Part::Point(_),
+            pencil_core::ir::Part::Arc(_),
+            pencil_core::ir::Part::Point(_)
+        ]
+    ));
+    let actual = golden_text(&figure.scene.to_json());
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/026-taut-string/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// The string is taut, tested without the angles the figure finds its arc by: it starts at A and
+/// ends at B, each straight part touches the disk only where the arc takes over, which is what
+/// a tangent is, and between them it stays on the disk's edge, going one way round, over the top.
+#[test]
+fn taut_string_is_two_tangents_and_the_arc_between_them() {
+    let figure = taut_string();
+    let b = [2.6, -0.7];
+    for a in [
+        [-2.5, -0.9],
+        [-3.0, 0.8],
+        [-1.4, -1.2],
+        [-1.4, 0.8],
+        [-2.2, 0.1],
+    ] {
+        let env =
+            pencil_core::eval::frame_env(&figure, &level_curve_at(&[("ax", a[0]), ("ay", a[1])]))
+                .unwrap();
+        let lines = pencil_core::stroke::lines(
+            mark_form(&figure, "string"),
+            &env,
+            &figure.scene.viewport,
+            560,
+            280,
+            false,
+            0.0,
+        )
+        .unwrap();
+        let [line] = &lines[..] else {
+            panic!("one line from A to B, found {}", lines.len());
+        };
+        assert!(!line.closed);
+        let points = &line.points;
+        let last = points.len() - 1;
+        assert_eq!((points[0], points[last]), (a, b), "from {a:?}");
+        // All but its ends is on the circle of radius 1 about the origin.
+        let arc = &points[1..last];
+        assert!(arc.len() > 8, "{} points on the arc", arc.len());
+        for p in arc {
+            assert!((p[0].hypot(p[1]) - 1.0).abs() < 1e-12, "{p:?} from {a:?}");
+        }
+        // A tangent from an end meets the radius to where it touches at a right angle.
+        for (end, touch) in [(a, arc[0]), (b, arc[arc.len() - 1])] {
+            let along = [touch[0] - end[0], touch[1] - end[1]];
+            let dot = along[0] * touch[0] + along[1] * touch[1];
+            assert!(dot.abs() < 1e-12, "{dot} at {touch:?} from {a:?}");
+            // So its length is what Pythagoras says, with the radius and the way to the center.
+            let want = (end[0] * end[0] + end[1] * end[1] - 1.0).sqrt();
+            assert!((along[0].hypot(along[1]) - want).abs() < 1e-12);
+        }
+        // Clockwise all the way, and over the top: it's above the center's height where it
+        // crosses over the center.
+        for pair in arc.windows(2) {
+            let turn = pair[0][0] * pair[1][1] - pair[0][1] * pair[1][0];
+            assert!(turn < 0.0, "{pair:?} from {a:?}");
+        }
+        let over = arc
+            .iter()
+            .min_by(|p, q| p[0].abs().total_cmp(&q[0].abs()))
+            .unwrap();
+        assert!(over[1] > 0.9, "{over:?} from {a:?}");
+        // The shortest way over: no longer than going by the top of the disk through any other
+        // pair of points on it, tried on a grid. A straight part can't go through the disk, so
+        // its end is on the outer side of the tangent where it lands.
+        let length: f64 = points
+            .windows(2)
+            .map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1]))
+            .sum();
+        let rim = |t: f64| [t.cos(), t.sin()];
+        let far = |p: [f64; 2], q: [f64; 2]| (q[0] - p[0]).hypot(q[1] - p[1]);
+        let clear =
+            |end: [f64; 2], q: [f64; 2]| (end[0] - q[0]) * q[0] + (end[1] - q[1]) * q[1] >= 0.0;
+        let steps = 400;
+        let mut best = f64::INFINITY;
+        for i in 0..=steps {
+            // Where it meets the disk, from the far left round to the top.
+            let meet = std::f64::consts::PI * (1.0 - 0.5 * i as f64 / steps as f64);
+            for j in 0..=steps {
+                let leave = std::f64::consts::FRAC_PI_2 * (1.0 - j as f64 / steps as f64);
+                if clear(a, rim(meet)) && clear(b, rim(leave)) {
+                    let way = far(a, rim(meet)) + (meet - leave) + far(rim(leave), b);
+                    best = best.min(way);
+                }
+            }
+        }
+        // The grid's best is a little long, since it misses the exact points, and the sampled
+        // arc a little short, since chords cut corners.
+        assert!(length <= best + 1e-9, "{length} against {best} from {a:?}");
+        assert!(best - length < 1e-3, "{length} against {best} from {a:?}");
+    }
+}

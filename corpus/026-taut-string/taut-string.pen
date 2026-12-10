@@ -1,0 +1,43 @@
+// A string pulled tight from A to B over a disk that's in the way. It runs straight to the disk,
+// round it, and straight on, and it's one path: two points with an arc between them. Where it
+// meets the disk it's a tangent, so the radius there is at right angles to it, and that's
+// enough to say where: the angle at O between A and the point it touches has cosine r/|A|.
+doc taut_string
+
+param ax = -2.5 in -3..-1.4
+param ay = -0.9 in -1.2..0.8
+
+viewport { x: -3.3..3.3, y: -1.65..1.65 }
+
+let r = 1
+let O = (0, 0)
+let A = (ax, ay)
+let B = (2.6, -0.7)
+
+// How far round the disk a tangent from p touches it, from p's own direction.
+fn swing(p) = acos(r / abs(p))
+fn rim(t) = r·(cos(t), sin(t))
+
+// The string goes over the top, so it meets the disk clockwise of A and leaves it counterclockwise
+// of B. A is on the left, where an angle counts from 0 to 2π.
+let meet = mod(atan2(A.y, A.x), 2·π) - swing(A)
+let leave = atan2(B.y, B.x) + swing(B)
+
+curve disk = circle(O, rim(0))
+path string = A, rim(t) for t in meet..leave, B
+
+// The radius to each end of the arc, which the string leaves at a right angle.
+let T = rim(meet)
+let U = rim(leave)
+segment radius_t = O, T tag radius
+segment radius_u = O, U tag radius
+rightangle square_t = O, T, A size 0.1
+rightangle square_u = O, U, B size 0.1
+
+dot O, B
+dot A
+handle A sets ax = pointer.x, ay = pointer.y
+
+label name_a = "A" at A away (-1, 0)
+label name_b = "B" at B away (1, 0)
+label length = "string {dist(A, T) + r·(meet - leave) + dist(U, B)}, straight {dist(A, B)}"

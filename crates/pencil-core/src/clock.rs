@@ -165,7 +165,7 @@ fn scene_exprs(scene: &Scene, f: &mut impl FnMut(&Expr)) {
             }
             Form::Parametric(a) => arc(a, f),
             Form::Polyline { points, .. } => points.iter().for_each(|p| pair(p, f)),
-            Form::Region(parts) => {
+            Form::Region(parts) | Form::Path(parts) => {
                 for part in parts {
                     match part {
                         crate::ir::Part::Point(p) => pair(p, f),

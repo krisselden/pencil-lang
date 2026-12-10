@@ -59,6 +59,7 @@ const FIGURES = [
   ['023 zoom loop', 'corpus/023-zoom-loop/zoom-loop.pen', [['zoom-loop', [THEME, 'corpus/023-zoom-loop/plain.style']]]],
   ['024 level curve', 'corpus/024-level-curve/level-curve.pen', [['level-curve', [THEME, 'corpus/024-level-curve/plain.style']]]],
   ['025 newton steps', 'corpus/025-newton-steps/newton-steps.pen', [['newton-steps', [THEME, 'corpus/025-newton-steps/plain.style']]]],
+  ['026 taut string', 'corpus/026-taut-string/taut-string.pen', [['taut-string', [THEME, 'corpus/026-taut-string/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {
