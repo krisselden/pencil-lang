@@ -561,6 +561,19 @@ test.describe('the playground\'s bars', () => {
     expect((await line()).at).toBe(before);
   });
 
+  test('a press on a tab that the tabs are redrawn during, as an edit compiles, still shows its file', async ({ page }) => {
+    await openPlayground(page, 'figure=circle');
+    const sheet = page.locator('#tabs .pick', { hasText: 'circle.style' });
+    const box = await sheet.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // An edit between the press and the release redraws the tabs, as one that compiles does.
+    await page.locator('#source').evaluate((t) => t.dispatchEvent(new Event('input')));
+    await page.mouse.up();
+    await expect(page.locator('#source')).toHaveAttribute('aria-label', /circle\.style$/);
+    await expect(activeTab(page)).toHaveText(/^circle\.style/);
+  });
+
   test('a narrow window has one small bar, with the rest in two menus worked by the keyboard', async ({ page }) => {
     test.skip(!inMenus(page), 'a wide window shows the buttons in place');
     await openPlayground(page, 'figure=explainer');
