@@ -1,0 +1,127 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "label.pfig",
+  "hash": "120ccd1b6a5f4396",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {},
+    "duration": null,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "a",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "a",
+        "max": 7.0,
+        "min": 1.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "s",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "s",
+        "max": 6.283185307179586,
+        "min": 0.0,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [],
+    "size": [
+      480.0,
+      480.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 480.0,
+      "width": 480.0,
+      "x": [
+        -1.5,
+        1.5
+      ],
+      "y": [
+        -1.5,
+        1.5
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 480,
+        "scale": 1,
+        "src": "label.png",
+        "webp": "label.webp",
+        "width": 480
+      },
+      {
+        "height": 960,
+        "scale": 2,
+        "src": "label-2x.png",
+        "webp": "label-2x.webp",
+        "width": 960
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "a": [
+        1.0,
+        7.0
+      ],
+      "s": [
+        0.0,
+        6.283185307179586
+      ]
+    },
+    "readouts": [],
+    "time": 0.0,
+    "values": {
+      "a": 3.0,
+      "s": 0.4
+    }
+  },
+  "sources": [
+    "site/getting-started/label.pen",
+    "site/getting-started/first.style"
+  ]
+}

@@ -1,0 +1,9 @@
+// The same figure for a phone, after `plain.style`: about as big as a phone draws it, so a pixel
+// here is about a pixel there, with its names and lines smaller to match.
+style figure { width: 327px; height: 264px }
+style label { size: 0.8em }
+style label.note { size: 0.72em }
+style zero, one { radius: 2.5px }
+style .mesh { width: 0.75px }
+style shadow { width: 1.25px; dash: 4px; gap: 3.5px }
+style level { width: 2.5px }

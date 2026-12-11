@@ -1,0 +1,66 @@
+// What "level curve" means, in space. The ratio |z − 1| / (|z| + 1) is a height over the plane
+// around 1: a cone at 1, where it's about |z − 1| / 2, rising to exactly 1 along the real axis
+// from 0 leftward, its highest value. A flat plane at height k meets that surface in every point
+// at exactly that height, the level curve for k, and dropped to the floor that curve is the
+// limaçon of points tangent to the circle at 1.
+doc level_curve
+
+param k "height" = 0.5 in 0.05..0.8 step 0.01
+param turn = -0.5 in -π..π
+param tilt = 0.55 in 0.1..1.45
+
+// The plane is the floor and z is the height over it. The reader turns the view by dragging it:
+// across turns it about the height, round and round, and up and down tilts it between nearly
+// side-on and nearly straight down. The window holds the patch and its heights however it's
+// turned: its corners are 4√2 from the middle, and the highest of them is 2.55 up.
+viewport { x: -8..8, y: -6.45..6.45, up: z, yaw: turn, pitch: tilt }
+handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+
+// The patch: the square of half-width R around 1.
+let R = 4
+// A height is drawn `lift` times as tall as it is, or the surface would be nearly flat.
+let lift = 5.75
+fn height(w) = abs(w - 1) / (abs(w) + 1)
+// A point of the plane at a height. The patch's middle, halfway up, is the origin, which is
+// what the view turns about.
+fn at_height(w, h) = (w.x - 1, w.y, lift·(h - 1 / 2))
+fn surface(w) = at_height(w, height(w))
+
+// The floor, and 0 and 1 on it.
+let corner_0 = 1 - R - R·i
+let corner_1 = 1 + R - R·i
+let corner_2 = 1 + R + R·i
+let corner_3 = 1 - R + R·i
+polygon floor = at_height(corner_0, 0), at_height(corner_1, 0), at_height(corner_2, 0), at_height(corner_3, 0)
+
+// The level set at height k: the limaçon around 1, r(θ) = 2k(1 + k cos θ) / (1 − k²). Past
+// k = 2/3 it reaches beyond the patch, where no surface is drawn, so it stops at the patch's
+// edge: a root of a negative number has no value, and a curve has a gap where its point has none.
+fn limacon(θ) = 1 + 2·k·(1 + k·cos(θ)) / (1 - k²)·exp(i·θ)
+fn on_patch(w) = sqrt(min(R - abs(w.x - 1), R - abs(w.y)))
+fn kept(w) = w + (on_patch(w) - on_patch(w))
+
+// Its shadow on the floor, where a figure in the plane draws it.
+curve shadow = parametric (θ): at_height(kept(limacon(θ)), 0) for θ in 0..2·π
+let zero = at_height(0, 0)
+let one = at_height(1, 0)
+dot zero, one
+label name_zero = "0" at zero
+label name_one = "1" at one
+
+// The surface, as lines across and up the patch every half, so that the lines through 1 meet at
+// the cone's tip. It's drawn twice, before the plane and after it, so that a sheet can show under
+// the plane what's below it and over the plane what's above.
+curves across_below = parametric (t): surface(1 + t + s / 2·i) for t in -R..R for s in -8..8 tag mesh, below
+curves up_below = parametric (t): surface(1 + s / 2 + t·i) for t in -R..R for s in -8..8 tag mesh, below
+
+// The plane at height k, and where it meets the surface.
+let plane_z = lift·(k - 1 / 2)
+region plane = at_height(corner_0, k), at_height(corner_1, k), at_height(corner_2, k), at_height(corner_3, k)
+curves across_above = parametric (t): surface(1 + t + s / 2·i) for t in -R..R for s in -8..8 tag mesh, above
+curves up_above = parametric (t): surface(1 + s / 2 + t·i) for t in -R..R for s in -8..8 tag mesh, above
+curve level = parametric (θ): at_height(kept(limacon(θ)), k) for θ in 0..2·π
+
+// The plane's name, at whichever of its corners is furthest right as the view stands.
+let rightmost = 1 + R·sign(cos(turn)) - R·sign(sin(turn))·i
+label name_plane = "height $k$" at at_height(rightmost, k) away (1, 0) tag note

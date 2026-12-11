@@ -1,0 +1,174 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "level-curve.pfig",
+  "hash": "fdc458d6faa0492f",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(96 66 166)",
+      "accent_soft": "rgb(157 144 200)",
+      "blue": "rgb(0 104 181)",
+      "blue_soft": "rgb(124 166 208)",
+      "green": "rgb(22 123 38)",
+      "green_soft": "rgb(130 176 127)",
+      "ink": "rgb(18 17 15)",
+      "muted": "rgb(110 106 99)",
+      "paper_color": "rgb(242 240 235)",
+      "red": "rgb(171 58 51)",
+      "red_soft": "rgb(209 142 131)",
+      "rule": "rgb(214 212 207)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "view",
+        "panel": 0,
+        "params": [
+          "turn",
+          "tilt"
+        ],
+        "view": true
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": "height",
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "k",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "k",
+        "max": 0.8,
+        "min": 0.05,
+        "reads": [],
+        "step": 0.01
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "turn",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "turn",
+        "max": 3.141592653589793,
+        "min": -3.141592653589793,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "tilt",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "tilt",
+        "max": 1.45,
+        "min": 0.1,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [],
+    "size": [
+      520.0,
+      420.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 420.0,
+      "width": 520.0,
+      "x": [
+        -8.0,
+        8.0
+      ],
+      "y": [
+        -6.45,
+        6.45
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 420,
+        "scale": 1,
+        "src": "level-curve.png",
+        "webp": "level-curve.webp",
+        "width": 520
+      },
+      {
+        "height": 840,
+        "scale": 2,
+        "src": "level-curve-2x.png",
+        "webp": "level-curve-2x.webp",
+        "width": 1040
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "k": [
+        0.05,
+        0.8
+      ],
+      "tilt": [
+        0.1,
+        1.45
+      ],
+      "turn": [
+        -3.141592653589793,
+        3.141592653589793
+      ]
+    },
+    "readouts": [],
+    "time": 0.0,
+    "values": {
+      "k": 0.5,
+      "tilt": 0.55,
+      "turn": -0.5
+    }
+  },
+  "sources": [
+    "corpus/024-level-curve/level-curve.pen",
+    "corpus/theme.style",
+    "corpus/024-level-curve/plain.style"
+  ]
+}

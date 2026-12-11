@@ -1,0 +1,168 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "taut-string.pfig",
+  "hash": "e89a78de53e2ab59",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(96 66 166)",
+      "accent_soft": "rgb(157 144 200)",
+      "blue": "rgb(0 104 181)",
+      "blue_soft": "rgb(124 166 208)",
+      "green": "rgb(22 123 38)",
+      "green_soft": "rgb(130 176 127)",
+      "ink": "rgb(18 17 15)",
+      "muted": "rgb(110 106 99)",
+      "paper_color": "rgb(242 240 235)",
+      "red": "rgb(171 58 51)",
+      "red_soft": "rgb(209 142 131)",
+      "rule": "rgb(214 212 207)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "A",
+        "panel": 0,
+        "params": [
+          "ax",
+          "ay"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "ax",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "ax",
+        "max": -1.4,
+        "min": -3.0,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "ay",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "ay",
+        "max": 0.8,
+        "min": -1.2,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "length",
+        "room": [
+          9.446998596191406,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      560.0,
+      280.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 280.0,
+      "width": 560.0,
+      "x": [
+        -3.3,
+        3.3
+      ],
+      "y": [
+        -1.65,
+        1.65
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 280,
+        "scale": 1,
+        "src": "taut-string.png",
+        "webp": "taut-string.webp",
+        "width": 560
+      },
+      {
+        "height": 560,
+        "scale": 2,
+        "src": "taut-string-2x.png",
+        "webp": "taut-string-2x.webp",
+        "width": 1120
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "ax": [
+        -3.0,
+        -1.4
+      ],
+      "ay": [
+        -1.2,
+        0.8
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "length",
+        "laid": null,
+        "math": true,
+        "text": "string 6.34, straight 5.10",
+        "width": 9.442000389099121,
+        "words": "string 6.34, straight 5.10"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "ax": -2.5,
+      "ay": -0.9
+    }
+  },
+  "sources": [
+    "corpus/026-taut-string/taut-string.pen",
+    "corpus/theme.style",
+    "corpus/026-taut-string/plain.style"
+  ]
+}

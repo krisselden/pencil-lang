@@ -1,0 +1,215 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "floor-cell.pfig",
+  "hash": "5987bf4ab9628320",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "X",
+        "panel": 0,
+        "params": [
+          "x"
+        ]
+      },
+      {
+        "mark": "P",
+        "panel": 0,
+        "params": [
+          "px",
+          "py"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "x",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "x",
+        "max": 5.95,
+        "min": 0.05,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "px",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "px",
+        "max": 2.6,
+        "min": -2.6,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "py",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "py",
+        "max": 1.6,
+        "min": -1.6,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "floor_x",
+        "room": [
+          6.585000038146973,
+          1.4
+        ]
+      },
+      {
+        "id": "floor_p",
+        "room": [
+          13.357995986938477,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      560.0,
+      436.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 436.0,
+      "width": 560.0,
+      "x": [
+        -3.6,
+        3.6
+      ],
+      "y": [
+        -2.17,
+        3.44
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 436,
+        "scale": 1,
+        "src": "floor-cell.png",
+        "webp": "floor-cell.webp",
+        "width": 560
+      },
+      {
+        "height": 872,
+        "scale": 2,
+        "src": "floor-cell-2x.png",
+        "webp": "floor-cell-2x.webp",
+        "width": 1120
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "px": [
+        -2.6,
+        2.6
+      ],
+      "py": [
+        -1.6,
+        1.6
+      ],
+      "x": [
+        0.05,
+        5.95
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "floor_x",
+        "laid": null,
+        "math": true,
+        "text": "floor(3.70) = 3",
+        "width": 5.471999168395996,
+        "words": "floor(3.70) = 3"
+      },
+      {
+        "height": 1.4,
+        "id": "floor_p",
+        "laid": null,
+        "math": true,
+        "text": "floor(0.52, 0.35) = (0, 0)",
+        "width": 9.023998260498047,
+        "words": "floor(0.52, 0.35) = (0, 0)"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "px": 0.35,
+      "py": 0.3,
+      "x": 3.7
+    }
+  },
+  "sources": [
+    "corpus/019-floor-cell/floor-cell.pen",
+    "corpus/theme.style",
+    "corpus/019-floor-cell/plain.style",
+    "corpus/dark.style"
+  ]
+}

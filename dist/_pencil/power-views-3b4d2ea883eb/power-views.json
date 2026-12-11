@@ -1,0 +1,486 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "power-views.pfig",
+  "hash": "64f7e8c1e455daf1",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "z",
+        "panel": 0,
+        "params": [
+          "zx",
+          "zy"
+        ]
+      },
+      {
+        "mark": "z",
+        "panel": 1,
+        "params": [
+          "zx",
+          "zy"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": "a·(this) + bi·(this)",
+        "id": "steps",
+        "rect": [
+          -0.0,
+          0.0373134328358209,
+          1.0,
+          0.4202066590126292
+        ],
+        "title": "Each step"
+      },
+      {
+        "formula": "center zⁿ, radius k·|zⁿ|",
+        "id": "chain",
+        "rect": [
+          -0.0,
+          0.5120551090700345,
+          0.4918032786885246,
+          0.48794489092996557
+        ],
+        "title": "Circles on the powers"
+      },
+      {
+        "formula": "n·log z",
+        "id": "log_view",
+        "rect": [
+          0.5081967213114754,
+          0.5120551090700345,
+          0.4918032786885246,
+          0.48794489092996557
+        ],
+        "title": "As log length and angle"
+      }
+    ],
+    "params": [
+      {
+        "caption": "steps each way",
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "n",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "n",
+        "max": 10.0,
+        "min": 1.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "zx",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "zx",
+        "max": 2.4,
+        "min": -2.4,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "zy",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "zy",
+        "max": 2.2555555555555555,
+        "min": -2.2555555555555555,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "say_z",
+        "room": [
+          6.805000000000001,
+          1.4
+        ]
+      },
+      {
+        "id": "say_length",
+        "room": [
+          3.691555555555556,
+          1.4
+        ]
+      },
+      {
+        "id": "say_angle",
+        "room": [
+          10.027777777777779,
+          1.4
+        ]
+      },
+      {
+        "id": "say_slope",
+        "room": [
+          11.54833318456014,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      732.0,
+      696.8
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 292.8,
+      "width": 732.0,
+      "x": [
+        -6.138888888888889,
+        6.138888888888889
+      ],
+      "y": [
+        -2.4555555555555557,
+        2.4555555555555557
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 698,
+        "scale": 1,
+        "src": "power-views.png",
+        "webp": "power-views.webp",
+        "width": 732
+      },
+      {
+        "height": 1394,
+        "scale": 2,
+        "src": "power-views-2x.png",
+        "webp": "power-views-2x.webp",
+        "width": 1464
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "n": [
+        1.0,
+        10.0
+      ],
+      "zx": [
+        -2.4,
+        2.4
+      ],
+      "zy": [
+        -2.2555555555555555,
+        2.2555555555555555
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "say_z",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑧",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 0.6797777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.94",
+              "top": -0.5,
+              "x": 1.6055555555555556
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "+",
+              "top": -0.5,
+              "x": 3.442777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.83𝑖",
+              "top": -0.5,
+              "x": 4.313000000000001
+            }
+          ]
+        },
+        "math": true,
+        "text": "$z = 0.94 + 0.83i$",
+        "width": 6.157000000000001,
+        "words": "z = 0.94 + 0.83i"
+      },
+      {
+        "height": 1.4,
+        "id": "say_length",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "|𝑧",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "|",
+              "top": -0.5,
+              "x": 0.663
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 1.150777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "1.25",
+              "top": -0.5,
+              "x": 2.0765555555555557
+            }
+          ]
+        },
+        "math": true,
+        "text": "$|z| = 1.25$",
+        "width": 3.691555555555556,
+        "words": "the absolute value of z = 1.25"
+      },
+      {
+        "height": 1.4,
+        "id": "say_angle",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "arg",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑧",
+              "top": -0.5,
+              "x": 1.4956666666666667
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 2.1754444444444445
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "41°",
+              "top": -0.5,
+              "x": 3.1012222222222223
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 4.5760000000000005
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.72",
+              "top": -0.5,
+              "x": 5.501777777777778
+            }
+          ]
+        },
+        "math": true,
+        "text": "$arg z = 41° = 0.72$",
+        "width": 7.116777777777778,
+        "words": "arg z = 41° = 0.72"
+      },
+      {
+        "height": 1.4,
+        "id": "say_slope",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "slope ",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 2.2059998512268066
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "arg",
+              "top": -0.5,
+              "x": 3.1317776290045845
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑧",
+              "top": -0.5,
+              "x": 4.627444295671252
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "∕",
+              "top": -0.5,
+              "x": 5.080444295671251
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "log",
+              "top": -0.5,
+              "x": 5.774110962337918
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "|𝑧",
+              "top": -0.5,
+              "x": 7.208777629004585
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "|",
+              "top": -0.5,
+              "x": 7.871777629004585
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 8.359555406782363
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "3.20",
+              "top": -0.5,
+              "x": 9.285333184560141
+            }
+          ]
+        },
+        "math": true,
+        "text": "slope $= arg z∕log|z| = 3.20$",
+        "width": 10.90033318456014,
+        "words": "slope = arg z∕log the absolute value of z = 3.20"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "n": 4.0,
+      "zx": 0.94,
+      "zy": 0.83
+    }
+  },
+  "sources": [
+    "corpus/022-power-views/power-views.pen",
+    "corpus/theme.style",
+    "corpus/022-power-views/plain.style",
+    "corpus/dark.style"
+  ]
+}

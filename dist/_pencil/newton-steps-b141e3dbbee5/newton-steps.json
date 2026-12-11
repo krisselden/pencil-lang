@@ -1,0 +1,226 @@
+{
+  "build": "5d461a71967a2567",
+  "figure": "newton-steps.pfig",
+  "hash": "97eac9b1c6fb35f6",
+  "info": {
+    "actions": [
+      {
+        "caption": "one step",
+        "id": "step",
+        "params": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "caption": "start again",
+        "id": "back",
+        "params": [
+          "a",
+          "b"
+        ]
+      }
+    ],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "start",
+        "panel": 0,
+        "params": [
+          "a",
+          "b"
+        ]
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "a",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "a",
+        "max": 3.0,
+        "min": -3.0,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "b",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "b",
+        "max": 2.4,
+        "min": -2.4,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": "step",
+        "choice": null,
+        "control": {
+          "kind": "slider",
+          "name": "k",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "k",
+        "max": 6.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "spot",
+        "room": [
+          9.072999000549316,
+          1.4
+        ]
+      },
+      {
+        "id": "miss",
+        "room": [
+          5.999000072479248,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      327.0,
+      264.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 264.0,
+      "width": 327.0,
+      "x": [
+        -3.2,
+        3.2
+      ],
+      "y": [
+        -2.6,
+        2.6
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 264,
+        "scale": 1,
+        "src": "newton-steps.png",
+        "webp": "newton-steps.webp",
+        "width": 327
+      },
+      {
+        "height": 528,
+        "scale": 2,
+        "src": "newton-steps-2x.png",
+        "webp": "newton-steps-2x.webp",
+        "width": 654
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "a": [
+        -3.0,
+        3.0
+      ],
+      "b": [
+        -2.4,
+        2.4
+      ],
+      "k": [
+        0.0,
+        6.0
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "spot",
+        "laid": null,
+        "math": true,
+        "text": "step 0: (2.70, 2.10)",
+        "width": 6.902997970581055,
+        "words": "step 0: (2.70, 2.10)"
+      },
+      {
+        "height": 1.4,
+        "id": "miss",
+        "laid": null,
+        "math": true,
+        "text": "misses by 12.37",
+        "width": 5.994998931884766,
+        "words": "misses by 12.37"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "a": 2.7,
+      "b": 2.1,
+      "k": 0.0
+    }
+  },
+  "sources": [
+    "corpus/025-newton-steps/newton-steps.pen",
+    "corpus/theme.style",
+    "corpus/025-newton-steps/plain.style",
+    "corpus/025-newton-steps/narrow.style",
+    "corpus/dark.style"
+  ]
+}

@@ -1,0 +1,11 @@
+// The taut string on the site's paper.
+style figure { width: 560px; height: 280px }
+
+style disk { stroke: muted; width: 1px }
+style disk::inside { fill: rule }
+style string { stroke: accent; width: 2px }
+style .radius { stroke: muted; width: 1px }
+style decoration { stroke: muted; width: 1px }
+style O, B { fill: ink; radius: 3px }
+style A { fill: accent; radius: 5px }
+style name_a, name_b { fill: muted }
