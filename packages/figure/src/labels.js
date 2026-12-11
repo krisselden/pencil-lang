@@ -1,3 +1,4 @@
+// @ts-nocheck
 // Text over a figure, for every page. A settling label's spot comes from the figure, and
 // the same spring `place::spring` runs for video runs here over the page's clock, on its
 // offset from its point: a reader's drag has no time axis, and only the page has its history.

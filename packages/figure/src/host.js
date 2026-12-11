@@ -32,8 +32,14 @@ export {
 } from '../pkg/pencil_web.js';
 import { uses } from '../pkg/pencil_web.js';
 
+/** @type {Promise<import('../pkg/pencil_web.js').InitOutput> | null} */
 let starting = null;
 let started = false;
+
+/**
+ * What a page began fetching before this script ran, by name.
+ * @typedef {Record<string, Promise<Response | null> | undefined>} Ahead
+ */
 
 /**
  * What the page began fetching before this script ran, if it did, and hands it over: a response,
@@ -44,9 +50,11 @@ let started = false;
  *
  * It's this and not `<link rel="preload" as="fetch">` because WebKit doesn't give a preloaded
  * fetch to the script that asks for it, and downloads the file again.
+ * @param {string} name
+ * @returns {Promise<Response | null>}
  */
 export async function ahead(name) {
-  const waiting = globalThis.__pencilAhead;
+  const waiting = /** @type {{ __pencilAhead?: Ahead }} */ (globalThis).__pencilAhead;
   const early = waiting?.[name];
   if (!early) return null;
   delete waiting[name];
@@ -80,6 +88,7 @@ export const ready = () => (starting ??= start());
 /** Whether the core can be called now, without waiting. */
 export const isReady = () => started;
 
+/** @param {string} url */
 const fetchText = async (url) => {
   const response = await fetch(new URL(url, document.baseURI));
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
@@ -92,24 +101,36 @@ const fetchText = async (url) => {
  * the page. A used file is found from the file that names it, so its own name is a URL too, and
  * `read` is given that. A file that can't be read is left out, and compiling says which line
  * wanted it. `have` are files already at hand, by name, such as ones being edited.
+ * @param {string[]} names
+ * @param {string[]} texts
+ * @param {(file: string) => Promise<string>} [read]
+ * @param {Record<string, string>} [have]
+ * @returns {Promise<{ names: string[], files: Record<string, string> }>}
  */
 export async function gather(names, texts, read = fetchText, have = {}) {
   await ready();
+  /** Each file used, by name: `null` while it's being read, or if it couldn't be.
+   * @type {Record<string, string | null>} */
   const files = {};
+  /** @type {(name: string, text: string) => Promise<unknown>} */
   const visit = (name, text) =>
     Promise.all(
       uses(name, text).map(async (file) => {
         if (file in files) return;
         files[file] = null;
+        let used;
         try {
-          files[file] = have[file] ?? (await read(file));
+          used = have[file] ?? (await read(file));
         } catch {
           return;
         }
-        await visit(file, files[file]);
+        files[file] = used;
+        await visit(file, used);
       }),
     );
   await Promise.all(texts.map((text, i) => visit(names[i] ?? '', text)));
-  for (const [file, text] of Object.entries(files)) if (text === null) delete files[file];
-  return { names, files };
+  /** @type {Record<string, string>} */
+  const read_ = {};
+  for (const [file, text] of Object.entries(files)) if (text !== null) read_[file] = text;
+  return { names, files: read_ };
 }

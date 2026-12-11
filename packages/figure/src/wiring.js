@@ -1,3 +1,4 @@
+// @ts-nocheck
 // What makes a figure's controls work: its defaults in `<pencil-controls>`, or a page's own in the
 // `controls` slot. Either way, each control is marked with what it sets and each output with what
 // it shows, and this sets their ranges, steps and values from the figure, follows them each frame,

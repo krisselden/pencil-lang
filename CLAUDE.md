@@ -41,6 +41,7 @@ cargo run -p pencil-cli -- latex formulas.tex   # LaTeX from Desmos or MathLive,
 scripts/build-web.sh           # the WASM, into packages/figure/pkg
 pnpm install && pnpm test:web  # the element's and the playground's Playwright tests, in packages/figure/tests (after scripts/build-web.sh); PENCIL_MIN=1 runs them on the minified bundle, PENCIL_GL=1 on WebGL2
 cargo run --release -p pencil-cli -- video corpus/003-unroll/unroll.pen --style corpus/003-unroll/blog.style --size 1280 --out out/unroll.mp4
+pnpm --filter @pencil-lang/figure check   # the package's sources are JavaScript typed in JSDoc: tsc, strict, against the WASM's declarations in pkg (after scripts/build-web.sh). A file not yet typed says // @ts-nocheck
 scripts/serve.py              # port 8741, no caching; then open /web/playground.html, /web/unroll.html, /web/bounds.html, /web/tube.html, /web/strokes.html, /web/text.html, /web/terms.html, /web/stepped.html or /web/ast.html (add ?gl for WebGL2)
 node scripts/logo.mjs --touch   # the site's icon and its touch icon, from the hearts' formula; change the weight or gap there, not in the SVG
 cd site && pnpm install && pnpm build   # the pencil-lang.dev site into site/dist, after scripts/build-web.sh and cargo build --release -p pencil-cli, from the same source; pnpm dev serves it on 4321
@@ -54,7 +55,7 @@ cd site && pnpm install && pnpm build   # the pencil-lang.dev site into site/dis
 - `crates/pencil-cli`: the `pencil` command, including `check` (GPU against the oracle) and
   `video`.
 - `crates/pencil-web`: the WASM host.
-- `packages/figure`: `@pencil-lang/figure`, what a site installs. `.` is the `<pencil-figure>` element, `./host` the
+- `packages/figure`: `@pencil-lang/figure`, what a site installs. `.` is the `<pencil-figure>` element (`src/element.js`, with the GPU's starting, losing and trying again in `src/gpu.js`), `./host` the
   WASM as a page calls it, and `./astro` with `./Figure.astro` the Astro integration and component, which run
   `pencil build` and write the element around a compiled figure and its poster. Its tests are Playwright's. Its `fonts/`
   are the fonts labels are set in, and the only copies: the element loads them, the command has them built in, and the

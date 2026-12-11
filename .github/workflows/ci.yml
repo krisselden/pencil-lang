@@ -66,6 +66,9 @@ jobs:
           key: tools-${{ runner.os }}-${{ hashFiles('scripts/build-web.sh') }}
       - name: Build the package's WASM
         run: scripts/build-web.sh
+      # The package's sources are JavaScript typed in JSDoc, against the WASM's own declarations.
+      - name: Check the package's types
+        run: pnpm --filter @pencil-lang/figure check
       - name: Build the site
         if: env.CAN_DRAW_TEXT == 'true'
         run: pnpm --dir site build

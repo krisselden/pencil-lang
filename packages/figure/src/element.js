@@ -1,3 +1,4 @@
+// @ts-nocheck
 // <pencil-figure>: a Pencil figure on a page. It owns the canvas, the labels over it, the GPU and
 // the clock, so a page only says which figure and which sheets:
 //
@@ -77,8 +78,9 @@
 // couldn't make, has `detail.kept`: `true` when the figure before stays on screen, and `false` when
 // the player had none, as for the first figure, or after a new player started, which then shows
 // the figure that drew before, if there was one.
-import { Player, let_go, figure_size, figure_size_compiled, ready, isReady, gather, ahead } from './host.js';
-import { LABEL_CSS, LabelLayer, fonts } from './labels.js';
+import { figure_size, figure_size_compiled, ready, isReady, gather, ahead } from './host.js';
+import { Gpu } from './gpu.js';
+import { LABEL_CSS, LabelLayer } from './labels.js';
 import { match } from './fit.js';
 import { follow, settle, unfollow } from './scheme.js';
 import { CONTROLS_CSS, hasControls, markup, shape } from './controls.js';
@@ -90,12 +92,6 @@ const LOOP = 10;
 const REACH = 24;
 // How far from the viewport the GPU starts, so a figure is drawn by the time it's scrolled to.
 const NEAR = '200px';
-
-// How long a figure has to draw after starting again before a loss counts as a new one.
-const SETTLED = 30_000;
-// When a figure that has lost its GPU tries again: at once, then after a moment for a GPU process
-// that's restarting, then a little longer. After those it says `error`.
-const RETRIES = [0, 1000, 5000];
 
 const fetchText = async (url) => {
   const response = await fetch(new URL(url, document.baseURI));
@@ -181,9 +177,7 @@ export class PencilFigure extends HTMLElement {
   #internals = null;
   #tabbable = false; // whether the element made itself a tab stop, for stepping beats
   #size = null;
-  #player = null;
-  #starting = false;
-  #generation = 0;
+  #gpu; // the player and its canvas's context: starting, lost, tried again (`gpu.js`)
   #sources = null; // { doc, sheets, names, files } or { compiled }: the figure last put on a player
   #announced = null; // the sources the last `load` was for: a start again shows them without news
   #wanted = null; // sources a load asked for and that aren't shown yet: a new player starts from them
@@ -211,24 +205,7 @@ export class PencilFigure extends HTMLElement {
   #fresh = false;
   #seen = null;
   #resized = null;
-  // Starting again after the GPU is lost: how many times since the figure last settled, when it
-  // last did, whether it has drawn since, whether it's waiting for the page to be seen again,
-  // and that the `load` a start sends isn't news.
-  #tries = 0;
-  #restarted = 0;
-  #healthy = false;
-  #awaiting = false;
-  #quiet = false;
-  #retry = 0; // the timer for the next try
-  #reported = false; // whether it said `error` since it last drew
-  #playerId = -1; // the player's number and backend, which a trapped player can't say
-  #backend = null;
-  // A WebGL2 canvas whose context is being brought back, for the next player, and a start that
-  // waits for it.
-  #restoring = false;
-  #restoreTimer = 0;
-  #startPending = false;
-  #lose = null; // the canvas's `WEBGL_lose_context`, which a lost context doesn't give
+  #reported = false; // whether it said `error` for a lost GPU since it last drew
   #controlsSlot; // where the controls go, below the figure
   #wiring = new Wiring(this);
   #readouts = null; // what the readouts say, and at which time, worked out once a frame
@@ -243,6 +220,27 @@ export class PencilFigure extends HTMLElement {
     this.#stage.setAttribute('part', 'stage');
     root.append(style, this.#stage);
     this.#canvas = this.#makeCanvas();
+    this.#gpu = new Gpu(
+      {
+        newCanvas: () => this.#freshCanvas(),
+        gl: () => this.hasAttribute('gl'),
+        near: () => this.#visible,
+        up: (player, again) => this.#up(player, again),
+        down: () => this.#down(),
+        failed: (error) => {
+          // A load waiting on it hears now, and the next start, as when the figure is seen again,
+          // still begins from what it asked for.
+          this.#letDown();
+          this.#fail(error);
+        },
+        gaveUp: (error) => {
+          this.#reported = true;
+          this.#letDown();
+          this.dispatchEvent(new CustomEvent('error', { detail: { error, time: this.#time, fresh: false, gpu: true } }));
+        },
+      },
+      this.#canvas,
+    );
     // One em wide and out of sight. A reader changing their text size resizes it, though nothing
     // else about the figure changes, so the labels follow.
     this.#em = document.createElement('span');
@@ -348,7 +346,7 @@ export class PencilFigure extends HTMLElement {
         this.#visible = entries[entries.length - 1].isIntersecting;
         if (this.#visible) {
           this.#queueFetch();
-          this.#start();
+          this.#gpu.start();
         }
         this.#sync();
       },
@@ -418,232 +416,60 @@ export class PencilFigure extends HTMLElement {
     const canvas = document.createElement('canvas');
     canvas.setAttribute('part', 'canvas');
     if (this.#size) canvas.style.setProperty('--pencil-aspect', `${this.#size[0]} / ${this.#size[1]}`);
-    // WebGL says so when it loses its context, and drawing on carries on drawing nothing. The
-    // context is kept, to be brought back, since a browser counts a canvas's against its cap
-    // until the canvas is collected, which WebKit can leave for a long while.
-    canvas.addEventListener('webglcontextlost', (e) => {
-      e.preventDefault();
-      if (canvas !== this.#canvas) return;
-      if (this.#player) this.#recover(new Error('GPU context lost'));
-      else if (this.#restoring) this.#restoreLater(canvas);
-    });
-    canvas.addEventListener('webglcontextrestored', () => {
-      if (canvas !== this.#canvas || !this.#restoring) return;
-      this.#restoring = false;
-      clearTimeout(this.#restoreTimer);
-      this.#startIfPending();
-    });
     return canvas;
   }
 
-  /** Starts the GPU, once, when the element is near the viewport. */
-  async #start() {
-    if (this.#player || this.#starting) return;
-    // Its WebGL context is on its way back.
-    if (this.#restoring) {
-      this.#startPending = true;
-      return;
-    }
-    this.#starting = true;
-    const generation = this.#generation;
+  /** The player, while the GPU is up. */
+  get #player() {
+    return this.#gpu.player;
+  }
+
+  // ---- The GPU, which `gpu.js` starts, loses and starts again ----
+
+  /** A player is up, with nothing on it yet: it's given what the figure has, and compiles what a
+   * load asked for, or the figure that drew before. After a loss (`again`), a figure the page
+   * heard of is no news. */
+  #up(player, again) {
+    this.#installed = false;
+    player.set_measure(this.#layer.measure);
+    this.#setEm();
+    const sources = this.#wanted ?? this.#sources;
+    if (!sources) return;
     try {
-      // The text faces too, so labels are measured and first drawn in the fonts the poster has.
-      await Promise.all([ready(), fonts]);
-      if (generation !== this.#generation) return;
-      match(this.#canvas);
-      const player = await Player.create(this.#canvas, this.hasAttribute('gl'));
-      if (generation !== this.#generation) {
-        player.destroy();
-        return;
-      }
-      this.#player = player;
-      this.#installed = false;
-      this.#playerId = player.id;
-      this.#backend = player.backend;
-      this.#lose = player.backend === 'Gl' ? (this.#canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null) : null;
-      // A browser loses a GPU device after sleep or when its GPU process restarts, and says so.
-      player.on_lost(() => {
-        if (this.#player === player) this.#recover(new Error('GPU device lost'));
-      });
-      player.set_measure(this.#layer.measure);
-      this.#setEm();
-      const sources = this.#wanted ?? this.#sources;
-      if (sources) {
-        try {
-          this.#compile(sources);
-        } catch (error) {
-          this.#settle(sources, false);
-          this.#fail(error);
-        }
-      }
-      // Started, so nothing is waiting to try again, and the next `load` is news.
-      this.#awaiting = false;
-      this.#quiet = false;
-      clearTimeout(this.#retry);
-      this.#retry = 0;
+      this.#compile(sources, again);
     } catch (error) {
-      // Starting again can fail while the browser's GPU is still coming back.
-      if (this.#tries && generation === this.#generation) {
-        this.#starting = false;
-        this.#recover(error);
-      } else {
-        // A load waiting on it hears now, and the next start, as when the figure is seen again,
-        // still begins from what it asked for.
-        this.#letDown();
-        this.#fail(error);
-      }
-    } finally {
-      if (generation === this.#generation) this.#starting = false;
+      this.#settle(sources, false);
+      this.#fail(error);
     }
   }
 
-  // ---- A lost GPU ----
-
-  /** Whether a draw failed on the GPU's side, which a new player gets past: a trap inside the
-   * WASM (`unreachable`), after which that player can't be used again ("recursive use of an
-   * object"), a lost device or context, or no texture to draw into, as when a draw comes before
-   * the word that the device is lost. A GPU error on a device that isn't lost is the figure's,
-   * and is said at once, as any other. A trap can be the core's too: that one fails each time it's
-   * tried, and is said once the tries are done. */
-  #recoverable(error) {
-    if (error instanceof WebAssembly.RuntimeError) return true;
-    const message = String(error?.message ?? '');
-    if (/recursive use of an object|^GPU (device lost|context lost|surface)/.test(message)) return true;
-    if (!message.startsWith('GPU error:')) return false;
-    try {
-      return this.#player?.lost ?? false;
-    } catch {
-      return true;
-    }
-  }
-
-  /**
-   * The GPU went away under the figure, or a draw failed on its side: start the GPU again, keeping
-   * the figure's sources, time, held params and whether it's paused, with its poster meanwhile.
-   * It's tried at once, then after a second and after five, for a GPU process that's coming back,
-   * and then it's an `error` (with `detail.gpu`), tried once more each time the page is shown. A
-   * figure that draws again after that says `recover`. One that has drawn for a while since, or
-   * that the reader has come back to, has its tries back.
-   */
-  #recover(error) {
-    clearTimeout(this.#retry);
-    this.#retry = 0;
-    if (this.#healthy && performance.now() - this.#restarted > SETTLED) this.#tries = 0;
-    this.#tries += 1;
-    this.#dropGpu();
-    const wait = RETRIES[this.#tries - 1];
-    if (wait === undefined) {
-      this.#awaiting = true;
-      this.#reported = true;
-      this.#letDown();
-      this.dispatchEvent(new CustomEvent('error', { detail: { error, time: this.#time, fresh: false, gpu: true } }));
-    } else if (wait === 0) {
-      this.#restart();
-    } else {
-      this.#retry = setTimeout(() => {
-        this.#retry = 0;
-        this.#restart();
-      }, wait);
-    }
-  }
-
-  #restart() {
-    this.#restarted = performance.now();
-    this.#quiet = true;
-    if (this.#visible) this.#start();
-  }
-
-  /** The page was seen again, or brought back from the back/forward cache. */
-  #shown = () => {
-    if (document.visibilityState !== 'visible') return;
-    if (this.#awaiting && !this.#player) {
-      // One more try, which says `error` again if it fails.
-      this.#awaiting = false;
-      this.#tries = RETRIES.length;
-      this.#restart();
-    } else if (this.#healthy) {
-      this.#tries = 0;
-    }
-  };
-
-  /** Lets go of a player, even one that trapped, which can't be borrowed again: its device is
-   * let go of by its number. */
-  #letGo(player) {
-    try {
-      player.destroy();
-    } catch {
-      let_go(this.#playerId);
-    }
-  }
-
-  /** Lets go of the player, and nothing else, as `#teardown` does with the rest. The poster shows
-   * again until the figure draws. A WebGL2 canvas keeps its context, lost and brought back for
-   * the next player, and a WebGPU one gets a new canvas. */
-  #dropGpu() {
+  /** The player is gone: nothing draws, the clock stops where it is and runs again once there's a
+   * figure to draw, and the poster shows again until the figure does. The figure's sources, time,
+   * held params and whether it's paused are kept. */
+  #down() {
     cancelAnimationFrame(this.#raf);
     this.#raf = 0;
     this.#idle = true;
-    this.#generation += 1;
-    this.#starting = false;
-    this.#healthy = false;
     this.#stage.classList.remove('live');
-    const player = this.#player;
-    this.#player = null;
     this.#installed = false;
-    // The clock stops where it is, and runs again once there's a figure to draw.
     this.#sync();
-    if (player) {
-      this.#letGo(player);
-      if (this.#backend === 'Gl') this.#restore(this.#canvas);
-      else this.#freshCanvas();
-    }
     this.#drawn = false;
     this.#wait();
   }
 
-  /** Loses a WebGL2 context, if it isn't already, and brings it back, for the next player. One the
-   * browser lost and doesn't bring back within two seconds is given up on, for a new canvas. */
-  #restore(canvas) {
-    const gl = canvas.getContext('webgl2');
-    if (!gl || !this.#lose) {
-      this.#freshCanvas();
-      return;
-    }
-    this.#restoring = true;
-    // Its `webglcontextlost` brings it back; one already lost is brought back now.
-    if (gl.isContextLost()) this.#restoreLater(canvas);
-    else this.#lose.loseContext();
-    clearTimeout(this.#restoreTimer);
-    this.#restoreTimer = setTimeout(() => {
-      if (!this.#restoring || canvas !== this.#canvas) return;
-      this.#restoring = false;
-      this.#freshCanvas();
-      this.#startIfPending();
-    }, 2000);
-  }
-
-  /** Asks for a lost context back, once the event that says it's lost is done: only a loss whose
-   * event was cancelled can be restored. One the browser lost comes back by itself, if it can. */
-  #restoreLater(canvas) {
-    setTimeout(() => {
-      if (this.#restoring && canvas === this.#canvas) this.#lose?.restoreContext();
-    }, 0);
-  }
-
-  #startIfPending() {
-    if (!this.#startPending) return;
-    this.#startPending = false;
-    if (this.#visible) this.#start();
-  }
+  /** The page was seen again, or brought back from the back/forward cache. */
+  #shown = () => {
+    if (document.visibilityState === 'visible') this.#gpu.shown();
+  };
 
   /** A new canvas in place of the old one, which keeps its context for life. */
   #freshCanvas() {
-    this.#lose = null;
     const canvas = this.#makeCanvas();
     this.#resized?.unobserve(this.#canvas);
     this.#canvas.replaceWith(canvas);
     this.#canvas = canvas;
     this.#resized?.observe(canvas);
+    return canvas;
   }
 
   /** Lets go of the clock and the GPU. The figure's sources, time and held params are kept, so
@@ -655,19 +481,7 @@ export class PencilFigure extends HTMLElement {
     cancelAnimationFrame(this.#raf);
     this.#raf = 0;
     this.#idle = true;
-    const started = this.#player || this.#starting || this.#restoring;
-    this.#generation += 1;
-    this.#starting = false;
-    // Nothing waits to try again: a figure put back starts afresh.
-    clearTimeout(this.#retry);
-    this.#retry = 0;
-    this.#awaiting = false;
-    this.#quiet = false;
-    this.#tries = 0;
     this.#reported = false;
-    this.#restoring = false;
-    this.#startPending = false;
-    clearTimeout(this.#restoreTimer);
     // As a media element's `play()` does: what a load waits for isn't coming while it's out. A
     // figure put back still shows what was asked for.
     this.#letDown();
@@ -676,20 +490,11 @@ export class PencilFigure extends HTMLElement {
     // wires them again as it loads.
     this.#wiring.detach();
     this.#installed = false;
-    if (this.#player) {
-      this.#letGo(this.#player);
-      this.#player = null;
-      // A browser has only so many contexts live, and loses the oldest past that.
-      if (this.#backend === 'Gl') this.#lose?.loseContext();
-      else this.#canvas.getContext('webgpu')?.unconfigure();
-      this.#lose = null;
-    }
-    // A canvas keeps its context for life, so a figure put back gets a new one.
-    if (started) {
-      const canvas = this.#makeCanvas();
-      this.#canvas.replaceWith(canvas);
-      this.#canvas = canvas;
-      // And its poster back, until that one has drawn.
+    // What watched the canvas was let go of as the figure left, and a figure put back watches anew.
+    this.#resized = null;
+    // Nothing waits to try again, and a canvas that had started is a new one, with its poster
+    // back until that one has drawn.
+    if (this.#gpu.stop()) {
       this.#drawn = false;
       this.#wait();
     }
@@ -831,7 +636,7 @@ export class PencilFigure extends HTMLElement {
     const ticket = ++this.#loads;
     // Started again after losing its GPU, the figure the page heard of is no news. One that was
     // still compiling is, as the first one is.
-    const quiet = (this.#quiet || again) && sources === this.#announced;
+    const quiet = again && sources === this.#announced;
     const current = () => player === this.#player && ticket === this.#loads;
     pending.then(
       (figure) => {
@@ -843,14 +648,14 @@ export class PencilFigure extends HTMLElement {
           this.#show(player, figure, sources, quiet);
         } catch (error) {
           // A new player tries these sources again.
-          if (this.#recoverable(error)) return this.#recover(error);
+          if (this.#gpu.recoverable(error)) return this.#gpu.lost(error);
           this.#settle(sources, false);
           this.#fail(error);
         }
       },
       (error) => {
         if (!current()) return;
-        if (this.#recoverable(error)) return this.#recover(error);
+        if (this.#gpu.recoverable(error)) return this.#gpu.lost(error);
         // What failed is the new figure. The one on screen stays, if the player has one.
         const kept = this.#installed;
         this.#settle(sources, false);
@@ -1601,8 +1406,8 @@ export class PencilFigure extends HTMLElement {
     try {
       this.#layer.update(JSON.parse(this.#player.draw(this.#time, dpr)));
     } catch (error) {
-      if (this.#recoverable(error)) {
-        this.#recover(error);
+      if (this.#gpu.recoverable(error)) {
+        this.#gpu.lost(error);
         return;
       }
       this.pause();
@@ -1613,7 +1418,7 @@ export class PencilFigure extends HTMLElement {
       this.#drawn = true;
       this.#wait();
     }
-    this.#healthy = true;
+    this.#gpu.drew();
     this.#placeHandles();
     this.#readouts = null;
     this.#wiring.read();
@@ -1647,8 +1452,8 @@ export class PencilFigure extends HTMLElement {
       this.#player.resize(...match(this.#canvas));
       em = this.#setEm();
     } catch (error) {
-      if (!this.#recoverable(error)) throw error;
-      this.#recover(error);
+      if (!this.#gpu.recoverable(error)) throw error;
+      this.#gpu.lost(error);
       return;
     }
     if (em || this.#canvas.width !== width || this.#canvas.height !== height) {

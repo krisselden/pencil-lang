@@ -1,3 +1,4 @@
+// @ts-nocheck
 // A page that pins a theme, and a figure's sheets and poster that are picked by one.
 //
 // A figure's dark sheets and its dark poster are picked by `(prefers-color-scheme: dark)`, in a

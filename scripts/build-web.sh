@@ -22,7 +22,7 @@ if [ -n "$PENCIL_WASM_NAMES" ]; then NAMES=""; fi
 cargo build -p pencil-web --target wasm32-unknown-unknown --release
 # shellcheck disable=SC2086
 "$WASM_BINDGEN" target/wasm32-unknown-unknown/release/pencil_web.wasm \
-  --target web --no-typescript $NAMES --out-dir packages/figure/pkg
+  --target web $NAMES --out-dir packages/figure/pkg
 ls -la packages/figure/pkg
 
 # The minified bundle: what a site would ship, for the pages in web/ and the tests to load with
@@ -42,7 +42,7 @@ grep -q "pencil_web_bg.wasm" "$FIGURE/pkg/pencil-figure.min.js" || {
   exit 1
 }
 echo "sizes, raw and gzipped (bytes):"
-sources="$FIGURE/src/element.js $FIGURE/src/host.js $FIGURE/src/labels.js $FIGURE/src/fit.js $FIGURE/src/controls.js $FIGURE/src/wiring.js $FIGURE/src/scheme.js $FIGURE/pkg/pencil_web.js"
+sources="$FIGURE/src/element.js $FIGURE/src/host.js $FIGURE/src/labels.js $FIGURE/src/fit.js $FIGURE/src/controls.js $FIGURE/src/wiring.js $FIGURE/src/scheme.js $FIGURE/src/gpu.js $FIGURE/pkg/pencil_web.js"
 for set in "sources:$sources" "bundle:$FIGURE/pkg/pencil-figure.min.js"; do
   files=${set#*:}
   raw=$(cat $files | wc -c)

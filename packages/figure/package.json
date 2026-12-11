@@ -44,7 +44,8 @@
     "./astro/client.js"
   ],
   "scripts": {
-    "test": "playwright test"
+    "test": "playwright test",
+    "check": "tsc -p ."
   },
   "peerDependencies": {
     "astro": ">=5"
@@ -56,6 +57,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.56.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2"
   }
 }

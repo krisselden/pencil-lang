@@ -1,3 +1,4 @@
+// @ts-nocheck
 // A figure's default controls, as HTML: a play button and a time slider, beat stepping with its
 // caption, a control for each param a handle doesn't set, and the readouts. One function writes
 // them, for a build, which writes them into the page as a declarative shadow root of

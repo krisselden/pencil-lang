@@ -1,0 +1,19 @@
+{
+  // The package's sources are JavaScript a page loads as it is, typed in JSDoc and checked here:
+  // `pnpm check`. A file not yet typed says `// @ts-nocheck`, so the files that say it are what's left.
+  // `pkg/` has the WASM's own declarations, which `scripts/build-web.sh` writes.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom", "dom.iterable"],
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["src"]
+}

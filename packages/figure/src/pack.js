@@ -1,3 +1,4 @@
+// @ts-nocheck
 // A figure's sources as one string that fits in a link, and back. The playground reads one from
 // the address after `#pen=`, and writes one to share what's in its editor. A build writes one for
 // a figure it compiled, so a page can link a reader from the figure to its sources.
