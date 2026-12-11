@@ -297,47 +297,70 @@ function button(className, text, label) {
   return b;
 }
 
-/** A tab per file. Focus stays on the same control when they're redrawn. */
+/** A file's tab, which stays the same element while the file is there. */
+function tabFor(path) {
+  const tab = document.createElement('li');
+  tab.className = 'tab';
+  tab.dataset.path = path;
+  const pick = button('pick', baseName(path));
+  pick.dataset.path = path;
+  pick.addEventListener('click', () => {
+    const at = files.findIndex((f) => f.path === path);
+    if (at >= 0) show(at);
+  });
+  pick.addEventListener('keydown', moveAmongTabs);
+  tab.append(pick);
+  return tab;
+}
+
+/** A tab per file. A tab is kept and changed in place, never drawn again: a press that's
+ * under way as an edit is compiled, with the pointer down on a tab and not yet up, is still a
+ * click on it, where a new tab would take it away. Focus stays on the same control when the
+ * tabs are put back in another order. */
 function paintTabs() {
   const list = $('tabs');
   const focused = list.contains(document.activeElement) ? document.activeElement : null;
   const again = focused && [focused.dataset.path, focused.className];
+  const had = new Map([...list.children].map((tab) => [tab.dataset.path, tab]));
   const items = files.map((file, i) => {
-    const tab = document.createElement('li');
-    tab.className = 'tab';
+    const tab = had.get(file.path) ?? tabFor(file.path);
     tab.classList.toggle('active', i === active);
     tab.classList.toggle('edited', file.text !== file.disk);
     tab.classList.toggle('used', !file.root);
     tab.classList.toggle('unused', !!file.unused);
     tab.classList.toggle('failed', failure?.file === i);
-    const pick = button('pick', baseName(file.path));
-    pick.dataset.path = file.path;
+    const pick = tab.querySelector('.pick');
     pick.title = file.unused ? `${file.path}: nothing uses this file yet` : file.path;
     if (i === active) pick.setAttribute('aria-current', 'true');
+    else pick.removeAttribute('aria-current');
     // What the dot and the dashes say, for a screen reader.
     const states = [file.text !== file.disk && 'edited', file.unused && 'nothing uses it yet', failure?.file === i && 'has an error'].filter(Boolean);
-    if (states.length) {
-      const sr = document.createElement('span');
+    const said = states.length ? `, ${states.join(', ')}` : '';
+    let sr = pick.querySelector('.sr');
+    if (said && !sr) {
+      sr = document.createElement('span');
       sr.className = 'sr';
-      sr.textContent = `, ${states.join(', ')}`;
       pick.append(sr);
     }
-    pick.addEventListener('click', () => show(i));
-    pick.addEventListener('keydown', moveAmongTabs);
-    tab.append(pick);
-    if (removable(file)) {
-      const remove = button('remove', '×', `Remove ${baseName(file.path)}`);
+    if (sr && !said) sr.remove();
+    else if (sr && sr.textContent !== said) sr.textContent = said;
+    let remove = tab.querySelector('.remove');
+    if (removable(file) && !remove) {
+      remove = button('remove', '×', `Remove ${baseName(file.path)}`);
       remove.dataset.path = file.path;
       remove.title = `Remove ${file.path}`;
       remove.addEventListener('click', () => removeFile(file.path));
       tab.append(remove);
-    }
+    } else if (!removable(file) && remove) remove.remove();
     return tab;
   });
-  const scrolled = list.scrollLeft;
-  list.replaceChildren(...items);
-  list.scrollLeft = scrolled;
-  if (again) [...list.querySelectorAll('button')].find((b) => b.dataset.path === again[0] && b.className === again[1])?.focus();
+  // Only a file added, removed or moved puts the tabs back.
+  if (items.length !== list.children.length || items.some((tab, i) => list.children[i] !== tab)) {
+    const scrolled = list.scrollLeft;
+    list.replaceChildren(...items);
+    list.scrollLeft = scrolled;
+    if (again && !list.contains(document.activeElement)) [...list.querySelectorAll('button')].find((b) => b.dataset.path === again[0] && b.className === again[1])?.focus();
+  }
   const file = files[active];
   // The tabs are one line that scrolls. A file that comes into view brings its tab with it, and
   // otherwise the line stays where the reader left it.

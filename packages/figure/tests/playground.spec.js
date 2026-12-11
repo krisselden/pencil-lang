@@ -1845,10 +1845,14 @@ test.describe('undo and redo', () => {
     await page.keyboard.press('ControlOrMeta+z');
     for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+z');
     await expect(source).toHaveValue(`${pen}// A`);
+    // The dialog gives focus back to where it was on its `close`, which comes a task later: wait for
+    // that, or the focus it gives back can land after the focus below and take its place.
+    await page.locator('#add-dialog').evaluate((d) => {
+      window.__closed = new Promise((done) => d.addEventListener('close', () => done(), { once: true }));
+    });
     await page.locator('#add-cancel').click();
-    // The dialog gives focus back to where it was as it closes, a task later.
+    await page.evaluate(() => window.__closed);
     await expect(page.locator('#add-dialog')).toHaveJSProperty('open', false);
-    await page.waitForTimeout(100);
     // Focus on a key in the rows is still the editor's.
     await source.focus();
     await page.keyboard.press('Escape');
