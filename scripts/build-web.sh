@@ -42,7 +42,7 @@ grep -q "pencil_web_bg.wasm" "$FIGURE/pkg/pencil-figure.min.js" || {
   exit 1
 }
 echo "sizes, raw and gzipped (bytes):"
-sources="$FIGURE/src/element.js $FIGURE/src/host.js $FIGURE/src/labels.js $FIGURE/src/fit.js $FIGURE/src/controls.js $FIGURE/src/wiring.js $FIGURE/src/scheme.js $FIGURE/src/gpu.js $FIGURE/src/load.js $FIGURE/pkg/pencil_web.js"
+sources="$FIGURE/src/element.js $FIGURE/src/host.js $FIGURE/src/labels.js $FIGURE/src/fit.js $FIGURE/src/controls.js $FIGURE/src/wiring.js $FIGURE/src/scheme.js $FIGURE/src/gpu.js $FIGURE/src/load.js $FIGURE/src/scope.js $FIGURE/pkg/pencil_web.js"
 for set in "sources:$sources" "bundle:$FIGURE/pkg/pencil-figure.min.js"; do
   files=${set#*:}
   raw=$(cat $files | wc -c)

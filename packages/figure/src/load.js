@@ -12,8 +12,8 @@
 //
 //   asked      the sources a load asked for that aren't shown yet, and the promise it gave, until
 //              that hears. A new player starts from these.
-//   compiling  the scope of the compile under way, an `AbortController`. A newer compile aborts
-//              it, and so does the player going, so its figure is freed and never shown.
+//   compiling  the scope of the compile under way (`scope.js`). A newer compile ends it, and so
+//              does the player going, so its figure is freed and never shown.
 //   last       the sources of the figure that last drew, which a new player shows again, and
 //              which come back when a new figure fails on a player that has nothing on it.
 //
@@ -22,9 +22,10 @@
 // The second waits for the GPU to compile the figure's shaders, while the figure on screen, or
 // the poster, stays and draws on. On WebGPU the browser compiles them off the thread that
 // composites the page: made with `createRenderPipeline`, every frame on the page would wait.
-// The core's `prepare` takes no signal, so it runs on after an abort and what it made is freed.
+// The core's `prepare` takes no signal, so it runs on after its scope ends and what it made is freed.
 
 /** @import { Player, PreparedFigure } from '../pkg/pencil_web.js' */
+import { Scope, dispose } from './scope.js';
 
 /**
  * What a figure is made from: a document, its sheets and the files they use, or a figure a build
@@ -61,7 +62,7 @@ export class Loader {
   #player = null;
   /** @type {Asked | null} */
   #asked = null;
-  /** @type {AbortController | null} */
+  /** @type {Scope | null} */
   #compiling = null;
   /** @type {Sources | null} */
   #last = null;
@@ -121,7 +122,7 @@ export class Loader {
   down() {
     this.#player = null;
     this.#installed = false;
-    this.#compiling?.abort();
+    this.#compiling?.[dispose]();
     this.#compiling = null;
   }
 
@@ -159,13 +160,13 @@ export class Loader {
       'compiled' in sources
         ? player.prepare_compiled(sources.compiled)
         : player.prepare(sources.doc, sources.sheets, sources.names, sources.files);
-    this.#compiling?.abort();
-    const scope = new AbortController();
+    this.#compiling?.[dispose]();
+    const scope = new Scope();
     this.#compiling = scope;
     // Started again after losing its GPU, the figure the page heard of is no news. One that was
     // still compiling is, as the first one is.
     const quiet = again && sources === this.#announced;
-    void this.#finish(player, pending, sources, quiet, scope.signal);
+    void this.#finish(player, pending, sources, quiet, scope);
   }
 
   /**
@@ -175,18 +176,14 @@ export class Loader {
    * @param {Promise<PreparedFigure>} pending
    * @param {Sources} sources
    * @param {boolean} quiet
-   * @param {AbortSignal} signal
+   * @param {Scope} scope
    */
-  async #finish(player, pending, sources, quiet, signal) {
+  async #finish(player, pending, sources, quiet, scope) {
     let figure;
     try {
-      figure = await pending;
+      figure = await scope.within(pending, (made) => made.free());
     } catch (error) {
-      if (!signal.aborted) this.#unmade(player, sources, error, signal);
-      return;
-    }
-    if (signal.aborted) {
-      figure.free();
+      if (!scope.disposed) this.#unmade(player, sources, error, scope);
       return;
     }
     try {
@@ -217,9 +214,9 @@ export class Loader {
    * @param {Player} player
    * @param {Sources} sources
    * @param {unknown} error
-   * @param {AbortSignal} signal
+   * @param {Scope} scope
    */
-  #unmade(player, sources, error, signal) {
+  #unmade(player, sources, error, scope) {
     if (this.#host.recoverable(error)) {
       this.#host.lost(error);
       return;
@@ -228,7 +225,7 @@ export class Loader {
     this.#settle(sources, false);
     this.#host.failed(error, { fresh: true, kept });
     const last = this.#last;
-    if (kept || !last || last === sources || signal.aborted) return;
+    if (kept || !last || last === sources || scope.disposed) return;
     try {
       this.#compile(player, last, true);
     } catch (error) {

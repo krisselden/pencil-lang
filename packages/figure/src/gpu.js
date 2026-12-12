@@ -14,9 +14,9 @@
 //   off ──start──▶ starting ──▶ up ──lost──▶ waiting ──▶ starting …
 //                                      └─ out of tries ─▶ gaveUp ──shown, start──▶ starting
 //
-// `starting` and `waiting` each hold an `AbortController`, their scope. Entering any state aborts
-// the scope of the one before, so what was on its way stops at its next `await` and can't finish
-// into a state that has moved on. `stop()` is the same abort, with the player let go.
+// `starting` and `waiting` each hold a `Scope` (`scope.js`). Entering any state ends the scope of
+// the one before, so what was on its way stops at its next wait, lets go of what it made, and
+// can't finish into a state that has moved on. `stop()` is the same, with the player let go.
 //
 // It tries at once, after a second and after five (`RETRIES`), and then gives up. A start that
 // fails while trying again counts as another loss. A figure that has drawn for a while since it
@@ -30,6 +30,7 @@
 import { Player, let_go, ready } from './host.js';
 import { fonts } from './labels.js';
 import { match } from './fit.js';
+import { Scope, dispose, sleep } from './scope.js';
 
 /** How long a figure has to draw after starting before a loss counts as a new one. */
 const SETTLED = 30_000;
@@ -68,34 +69,11 @@ const RESTORE = 2000;
 
 /**
  * @typedef {{ kind: 'off' }
- *   | { kind: 'starting', scope: AbortController }
+ *   | { kind: 'starting', scope: Scope }
  *   | Up
- *   | { kind: 'waiting', scope: AbortController }
+ *   | { kind: 'waiting', scope: Scope }
  *   | { kind: 'gaveUp', error: unknown }} GpuState
  */
-
-/**
- * Resolves after `ms`, or rejects with the signal's reason if it's aborted first.
- * @param {number} ms
- * @param {AbortSignal} signal
- * @returns {Promise<void>}
- */
-const sleep = (ms, signal) =>
-  new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(signal.reason);
-      return;
-    }
-    const stop = () => {
-      clearTimeout(timer);
-      reject(signal.reason);
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', stop);
-      resolve();
-    }, ms);
-    signal.addEventListener('abort', stop, { once: true });
-  });
 
 /**
  * What an error says, if it says anything.
@@ -126,7 +104,7 @@ export class Gpu {
    * @type {Promise<void> | null} */
   #context = null;
   /** The scope of bringing that context back.
-   * @type {AbortController | null} */
+   * @type {Scope | null} */
   #restoring = null;
 
   /**
@@ -226,7 +204,7 @@ export class Gpu {
     const started = was.kind === 'up' || was.kind === 'starting' || this.#restoring !== null;
     this.#enter({ kind: 'off' });
     this.#tries = 0;
-    this.#restoring?.abort();
+    this.#restoring?.[dispose]();
     this.#restoring = null;
     this.#context = null;
     if (was.kind === 'up') {
@@ -240,58 +218,67 @@ export class Gpu {
   }
 
   /**
-   * Moves to a state, and aborts what the one before had on its way.
+   * Moves to a state, and ends what the one before had on its way.
    * @param {GpuState} next
    */
   #enter(next) {
     const was = this.#state;
     this.#state = next;
-    if (was.kind === 'starting' || was.kind === 'waiting') was.scope.abort();
+    if (was.kind === 'starting' || was.kind === 'waiting') was.scope[dispose]();
   }
 
   /** One start: the core and the text faces, so labels are measured and first drawn in the fonts
    * the poster has, then a device and a player on the canvas. */
   async #begin() {
-    const scope = new AbortController();
-    const { signal } = scope;
+    const scope = new Scope();
     const again = this.#tries > 0;
     this.#enter({ kind: 'starting', scope });
     this.#since = performance.now();
+    let canvas;
+    let player;
     try {
       if (this.#context) {
-        await this.#context;
-        signal.throwIfAborted();
+        await scope.within(this.#context);
         if (!this.#host.near()) {
           this.#enter({ kind: 'off' });
           return;
         }
       }
-      await Promise.all([ready(), fonts]);
-      signal.throwIfAborted();
-      const canvas = this.#canvas;
+      await scope.within(Promise.all([ready(), fonts]));
+      canvas = this.#canvas;
       match(canvas);
-      const player = await Player.create(canvas, this.#host.gl());
-      if (signal.aborted) {
-        player.destroy();
-        return;
-      }
-      const lose = player.backend === 'Gl' ? (canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null) : null;
-      this.#enter({ kind: 'up', player, id: player.id, backend: player.backend, lose, healthy: false });
-      // A browser loses a GPU device after sleep or when its GPU process restarts, and says so.
-      player.on_lost(() => {
-        if (this.player === player) this.lost(new Error('GPU device lost'));
-      });
+      player = await scope.within(Player.create(canvas, this.#host.gl()), (made) => made.destroy());
+    } catch (error) {
+      // Its scope ended as another state was entered, which has what happens next.
+      if (!scope.disposed) this.#unstarted(error, again);
+      return;
+    }
+    const lose = player.backend === 'Gl' ? (canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null) : null;
+    this.#enter({ kind: 'up', player, id: player.id, backend: player.backend, lose, healthy: false });
+    // A browser loses a GPU device after sleep or when its GPU process restarts, and says so.
+    player.on_lost(() => {
+      if (this.player === player) this.lost(new Error('GPU device lost'));
+    });
+    try {
       this.#host.up(player, again);
     } catch (error) {
-      if (signal.aborted) return;
-      if (again) {
-        // Starting again can fail while the browser's GPU is still coming back.
-        this.lost(error);
-      } else {
-        if (this.#state.kind === 'starting') this.#enter({ kind: 'off' });
-        this.#host.failed(error);
-      }
+      this.#unstarted(error, again);
     }
+  }
+
+  /**
+   * A start failed. Starting again can fail while the browser's GPU is still coming back, and
+   * counts as another loss. The first start says so, and the next `start()` tries afresh.
+   * @param {unknown} error
+   * @param {boolean} again
+   */
+  #unstarted(error, again) {
+    if (again) {
+      this.lost(error);
+      return;
+    }
+    if (this.#state.kind === 'starting') this.#enter({ kind: 'off' });
+    this.#host.failed(error);
   }
 
   /**
@@ -299,7 +286,7 @@ export class Gpu {
    * @param {number} wait
    */
   async #retry(wait) {
-    const scope = new AbortController();
+    const scope = new Scope();
     this.#enter({ kind: 'waiting', scope });
     try {
       await sleep(wait, scope.signal);
@@ -349,15 +336,17 @@ export class Gpu {
    * @param {WEBGL_lose_context} lose
    */
   async #bringBack(canvas, gl, lose) {
-    const scope = new AbortController();
+    const scope = new Scope();
     const { signal } = scope;
     this.#restoring = scope;
     try {
       // Only a loss whose event was cancelled can be restored, and only once that event is done.
-      const back = () =>
-        setTimeout(() => {
-          if (!signal.aborted) lose.restoreContext();
-        }, 0);
+      const back = () => {
+        scope.adopt(
+          setTimeout(() => lose.restoreContext(), 0),
+          clearTimeout,
+        );
+      };
       canvas.addEventListener('webglcontextlost', back, { signal });
       /** @type {Promise<boolean>} */
       const restored = new Promise((resolve) => {
@@ -370,7 +359,7 @@ export class Gpu {
     } catch {
       // Stopped, by `stop()`, which puts in a canvas of its own.
     } finally {
-      scope.abort();
+      scope[dispose]();
       if (this.#restoring === scope) {
         this.#restoring = null;
         this.#context = null;
