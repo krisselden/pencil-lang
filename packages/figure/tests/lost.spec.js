@@ -446,6 +446,57 @@ test.describe('a figure whose GPU is lost', () => {
   });
 });
 
+// A player whose setting up throws is the try's already (`gpu.js`), so it's let go of as the try
+// ends, and the first start has failed: it's said, and the next start begins afresh.
+test('a player that cannot be set up on the first start is let go of, and the next start works', async ({ page }) => {
+  const figure = await open(page, 'far');
+  await expect(page.locator('#poster')).toBeVisible();
+  // Each player made is noted, and so is each let go of. While `__failSetup`, the first thing the
+  // element asks of a new player throws.
+  await page.evaluate(async () => {
+    const host = await import(new URLSearchParams(location.search).has('min') ? '../../pkg/pencil-figure.min.js' : '../../src/host.js');
+    const create = host.Player.create;
+    window.__made = 0;
+    window.__gone = 0;
+    window.__failSetup = true;
+    host.Player.create = async (...args) => {
+      const player = await create.apply(host.Player, args);
+      window.__made += 1;
+      const destroy = player.destroy;
+      player.destroy = () => {
+        window.__gone += 1;
+        return destroy.call(player);
+      };
+      if (window.__failSetup) {
+        player.set_measure = () => {
+          throw new Error('no setting up, for a test');
+        };
+      }
+      return player;
+    };
+  });
+  const said = await counter(page, 'error');
+
+  await figure.scrollIntoViewIfNeeded();
+  await expect.poll(() => said()).toBe(1);
+  expect((await events(page)).errors).toEqual(['no setting up, for a test']);
+  expect(await page.evaluate(() => [window.__made, window.__gone])).toEqual([1, 1]);
+  expect(await figure.evaluate((f) => f.player)).toBeNull();
+  // It isn't tried again by itself: a first start that fails waits to be asked.
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 1500)));
+  expect(await page.evaluate(() => window.__made)).toBe(1);
+
+  // Seen again, it starts afresh, and draws.
+  await page.evaluate(() => (window.__failSetup = false));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await figure.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await events(page)).by.figure?.draw ?? 0).toBeGreaterThan(0);
+  expect(await page.evaluate(() => [window.__made, window.__gone])).toEqual([2, 1]);
+  expect(await said()).toBe(1);
+  await expect(page.locator('#poster')).toBeHidden();
+});
+
 test('a handle reaches no further than its panel', async ({ page }) => {
   const figure = await open(page, 'panels');
   await drawn(page);
