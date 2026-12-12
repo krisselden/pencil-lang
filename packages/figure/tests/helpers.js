@@ -22,13 +22,15 @@ export const events = (page) => page.evaluate(() => window.__pencil);
 /** Runs `fn(figure, arg)` in the page, on the figure. */
 export const onFigure = (page, fn, arg) => figureOf(page).evaluate(fn, arg);
 
-/** Waits until the figure has loaded and drawn a frame, and fails at once if it reported an error. */
+/** Waits until the figure, `#figure`, has loaded and drawn a frame, and fails at once if any figure
+ * reported an error. Its own events: on a page with another figure, that one can draw first. */
 export async function drawn(page) {
   await expect
     .poll(async () => {
       const log = await events(page);
       if (log.errors.length) throw new Error(`figure error: ${log.errors.join('; ')}`);
-      return log.load > 0 && log.draw > 0;
+      const own = log.by.figure;
+      return !!own && own.load > 0 && own.draw > 0;
     }, { message: 'the figure should load and draw', timeout: 30_000 })
     .toBe(true);
 }

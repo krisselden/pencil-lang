@@ -519,10 +519,10 @@ test.describe('on a phone', () => {
     const before = await placed(page, '#other');
     expect(before.menu.bottom, JSON.stringify(before)).toBeGreaterThan(before.height);
     // Written again, as for another look.
-    const loads = (await events(page)).load;
+    const loads = (await events(page)).by.other.load;
     await box.evaluate((host) => (host.dataset.shape = 'another'));
     await page.locator('#other').evaluate((f) => f.reload());
-    await expect.poll(async () => (await events(page)).load).toBeGreaterThan(loads);
+    await expect.poll(async () => (await events(page)).by.other.load).toBeGreaterThan(loads);
     await expect.poll(() => box.evaluate((host) => host.dataset.shape)).not.toBe('another');
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 400)))));
     const after = await placed(page, '#other');

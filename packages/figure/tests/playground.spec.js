@@ -561,6 +561,19 @@ test.describe('the playground\'s bars', () => {
     expect((await line()).at).toBe(before);
   });
 
+  test('a press on a tab that the tabs are redrawn during, as an edit compiles, still shows its file', async ({ page }) => {
+    await openPlayground(page, 'figure=circle');
+    const sheet = page.locator('#tabs .pick', { hasText: 'circle.style' });
+    const box = await sheet.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    // An edit between the press and the release redraws the tabs, as one that compiles does.
+    await page.locator('#source').evaluate((t) => t.dispatchEvent(new Event('input')));
+    await page.mouse.up();
+    await expect(page.locator('#source')).toHaveAttribute('aria-label', /circle\.style$/);
+    await expect(activeTab(page)).toHaveText(/^circle\.style/);
+  });
+
   test('a narrow window has one small bar, with the rest in two menus worked by the keyboard', async ({ page }) => {
     test.skip(!inMenus(page), 'a wide window shows the buttons in place');
     await openPlayground(page, 'figure=explainer');
@@ -1845,10 +1858,14 @@ test.describe('undo and redo', () => {
     await page.keyboard.press('ControlOrMeta+z');
     for (let i = 0; i < 3; i++) await page.keyboard.press('ControlOrMeta+z');
     await expect(source).toHaveValue(`${pen}// A`);
+    // The dialog gives focus back to where it was on its `close`, which comes a task later: wait for
+    // that, or the focus it gives back can land after the focus below and take its place.
+    await page.locator('#add-dialog').evaluate((d) => {
+      window.__closed = new Promise((done) => d.addEventListener('close', () => done(), { once: true }));
+    });
     await page.locator('#add-cancel').click();
-    // The dialog gives focus back to where it was as it closes, a task later.
+    await page.evaluate(() => window.__closed);
     await expect(page.locator('#add-dialog')).toHaveJSProperty('open', false);
-    await page.waitForTimeout(100);
     // Focus on a key in the rows is still the editor's.
     await source.focus();
     await page.keyboard.press('Escape');
