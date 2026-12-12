@@ -82,6 +82,9 @@ import { figure_size, figure_size_compiled, ready, isReady } from './host.js';
 import { Gpu } from './gpu.js';
 import { Loader } from './load.js';
 import { Sources } from './sources.js';
+import { Clock } from './clock.js';
+import { Frames } from './frames.js';
+import { Poster } from './poster.js';
 import { LABEL_CSS, LabelLayer } from './labels.js';
 import { match } from './fit.js';
 import { follow, settle, unfollow } from './scheme.js';
@@ -175,24 +178,17 @@ export class PencilFigure extends HTMLElement {
   #size = null;
   #gpu; // the player and its canvas's context: starting, lost, tried again (`gpu.js`)
   #loader; // what a load asked for, what's compiling and what's on the player (`load.js`)
-  #drawn = false; // whether a frame has been drawn since the canvas was made
+  #poster; // what shows until a frame is drawn (`poster.js`)
   #children = null; // watches for a poster or a <source> arriving
   #media = []; // each <source>'s media query, and what's listening to it
   #fetcher; // fetching the sources the figure wants now (`sources.js`)
   #info = null;
   #driven = new Set();
   #held = new Map();
-  #clock = null;
-  #rate = 1;
-  #time = 0;
-  #paused = null;
-  // Whether time is the page's, from `start-time`, until a reader pauses or seeks.
-  #tied = null;
+  #clock; // the figure's time, and the animation that keeps it (`clock.js`)
+  #frames; // one frame at a time, while there's something to do (`frames.js`)
   #visible = false;
-  #raf = 0;
-  #idle = true;
-  #dirty = false;
-  #fresh = false;
+  #fresh = false; // whether what's on the player hasn't been drawn yet
   #seen = null;
   #resized = null;
   #reported = false; // whether it said `error` for a lost GPU since it last drew
@@ -210,11 +206,25 @@ export class PencilFigure extends HTMLElement {
     this.#stage.setAttribute('part', 'stage');
     root.append(style, this.#stage);
     this.#canvas = this.#makeCanvas();
+    this.#poster = new Poster(this, this.#stage);
+    this.#clock = new Clock({
+      duration: () => this.duration,
+      startTime: () => this.#startTime(),
+    });
+    this.#frames = new Frames({
+      ready: () => !!this.#player && this.isConnected,
+      running: () => this.#clock.read(),
+      paint: () => this.#paint(),
+      settle: (now) => this.#layer.tick(now),
+      woke: (now) => {
+        this.#layer.last = now - 1000 / 60;
+      },
+    });
     this.#fetcher = new Sources({
       connected: () => this.isConnected,
       wanted: () => this.#wantedSources(),
       begun: () => {
-        if (this.#clock) this.#clock.id = this.#clockName();
+        this.#clock.name = this.#clockName();
       },
       load: (doc, sheets, used) => this.load(doc, sheets, used),
       loadCompiled: (bytes) => this.loadCompiled(bytes),
@@ -287,25 +297,12 @@ export class PencilFigure extends HTMLElement {
 
   // ---- The poster and the sources ----
 
-  /** Whether the element has a poster: any child that isn't a `<source>`, a script, or in a slot,
-   * as its controls are. */
-  #hasPoster() {
-    return [...this.children].some(
-      (child) => child.localName !== 'source' && child.localName !== 'script' && !child.hasAttribute('slot'),
-    );
-  }
-
   /** Whether a node is in the controls, which change each frame and say nothing of the figure. */
   #inSlot(node) {
     for (let at = node; at && at !== this; at = at.parentNode) {
       if (at.parentNode === this && at.nodeType === 1 && at.hasAttribute('slot')) return true;
     }
     return false;
-  }
-
-  /** Shows the poster until a frame is drawn. */
-  #wait() {
-    this.#stage.classList.toggle('waiting', !this.#drawn && this.#hasPoster());
   }
 
   /** Where the sources come from now: the first `<source>` child whose media matches, or the
@@ -334,20 +331,16 @@ export class PencilFigure extends HTMLElement {
 
   /** Fetches the sources, unless a poster is standing in and the figure isn't near yet. */
   #refetch() {
-    if (this.#visible || !this.#hasPoster()) this.#fetcher.request();
+    if (this.#visible || !this.#poster.present) this.#fetcher.request();
   }
 
   // ---- Lifecycle ----
 
   connectedCallback() {
-    this.#paused ??= this.hasAttribute('paused') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.#tied ??= this.hasAttribute('start-time');
-    if (!this.#clock) {
-      this.#clock = this.animate([], { id: this.#clockName(), duration: this.duration * 1000, iterations: Infinity });
-      this.#clock.pause();
-      this.#clock.currentTime = this.#time * 1000;
-      this.#clock.playbackRate = this.#rate;
-    }
+    this.#clock.attach(this, this.#clockName(), {
+      paused: this.hasAttribute('paused') || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      tied: this.hasAttribute('start-time'),
+    });
     this.#seen = new IntersectionObserver(
       (entries) => {
         this.#visible = entries[entries.length - 1].isIntersecting;
@@ -369,7 +362,7 @@ export class PencilFigure extends HTMLElement {
       // A `<source>` that has just arrived is answered too. What that changes comes back here
       // once, and then changes nothing.
       settle(this);
-      this.#wait();
+      this.#poster.refresh();
       this.#listen();
       this.#refetch();
     });
@@ -378,7 +371,7 @@ export class PencilFigure extends HTMLElement {
     document.addEventListener('visibilitychange', this.#shown);
     window.addEventListener('pageshow', this.#shown);
     follow(this);
-    this.#wait();
+    this.#poster.refresh();
     this.#listen();
     this.#refetch();
   }
@@ -450,14 +443,11 @@ export class PencilFigure extends HTMLElement {
    * figure to draw, and the poster shows again until the figure does. The figure's sources, time,
    * held params and whether it's paused are kept. */
   #down() {
-    cancelAnimationFrame(this.#raf);
-    this.#raf = 0;
-    this.#idle = true;
+    this.#frames.stop();
     this.#stage.classList.remove('live');
     this.#loader.down();
     this.#sync();
-    this.#drawn = false;
-    this.#wait();
+    this.#poster.cleared();
   }
 
   /** The page was seen again, or brought back from the back/forward cache. */
@@ -478,12 +468,8 @@ export class PencilFigure extends HTMLElement {
   /** Lets go of the clock and the GPU. The figure's sources, time and held params are kept, so
    * it starts again where it was if it's put back. */
   #teardown() {
-    this.#time = this.time;
-    this.#clock?.cancel();
-    this.#clock = null;
-    cancelAnimationFrame(this.#raf);
-    this.#raf = 0;
-    this.#idle = true;
+    this.#clock.detach();
+    this.#frames.stop();
     this.#reported = false;
     // As a media element's `play()` does: what a load waits for isn't coming while it's out. A
     // figure put back still shows what was asked for.
@@ -500,8 +486,7 @@ export class PencilFigure extends HTMLElement {
     // Nothing waits to try again, and a canvas that had started is a new one, with its poster
     // back until that one has drawn.
     if (this.#gpu.stop()) {
-      this.#drawn = false;
-      this.#wait();
+      this.#poster.cleared();
     }
   }
 
@@ -722,7 +707,7 @@ export class PencilFigure extends HTMLElement {
   }
 
   set time(seconds) {
-    this.#tied = false;
+    this.#clock.untie();
     this.#seek(seconds);
     for (const name of [...this.#held.keys()]) if (this.#driven.has(name)) this.#release(name);
     this.#invalidate();
@@ -731,7 +716,7 @@ export class PencilFigure extends HTMLElement {
   /** Whether the reader (or the page) has paused it. A figure that's offscreen or never reads
    * time doesn't run its clock either way. */
   get paused() {
-    return this.#paused ?? true;
+    return this.#clock.paused;
   }
 
   /** Plays from where it is. Each param time drives is handed back to time, carrying on from
@@ -745,45 +730,37 @@ export class PencilFigure extends HTMLElement {
       } catch {}
     }
     for (const name of [...this.#held.keys()]) if (this.#driven.has(name)) this.#release(name);
-    const was = this.#paused;
-    this.#paused = false;
+    const changed = this.#clock.play();
     this.#sync();
     this.#invalidate();
     this.#wiring.paintPlay();
-    if (was !== false) this.dispatchEvent(new Event('play'));
+    if (changed) this.dispatchEvent(new Event('play'));
   }
 
   pause() {
-    const was = this.#paused;
-    this.#paused = true;
-    this.#tied = false;
+    const changed = this.#clock.pause();
     this.#sync();
     this.#wiring.paintPlay();
-    if (was !== true) this.dispatchEvent(new Event('pause'));
+    if (changed) this.dispatchEvent(new Event('pause'));
   }
 
   get playbackRate() {
-    return this.#rate;
+    return this.#clock.rate;
   }
 
   set playbackRate(rate) {
-    this.#rate = rate;
-    if (this.#clock) this.#clock.playbackRate = rate;
+    this.#clock.rate = rate;
   }
 
   /** The `Animation` that keeps the figure's time. Read it, but play, pause and seek through
    * the element, which knows when to draw. */
   get clock() {
-    return this.#clock;
+    return this.#clock.animation;
   }
 
-  #clockTime() {
-    const clock = this.#clock;
-    if (!clock) return 0;
-    // A clock that runs on has one pass that never ends, whose progress stays 0, as an
-    // animation's `duration: Infinity` does.
-    if (!Number.isFinite(this.duration)) return (clock.currentTime ?? 0) / 1000;
-    return (clock.effect.getComputedTiming().progress ?? 0) * this.duration;
+  /** The time last drawn. */
+  get #time() {
+    return this.#clock.time;
   }
 
   /** `start-time`: when, in seconds since the page opened, the figure's time is 0. */
@@ -793,40 +770,18 @@ export class PencilFigure extends HTMLElement {
   }
 
   #seek(seconds) {
-    this.#time = Math.min(Math.max(0, seconds), this.duration);
-    if (this.#clock) this.#clock.currentTime = this.#time * 1000;
+    this.#clock.seek(seconds);
   }
 
   /** Follows a new figure's duration, keeping the time where it is. */
   #retime() {
-    if (!this.#clock) return;
-    const time = this.#clock.playState === 'running' ? this.#clockTime() : this.#time;
-    this.#clock.effect.updateTiming({ duration: this.duration * 1000 });
-    this.#seek(time > this.duration ? time % this.duration : time);
+    this.#clock.retime();
   }
 
   /** Runs the clock when the figure is playing, near the viewport and reads time, and stops it
    * otherwise. */
   #sync() {
-    const clock = this.#clock;
-    if (!clock) return;
-    const run = this.#paused === false && this.#visible && this.#installed && !!this.#info?.usesTime;
-    const running = clock.playState === 'running';
-    if (run && !running) {
-      if (this.#tied) {
-        // The page's clock, as an animation's `startTime` on the document's timeline: wherever
-        // the figure was, its time is how long the page has been open, less the start.
-        clock.play();
-        clock.startTime = this.#startTime() * 1000;
-      } else {
-        clock.currentTime = this.#time * 1000;
-        clock.play();
-      }
-      this.#schedule();
-    } else if (!run && running) {
-      this.#time = this.#clockTime();
-      clock.pause();
-    }
+    if (this.#clock.run(this.#visible && this.#installed && !!this.#info?.usesTime)) this.#frames.wake();
   }
 
   // ---- Beats ----
@@ -1238,34 +1193,10 @@ export class PencilFigure extends HTMLElement {
   // ---- Drawing ----
 
   #invalidate() {
-    this.#dirty = true;
-    this.#schedule();
+    this.#frames.invalidate();
   }
-
-  #schedule() {
-    if (this.#raf || !this.#player || !this.isConnected) return;
-    this.#raf = requestAnimationFrame(this.#frame);
-  }
-
-  /** One frame: read the clock if it runs, draw if anything changed, and move label springs.
-   * Another frame is asked for only while the clock runs or a label is still settling. */
-  #frame = (now) => {
-    this.#raf = 0;
-    // Springs coming out of a rest take one frame's step, not the whole time since the last.
-    if (this.#idle) this.#layer.last = now - 1000 / 60;
-    const running = this.#clock?.playState === 'running';
-    if (running) {
-      this.#time = this.#clockTime();
-      this.#dirty = true;
-    }
-    if (this.#dirty) this.#paint();
-    const settling = this.#layer.tick(now);
-    this.#idle = !running && !settling;
-    if (!this.#idle) this.#schedule();
-  };
 
   #paint() {
-    this.#dirty = false;
     // A player started again keeps the figure's info, and has nothing to draw until it's in.
     if (!this.#player || !this.#info || !this.#installed) return;
     const fresh = this.#fresh;
@@ -1284,10 +1215,7 @@ export class PencilFigure extends HTMLElement {
       this.dispatchEvent(new CustomEvent('error', { detail: { error, time: this.#time, fresh } }));
       return;
     }
-    if (!this.#drawn) {
-      this.#drawn = true;
-      this.#wait();
-    }
+    this.#poster.drew();
     this.#gpu.drew();
     this.#placeHandles();
     this.#readouts = null;
