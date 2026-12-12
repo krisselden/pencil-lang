@@ -80,6 +80,7 @@
 // the figure that drew before, if there was one.
 import { figure_size, figure_size_compiled, ready, isReady, gather, ahead } from './host.js';
 import { Gpu } from './gpu.js';
+import { Loader } from './load.js';
 import { LABEL_CSS, LabelLayer } from './labels.js';
 import { match } from './fit.js';
 import { follow, settle, unfollow } from './scheme.js';
@@ -178,12 +179,7 @@ export class PencilFigure extends HTMLElement {
   #tabbable = false; // whether the element made itself a tab stop, for stepping beats
   #size = null;
   #gpu; // the player and its canvas's context: starting, lost, tried again (`gpu.js`)
-  #sources = null; // { doc, sheets, names, files } or { compiled }: the figure last put on a player
-  #announced = null; // the sources the last `load` was for: a start again shows them without news
-  #wanted = null; // sources a load asked for and that aren't shown yet: a new player starts from them
-  #promised = null; // `{ sources, resolve }`, the promise a load gave that's still waiting
-  #loads = 0; // each load the player is asked for, in turn: only the last one asked for is shown
-  #installed = false; // whether the player has a figure to draw
+  #loader; // what a load asked for, what's compiling and what's on the player (`load.js`)
   #drawn = false; // whether a frame has been drawn since the canvas was made
   #children = null; // watches for a poster or a <source> arriving
   #media = []; // each <source>'s media query, and what's listening to it
@@ -220,6 +216,13 @@ export class PencilFigure extends HTMLElement {
     this.#stage.setAttribute('part', 'stage');
     root.append(style, this.#stage);
     this.#canvas = this.#makeCanvas();
+    this.#loader = new Loader({
+      shown: (player) => this.#show(player),
+      loaded: () => this.dispatchEvent(new Event('load')),
+      failed: (error, detail) => this.#fail(error, detail),
+      recoverable: (error) => this.#gpu.recoverable(error),
+      lost: (error) => this.#gpu.lost(error),
+    });
     this.#gpu = new Gpu(
       {
         newCanvas: () => this.#freshCanvas(),
@@ -230,12 +233,12 @@ export class PencilFigure extends HTMLElement {
         failed: (error) => {
           // A load waiting on it hears now, and the next start, as when the figure is seen again,
           // still begins from what it asked for.
-          this.#letDown();
+          this.#loader.letDown();
           this.#fail(error);
         },
         gaveUp: (error) => {
           this.#reported = true;
-          this.#letDown();
+          this.#loader.letDown();
           this.dispatchEvent(new CustomEvent('error', { detail: { error, time: this.#time, fresh: false, gpu: true } }));
         },
       },
@@ -426,21 +429,17 @@ export class PencilFigure extends HTMLElement {
 
   // ---- The GPU, which `gpu.js` starts, loses and starts again ----
 
+  /** Whether the player has a figure to draw. */
+  get #installed() {
+    return this.#loader.installed;
+  }
+
   /** A player is up, with nothing on it yet: it's given what the figure has, and compiles what a
-   * load asked for, or the figure that drew before. After a loss (`again`), a figure the page
-   * heard of is no news. */
+   * load asked for, or the figure that drew before. */
   #up(player, again) {
-    this.#installed = false;
     player.set_measure(this.#layer.measure);
     this.#setEm();
-    const sources = this.#wanted ?? this.#sources;
-    if (!sources) return;
-    try {
-      this.#compile(sources, again);
-    } catch (error) {
-      this.#settle(sources, false);
-      this.#fail(error);
-    }
+    this.#loader.up(player, again);
   }
 
   /** The player is gone: nothing draws, the clock stops where it is and runs again once there's a
@@ -451,7 +450,7 @@ export class PencilFigure extends HTMLElement {
     this.#raf = 0;
     this.#idle = true;
     this.#stage.classList.remove('live');
-    this.#installed = false;
+    this.#loader.down();
     this.#sync();
     this.#drawn = false;
     this.#wait();
@@ -484,12 +483,12 @@ export class PencilFigure extends HTMLElement {
     this.#reported = false;
     // As a media element's `play()` does: what a load waits for isn't coming while it's out. A
     // figure put back still shows what was asked for.
-    this.#letDown();
+    this.#loader.letDown();
     this.#stage.classList.remove('live');
     // The controls stop listening, and an open menu stops following its bar. A figure put back
     // wires them again as it loads.
     this.#wiring.detach();
-    this.#installed = false;
+    this.#loader.down();
     // What watched the canvas was let go of as the figure left, and a figure put back watches anew.
     this.#resized = null;
     // Nothing waits to try again, and a canvas that had started is a new one, with its poster
@@ -573,7 +572,7 @@ export class PencilFigure extends HTMLElement {
   /** Compiles a figure from its `.pen` text and its sheets' texts, in order. A compile error is
    * thrown, with `line`, `col` and `sheet` saying where, and leaves the last figure on screen.
    * Before the GPU starts it's only checked, and shapes the element; it's drawn once the GPU is up.
-   * Its shaders are compiled after, while the last figure stays on screen (`#compile`), and it
+   * Its shaders are compiled after, while the last figure stays on screen (`load.js`), and it
    * resolves once it's shown, with `true`, however long the GPU takes to start, or with `false`
    * when a figure asked for after it takes its place, or when it can't be made, which an `error`
    * says. Params held before keep their values if the new figure has them.
@@ -582,9 +581,8 @@ export class PencilFigure extends HTMLElement {
    * error. An error in a used file says so in `file`, its name. */
   load(doc, sheets = [], used = {}) {
     const sources = { doc, sheets, names: used.names ?? [], files: used.files ?? {} };
-    if (this.#player) this.#compile(sources);
-    else if (isReady()) this.#shape(JSON.parse(figure_size(doc, sheets, sources.names, sources.files)));
-    return this.#ask(sources);
+    if (!this.#player && isReady()) this.#shape(JSON.parse(figure_size(doc, sheets, sources.names, sources.files)));
+    return this.#loader.load(sources);
   }
 
   /** Loads a figure a build compiled (`pencil build`, `pencil compile`), from its bytes. One that
@@ -592,93 +590,12 @@ export class PencilFigure extends HTMLElement {
    * figure, or the poster, on screen. It resolves as `load` does. */
   loadCompiled(bytes) {
     const sources = { compiled: bytes };
-    if (this.#player) this.#compile(sources);
-    else if (isReady()) this.#shape(JSON.parse(figure_size_compiled(bytes)));
-    return this.#ask(sources);
+    if (!this.#player && isReady()) this.#shape(JSON.parse(figure_size_compiled(bytes)));
+    return this.#loader.load(sources);
   }
 
-  /** Waits for these sources to be shown, in place of whatever load was waiting before. */
-  #ask(sources) {
-    this.#letDown();
-    this.#wanted = sources;
-    return new Promise((resolve) => (this.#promised = { sources, resolve }));
-  }
-
-  /** These sources were shown, or can't be: what was asked for is done with, and its load hears. */
-  #settle(sources, shown) {
-    if (this.#wanted === sources) this.#wanted = null;
-    if (this.#promised?.sources !== sources) return;
-    const { resolve } = this.#promised;
-    this.#promised = null;
-    resolve(shown);
-  }
-
-  /** The load waiting hears it wasn't shown, now, though what it asked for may be later. */
-  #letDown() {
-    const promised = this.#promised;
-    this.#promised = null;
-    promised?.resolve(false);
-  }
-
-  /**
-   * Compiles sources for the player, which throws a compile error at once, and then waits for the
-   * GPU to compile their shaders, while the figure on screen, or the poster, stays and draws on.
-   * On WebGPU the browser compiles them off the thread that composites the page: made with
-   * `createRenderPipeline`, every frame on the page would wait for them. Only the last figure
-   * asked for is shown, and one that the GPU can't make is an `error`. One the GPU lost meanwhile
-   * is compiled again on the next player. `again` is for the figure that drew, shown again.
-   */
-  #compile(sources, again = false) {
-    const player = this.#player;
-    const pending = sources.compiled
-      ? player.prepare_compiled(sources.compiled)
-      : player.prepare(sources.doc, sources.sheets, sources.names, sources.files);
-    const ticket = ++this.#loads;
-    // Started again after losing its GPU, the figure the page heard of is no news. One that was
-    // still compiling is, as the first one is.
-    const quiet = again && sources === this.#announced;
-    const current = () => player === this.#player && ticket === this.#loads;
-    pending.then(
-      (figure) => {
-        if (!current()) {
-          figure.free();
-          return;
-        }
-        try {
-          this.#show(player, figure, sources, quiet);
-        } catch (error) {
-          // A new player tries these sources again.
-          if (this.#gpu.recoverable(error)) return this.#gpu.lost(error);
-          this.#settle(sources, false);
-          this.#fail(error);
-        }
-      },
-      (error) => {
-        if (!current()) return;
-        if (this.#gpu.recoverable(error)) return this.#gpu.lost(error);
-        // What failed is the new figure. The one on screen stays, if the player has one.
-        const kept = this.#installed;
-        this.#settle(sources, false);
-        this.#fail(error, { fresh: true, kept });
-        // A new player has nothing on it yet: the figure that drew before comes back, unless the
-        // page asked for another as it heard.
-        if (kept || !this.#sources || this.#sources === sources || !current()) return;
-        try {
-          this.#compile(this.#sources, true);
-        } catch (error) {
-          this.#fail(error);
-        }
-      },
-    );
-  }
-
-  /** Puts a figure the player prepared on screen, and everything that follows from it. */
-  #show(player, figure, sources, quiet) {
-    player.install(figure);
-    this.#installed = true;
-    this.#sources = sources;
-    // Its load hears before anything is dispatched, so a listener's own load can't take its place.
-    this.#settle(sources, true);
+  /** A figure is in the player: everything that follows from it, and a frame. */
+  #show(player) {
     this.#stage.classList.add('live');
     const info = JSON.parse(player.info());
     this.#info = info;
@@ -696,9 +613,6 @@ export class PencilFigure extends HTMLElement {
     this.#fresh = true;
     this.#invalidate();
     this.#sync();
-    // Said, so a start again after this shows it without news.
-    this.#announced = sources;
-    if (!quiet) this.dispatchEvent(new Event('load'));
   }
 
   // ---- Controls ----

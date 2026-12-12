@@ -55,7 +55,7 @@ cd site && pnpm install && pnpm build   # the pencil-lang.dev site into site/dis
 - `crates/pencil-cli`: the `pencil` command, including `check` (GPU against the oracle) and
   `video`.
 - `crates/pencil-web`: the WASM host.
-- `packages/figure`: `@pencil-lang/figure`, what a site installs. `.` is the `<pencil-figure>` element (`src/element.js`, with the GPU's starting, losing and trying again in `src/gpu.js`), `./host` the
+- `packages/figure`: `@pencil-lang/figure`, what a site installs. `.` is the `<pencil-figure>` element (`src/element.js`, with the GPU's starting, losing and trying again in `src/gpu.js`, and what a load asked for, compiles and shows in `src/load.js`), `./host` the
   WASM as a page calls it, and `./astro` with `./Figure.astro` the Astro integration and component, which run
   `pencil build` and write the element around a compiled figure and its poster. Its tests are Playwright's. Its `fonts/`
   are the fonts labels are set in, and the only copies: the element loads them, the command has them built in, and the
