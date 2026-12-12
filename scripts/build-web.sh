@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds the browser host into packages/figure/pkg, which the package ships and isn't checked in.
+# Builds the browser host into packages/figure/pkg, and the package's declarations into
+# packages/figure/types. The package ships both, and neither is checked in.
 # Serve the repo root, then open /web/:
 #   scripts/serve.py
 set -e
@@ -41,6 +42,12 @@ grep -q "pencil_web_bg.wasm" "$FIGURE/pkg/pencil-figure.min.js" || {
   echo "the bundle lost the path of its WASM" >&2
   exit 1
 }
+# The declarations a site that installs the package reads, from the sources' JSDoc and the WASM's
+# own in pkg/ (packages/figure/tsconfig.types.json). Written afresh, so a source that's gone
+# leaves none behind.
+rm -rf packages/figure/types
+pnpm --dir "$FIGURE" run --silent types
+
 echo "sizes, raw and gzipped (bytes):"
 sources="$FIGURE/src/element.js $FIGURE/src/host.js $FIGURE/src/labels.js $FIGURE/src/fit.js $FIGURE/src/controls.js $FIGURE/src/wiring.js $FIGURE/src/scheme.js $FIGURE/src/gpu.js $FIGURE/src/load.js $FIGURE/src/scope.js $FIGURE/src/sources.js $FIGURE/src/clock.js $FIGURE/src/frames.js $FIGURE/src/poster.js $FIGURE/pkg/pencil_web.js"
 for set in "sources:$sources" "bundle:$FIGURE/pkg/pencil-figure.min.js"; do

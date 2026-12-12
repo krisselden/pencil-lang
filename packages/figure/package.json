@@ -19,10 +19,22 @@
   ],
   "type": "module",
   "exports": {
-    ".": "./src/element.js",
-    "./host": "./src/host.js",
-    "./pack": "./src/pack.js",
-    "./controls": "./src/controls.js",
+    ".": {
+      "types": "./types/element.d.ts",
+      "default": "./src/element.js"
+    },
+    "./host": {
+      "types": "./types/host.d.ts",
+      "default": "./src/host.js"
+    },
+    "./pack": {
+      "types": "./types/pack.d.ts",
+      "default": "./src/pack.js"
+    },
+    "./controls": {
+      "types": "./types/controls.d.ts",
+      "default": "./src/controls.js"
+    },
     "./astro": {
       "types": "./astro/index.d.ts",
       "default": "./astro/index.js"
@@ -33,6 +45,7 @@
   "files": [
     "src",
     "pkg",
+    "types",
     "fonts",
     "astro"
   ],
@@ -45,7 +58,8 @@
   ],
   "scripts": {
     "test": "playwright test",
-    "check": "tsc -p ."
+    "check": "tsc -p .",
+    "types": "tsc -p tsconfig.types.json"
   },
   "peerDependencies": {
     "astro": ">=5"

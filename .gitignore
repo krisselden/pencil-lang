@@ -1,5 +1,6 @@
 /target
 /packages/figure/pkg
+/packages/figure/types
 node_modules/
 /packages/figure/test-results
 /packages/figure/playwright-report

@@ -293,6 +293,10 @@ package's folder to Vite's `server.fs.allow`, after Vite has worked out its own 
 they were. The package has types for the integration and `build()` (`astro/index.d.ts`), and `Figure.astro` declares
 its props, so a TypeScript site needs no declarations of its own.
 
+The element, `./host`, `./controls` and `./pack` have types too (`types/`), written from the sources' JSDoc when the
+package is built: `PencilFigure`'s methods and properties, and `Info`, `Param` and `Readout` from `./controls` for what
+a figure says of itself. A checkout's package has them after `scripts/build-web.sh`.
+
 ## Tests
 
 ```bash

@@ -1,0 +1,13 @@
+{
+  // The declarations a site that installs the package reads: one `.d.ts` beside each source's
+  // name, in `types/`, from the same JSDoc `pnpm check` checks. `scripts/build-web.sh` writes
+  // them, after `pkg/`, which they import the WASM's own from. They aren't checked in.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "rootDir": "src",
+    "outDir": "types"
+  }
+}
