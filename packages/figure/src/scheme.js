@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A page that pins a theme, and a figure's sheets and poster that are picked by one.
 //
 // A figure's dark sheets and its dark poster are picked by `(prefers-color-scheme: dark)`, in a
@@ -21,15 +20,19 @@
  * It stands alone, without anything from this module, because `Figure.astro` writes it into the
  * page as text: there it runs as the figure is read, before a poster in the other theme is
  * fetched and painted, which the element's own script would be too late for.
+ * @param {Element} figure
+ * @returns {'light' | 'dark' | null}
  */
 export function settle(figure) {
   const listed = getComputedStyle(figure).colorScheme.split(/\s+/);
   const dark = listed.includes('dark');
   const pinned = dark === listed.includes('light') ? null : dark ? 'dark' : 'light';
-  for (const source of figure.querySelectorAll('source[media], source[data-media]')) {
-    const written = source.dataset.media ?? source.getAttribute('media');
+  for (const source of /** @type {NodeListOf<HTMLSourceElement>} */ (
+    figure.querySelectorAll('source[media], source[data-media]')
+  )) {
+    const written = source.dataset.media ?? source.getAttribute('media') ?? '';
     const media = pinned
-      ? written.replace(/\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g, (_, scheme) =>
+      ? written.replace(/\(\s*prefers-color-scheme\s*:\s*(light|dark)\s*\)/g, (/** @type {string} */ _, /** @type {string} */ scheme) =>
           scheme === pinned ? '(min-width: 0px)' : '(not (min-width: 0px))',
         )
       : written;
@@ -42,10 +45,13 @@ export function settle(figure) {
 
 // A toggle pins a scheme by changing an attribute on `<html>` or `<body>` that the page's CSS
 // reads, so those are watched, once for every figure on the page.
+/** @type {Set<Element>} */
 const figures = new Set();
+/** @type {MutationObserver | null} */
 let watcher = null;
 
-/** Settles a figure now and whenever the page may have pinned another scheme. */
+/** Settles a figure now and whenever the page may have pinned another scheme.
+ * @param {Element} figure */
 export function follow(figure) {
   settle(figure);
   figures.add(figure);
@@ -56,7 +62,8 @@ export function follow(figure) {
   if (document.body) watcher.observe(document.body, { attributes: true });
 }
 
-/** Stops following a figure that has left the page. */
+/** Stops following a figure that has left the page.
+ * @param {Element} figure */
 export function unfollow(figure) {
   figures.delete(figure);
   if (!figures.size) watcher?.disconnect();

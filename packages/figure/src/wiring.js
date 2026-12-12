@@ -1,4 +1,3 @@
-// @ts-nocheck
 // What makes a figure's controls work: its defaults in `<pencil-controls>`, or a page's own in the
 // `controls` slot. Either way, each control is marked with what it sets and each output with what
 // it shows, and this sets their ranges, steps and values from the figure, follows them each frame,
@@ -18,17 +17,48 @@
 // A choice's `data-param` is the name its value has, `along`, or its param, `along.index`.
 import { PHONE, paramNamed, valueText, timeText, beatAt, steps, readoutHtml } from './controls.js';
 
+/**
+ * @typedef {import('./controls.js').Param} Param
+ * @typedef {import('./element.js').PencilFigure} Figure
+ * @typedef {ShadowRoot | HTMLElement} Root Where controls are: the defaults' shadow root, or a page's own element.
+ */
+
+/**
+ * What was found in the roots, and what each last said.
+ * @typedef {object} Parts
+ * @property {HTMLElement[]} play
+ * @property {HTMLInputElement[]} times
+ * @property {HTMLElement[]} timeOuts
+ * @property {HTMLElement[]} beatOuts
+ * @property {HTMLButtonElement[]} back
+ * @property {HTMLButtonElement[]} next
+ * @property {Element[][]} captions
+ * @property {{ el: HTMLElement, param: Param, said: string | null }[]} params
+ * @property {{ el: HTMLElement, id: string | undefined, said: string | null }[]} readouts
+ * @property {HTMLElement[]} said
+ */
+
+/**
+ * Where the focus is, in a root's document or shadow tree.
+ * @param {Root} root
+ */
+const scopeOf = (root) => /** @type {Document | ShadowRoot} */ (root.getRootNode?.() ?? document);
+
+/** @param {HTMLElement} el */
+const isRange = (el) => el instanceof HTMLInputElement && el.type === 'range';
+
 const ATTRIBUTES = ['data-play', 'data-time', 'data-step', 'data-action', 'data-param', 'data-readout'];
 
 /** What a control is, as a selector that finds the same control in controls written again: its
- * `id`, or what it's marked as being for, or the menu's button. None for anything else. */
+ * `id`, or what it's marked as being for, or the menu's button. None for anything else.
+ * @param {Element} el */
 export function identity(el) {
   if (el.id) return `#${CSS.escape(el.id)}`;
   for (const name of ATTRIBUTES) {
     if (!el.hasAttribute(name)) continue;
     const value = el.getAttribute(name);
     let key = `${el.localName}[${name}${value ? `="${CSS.escape(value)}"` : ''}]`;
-    if (el.type === 'radio') key += `[value="${CSS.escape(el.value)}"]`;
+    if (el instanceof HTMLInputElement && el.type === 'radio') key += `[value="${CSS.escape(el.value)}"]`;
     return key;
   }
   return el.classList.contains('more') ? '.more' : null;
@@ -48,9 +78,11 @@ const EDGE = 8;
  * page becomes too wide for a menu, and stops looking once it's closed or gone from the page.
  * Opened by a reader, it scrolls the page just enough to show it, if it runs past the bottom of the
  * screen, but never so far that the bar leaves the top.
+ * @param {HTMLElement} menu
+ * @param {AbortSignal} signal
  */
 function dropDown(menu, signal) {
-  const controls = menu.parentElement;
+  const controls = /** @type {HTMLElement} */ (menu.parentElement);
   const bar = controls.querySelector(':scope > .bar') ?? controls;
   const phone = matchMedia(PHONE);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -95,30 +127,42 @@ function dropDown(menu, signal) {
 }
 
 export class Wiring {
+  /** @type {Figure} */
   #figure;
+  /** @type {Root[]} */
   #roots = [];
+  /** Ends what listens on the roots.
+   * @type {AbortController | null} */
   #off = null;
+  /** @type {Parts | null} */
   #parts = null;
-  #sized = null; // watches the bars, which hold one row on a phone
-  #beatSaid = undefined; // the beat last said, by its caption's place
+  /** Watches the bars, which hold one row on a phone.
+   * @type {ResizeObserver | null} */
+  #sized = null;
+  /** The beat last said, by its caption's place.
+   * @type {number | undefined} */
+  #beatSaid = undefined;
 
+  /** @param {Figure} figure */
   constructor(figure) {
     this.#figure = figure;
   }
 
   /** Listens on these roots, a shadow root or a page's own element, and looks for what's in them
-   * again. */
+   * again.
+   * @param {Root[]} roots */
   attach(roots) {
     this.#beatSaid = undefined;
     this.#off?.abort();
-    this.#off = new AbortController();
+    const off = new AbortController();
+    this.#off = off;
     this.#roots = roots;
     this.#parts = null;
-    const signal = this.#off.signal;
+    const signal = off.signal;
     for (const root of roots) {
       root.addEventListener('input', (e) => this.#input(e.target), { signal });
       root.addEventListener('change', (e) => this.#change(e.target), { signal });
-      root.addEventListener('click', (e) => this.#click(e.target.closest?.('button')), { signal });
+      root.addEventListener('click', (e) => this.#click(/** @type {Element} */ (e.target).closest?.('button')), { signal });
       this.#menus(root, signal);
     }
     this.#sized?.disconnect();
@@ -128,11 +172,13 @@ export class Wiring {
 
   /** A menu that closes with the focus in it, on Escape, gives the focus back to its button, as a
    * menu should, where a browser can leave it nowhere. The defaults' menu drops down from their
-   * bar, and opening it shows it. */
+   * bar, and opening it shows it.
+   * @param {Root} root
+   * @param {AbortSignal} signal */
   #menus(root, signal) {
-    const scope = root.getRootNode?.() ?? document;
-    for (const menu of root.querySelectorAll('[popover][id]')) {
-      const button = root.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`);
+    const scope = scopeOf(root);
+    for (const menu of /** @type {NodeListOf<HTMLElement>} */ (root.querySelectorAll('[popover][id]'))) {
+      const button = /** @type {HTMLElement | null} */ (root.querySelector(`[popovertarget="${CSS.escape(menu.id)}"]`));
       const drops = root instanceof ShadowRoot && menu.matches('.controls > .rest') ? dropDown(menu, signal) : null;
       let inside = false;
       // Whether this heard it begin to open. A menu that controls written again open again opens
@@ -140,7 +186,8 @@ export class Wiring {
       let opening = false;
       menu.addEventListener(
         'beforetoggle',
-        (e) => {
+        (event) => {
+          const e = /** @type {ToggleEvent} */ (event);
           opening = e.newState === 'open';
           if (e.newState === 'open') drops?.follow();
           if (e.newState === 'closed') {
@@ -152,7 +199,8 @@ export class Wiring {
       );
       menu.addEventListener(
         'toggle',
-        (e) => {
+        (event) => {
+          const e = /** @type {ToggleEvent} */ (event);
           if (e.newState === 'open') {
             if (opening) drops?.show();
             opening = false;
@@ -184,8 +232,8 @@ export class Wiring {
       const menu = root.querySelector('.rest');
       const controls = root.querySelector('.controls');
       if (!bar || !menu || !controls) continue;
-      const scope = root.getRootNode?.() ?? document;
-      const focused = scope.activeElement;
+      const scope = scopeOf(root);
+      const focused = /** @type {HTMLElement | null} */ (scope.activeElement);
       // A row the bar gave up comes back to see whether it fits now, as when a phone turns.
       const moved = menu.querySelector(':scope > .row[data-moved]');
       if (moved) {
@@ -201,7 +249,7 @@ export class Wiring {
         controls.setAttribute('data-more', '');
         this.#parts = null;
       }
-      const more = bar.querySelector(':scope > .more');
+      const more = /** @type {HTMLElement | null} */ (bar.querySelector(':scope > .more'));
       const name = bar.querySelector(':scope > .row') ? 'More controls' : 'Controls';
       if (more && more.getAttribute('aria-label') !== name) {
         more.setAttribute('aria-label', name);
@@ -226,10 +274,16 @@ export class Wiring {
     this.#parts = null;
   }
 
+  /**
+   * @template {HTMLElement} [T=HTMLElement]
+   * @param {string} selector
+   * @returns {T[]}
+   */
   #all(selector) {
-    return this.#roots.flatMap((root) => [...root.querySelectorAll(selector)]);
+    return this.#roots.flatMap((root) => /** @type {T[]} */ ([...root.querySelectorAll(selector)]));
   }
 
+  /** @returns {Parts} */
   #find() {
     const info = this.#figure.info;
     return (this.#parts ??= {
@@ -241,8 +295,10 @@ export class Wiring {
       next: this.#all('[data-step="1"]'),
       captions: this.#all('[data-captions]').map((list) => [...list.children]),
       params: this.#all('[data-param]')
-        .map((el) => ({ el, param: paramNamed(info, el.dataset.param), said: null }))
-        .filter((each) => each.param),
+        .flatMap((el) => {
+          const param = paramNamed(info, el.dataset.param);
+          return param ? [{ el, param, said: null }] : [];
+        }),
       readouts: this.#all('[data-readout]').map((el) => ({ el, id: el.dataset.readout, said: null })),
       said: this.#all('[data-said]'),
     });
@@ -256,15 +312,15 @@ export class Wiring {
         if ('disabled' in control) control.disabled = false;
       }
       // And the defaults' menu button, which a build writes disabled with the rest.
-      if (root instanceof ShadowRoot) for (const more of root.querySelectorAll('.bar > .more')) more.disabled = false;
+      if (root instanceof ShadowRoot) for (const more of root.querySelectorAll('.bar > .more')) /** @type {HTMLButtonElement} */ (more).disabled = false;
     }
     this.#parts = null;
     const info = this.#figure.info;
     for (const { el, param } of this.#find().params) {
-      if (el.localName === 'select' && el.options.length === 0 && param.choice) {
+      if (el instanceof HTMLSelectElement && el.options.length === 0 && param.choice) {
         param.choice.options.forEach((text, i) => el.append(new Option(text, String(i))));
       }
-      if (el.localName === 'input' && el.type === 'range') {
+      if (isRange(el)) {
         const [min, max] = this.#figure.range(param.id);
         Object.assign(el, { min, max, step: param.step ?? ((param.max - param.min) / 1000 || 0.001) });
       }
@@ -275,9 +331,10 @@ export class Wiring {
     this.read();
   }
 
+  /** @param {EventTarget | null} target */
   #input(target) {
     const figure = this.#figure;
-    if (!figure.info || !target?.matches) return;
+    if (!figure.info || !(target instanceof HTMLInputElement)) return;
     if (target.matches('input[type=range][data-time]')) {
       figure.pause();
       figure.time = Number(target.value);
@@ -289,15 +346,19 @@ export class Wiring {
     }
   }
 
+  /** @param {EventTarget | null} target */
   #change(target) {
     const figure = this.#figure;
-    if (!figure.info || !target?.matches?.('select[data-param], input[type=radio][data-param], input[type=checkbox][data-param]')) return;
+    if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (!figure.info || !target.matches('select[data-param], input[type=radio][data-param], input[type=checkbox][data-param]')) return;
     const param = paramNamed(figure.info, target.dataset.param);
     if (!param) return;
-    if (target.type === 'checkbox') figure.hold(param.id, target.checked ? 1 : 0);
-    else if (target.type !== 'radio' || target.checked) figure.hold(param.id, Number(target.value));
+    const input = target instanceof HTMLInputElement ? target : null;
+    if (input?.type === 'checkbox') figure.hold(param.id, input.checked ? 1 : 0);
+    else if (input?.type !== 'radio' || input.checked) figure.hold(param.id, Number(target.value));
   }
 
+  /** @param {HTMLButtonElement | null | undefined} button */
   #click(button) {
     if (!button || button.disabled || !this.#figure.info) return;
     const figure = this.#figure;
@@ -312,8 +373,8 @@ export class Wiring {
     for (const button of this.#find().play) {
       const words = button.querySelectorAll(':scope > span');
       if (words.length === 2) {
-        words[0].toggleAttribute('data-on', paused);
-        words[1].toggleAttribute('data-on', !paused);
+        words[0]?.toggleAttribute('data-on', paused);
+        words[1]?.toggleAttribute('data-on', !paused);
       } else {
         const text = paused ? 'Play' : 'Pause';
         if (button.textContent !== text) button.textContent = text;
@@ -328,7 +389,7 @@ export class Wiring {
     const info = figure.info;
     if (!info || !this.#roots.length) return;
     const parts = this.#find();
-    const say = (el, text) => {
+    const say = (/** @type {Element} */ el, /** @type {string} */ text) => {
       if (el.textContent !== text) el.textContent = text;
     };
     const time = figure.time;
@@ -340,19 +401,23 @@ export class Wiring {
     for (const each of parts.params) {
       const { el, param } = each;
       const value = figure.value(param.id);
-      if (el.localName === 'input' && el.type === 'range') {
+      if (el instanceof HTMLInputElement && el.type === 'range') {
         // A range that follows another param is read as it stands, so the control stops where
         // the figure does.
-        if (param.follows?.length) [el.min, el.max] = figure.range(param.id);
+        if (param.follows?.length) {
+          const [min, max] = figure.range(param.id);
+          el.min = String(min);
+          el.max = String(max);
+        }
         if (!el.matches(':focus') && Number.isFinite(value)) el.value = String(value);
         const text = valueText(param, value);
         if (each.said !== text) el.setAttribute('aria-valuetext', text);
         each.said = text;
-      } else if (el.localName === 'input' && el.type === 'radio') {
+      } else if (el instanceof HTMLInputElement && el.type === 'radio') {
         el.checked = Number(el.value) === Math.round(value);
-      } else if (el.localName === 'input' && el.type === 'checkbox') {
+      } else if (el instanceof HTMLInputElement && el.type === 'checkbox') {
         el.checked = Math.round(value) === 1;
-      } else if (el.localName === 'select') {
+      } else if (el instanceof HTMLSelectElement) {
         if (!el.matches(':focus') && Number.isFinite(value)) el.value = String(Math.round(value));
       } else if (el.localName !== 'input') {
         say(el, valueText(param, value));
@@ -370,18 +435,19 @@ export class Wiring {
       // first is done.
       const step = (info.beatLengths?.length ?? 0) > 0 && beat < 1e-6 ? 0 : at.caption + 1;
       if (this.#beatSaid !== undefined && this.#beatSaid !== step) {
-        const caption = info.beats[step - 1];
-        const words = step < 1 ? 'Start' : `Step ${step} of ${info.beats.length}${caption ? `: ${caption}` : ''}`;
+        const beats = info.beats ?? [];
+        const caption = beats[step - 1];
+        const words = step < 1 ? 'Start' : `Step ${step} of ${beats.length}${caption ? `: ${caption}` : ''}`;
         for (const said of parts.said) say(said, words);
       }
       this.#beatSaid = step;
-      for (const button of parts.back) button.disabled = beat <= range.min;
-      for (const button of parts.next) button.disabled = beat >= range.max;
+      for (const button of parts.back) button.disabled = beat <= (range?.min ?? 0);
+      for (const button of parts.next) button.disabled = beat >= (range?.max ?? 0);
     }
     if (parts.readouts.length) {
       const said = new Map(figure.readouts.map((readout) => [readout.id, readout]));
       for (const each of parts.readouts) {
-        const readout = said.get(each.id);
+        const readout = said.get(each.id ?? "");
         const key = readout ? readout.text : '';
         if (each.said === key) continue;
         each.said = key;

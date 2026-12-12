@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A figure's sources as one string that fits in a link, and back. The playground reads one from
 // the address after `#pen=`, and writes one to share what's in its editor. A build writes one for
 // a figure it compiled, so a page can link a reader from the figure to its sources.
@@ -14,8 +13,21 @@
 
 const VERSION = 1;
 
+/**
+ * A figure's sources.
+ * @typedef {object} Packed
+ * @property {string} [name] What to call it.
+ * @property {string} doc The document's name.
+ * @property {string[]} [sheets] Its sheets' names, in order.
+ * @property {Record<string, string>} files Every file's text, by name.
+ */
+
 // Writing and reading are waited on together, so text that isn't deflate fails here, as one
 // error, and not as a write nobody was listening to.
+/**
+ * @param {CompressionStream | DecompressionStream} stream
+ * @param {Uint8Array<ArrayBuffer>} bytes
+ */
 const through = async (stream, bytes) => {
   const writer = stream.writable.getWriter();
   const [out] = await Promise.all([
@@ -26,18 +38,21 @@ const through = async (stream, bytes) => {
   return new Uint8Array(out);
 };
 
+/** @param {Uint8Array} bytes */
 const toBase64 = (bytes) => {
   let text = '';
   for (let i = 0; i < bytes.length; i += 0x8000) text += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(text).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 
+/** @param {string} text */
 const fromBase64 = (text) => {
   const binary = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(binary, (c) => c.charCodeAt(0));
 };
 
-/** Sources as a string for a link. */
+/** Sources as a string for a link.
+ * @param {Packed} sources */
 export async function pack({ name = '', doc, sheets = [], files }) {
   const json = JSON.stringify({ v: VERSION, name, doc, sheets, files });
   return toBase64(await through(new CompressionStream('deflate-raw'), new TextEncoder().encode(json)));
@@ -46,6 +61,8 @@ export async function pack({ name = '', doc, sheets = [], files }) {
 /**
  * Sources back from a link's string. Throws, with a message a reader can be shown, when it isn't
  * one, was cut short, or doesn't hold what it says it does.
+ * @param {string} text
+ * @returns {Promise<Required<Packed>>}
  */
 export async function unpack(text) {
   let sources;
@@ -57,7 +74,7 @@ export async function unpack(text) {
   }
   if (sources?.v !== VERSION) throw new Error('This link was made by a newer Pencil than this page has.');
   const { name = '', doc, sheets = [], files } = sources;
-  const text_ = (path) => typeof files?.[path] === 'string';
+  const text_ = (/** @type {string} */ path) => typeof files?.[path] === 'string';
   if (typeof doc !== 'string' || !Array.isArray(sheets) || ![doc, ...sheets].every(text_)) {
     throw new Error('This link doesn’t hold a figure: it names a file it doesn’t carry.');
   }

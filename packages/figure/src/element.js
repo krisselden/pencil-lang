@@ -1,4 +1,3 @@
-// @ts-nocheck
 // <pencil-figure>: a Pencil figure on a page. It owns the canvas, the labels over it, the GPU and
 // the clock, so a page only says which figure and which sheets:
 //
@@ -88,7 +87,7 @@ import { Poster } from './poster.js';
 import { LABEL_CSS, LabelLayer } from './labels.js';
 import { match } from './fit.js';
 import { follow, settle, unfollow } from './scheme.js';
-import { CONTROLS_CSS, hasControls, markup, shape } from './controls.js';
+import { CONTROLS_CSS, hasControls, markup, shape, steps } from './controls.js';
 import { Wiring, identity } from './wiring.js';
 
 // How long time runs before it loops, for a figure that declares no `duration`.
@@ -140,6 +139,7 @@ slot[name='controls'] { display: block; }
 ${LABEL_CSS}`;
 
 /** The defaults' styles, made once and shared by every figure's controls the element writes. */
+/** @type {CSSStyleSheet | null} */
 let controlsSheet = null;
 const controlsStyles = () => {
   if (!controlsSheet && typeof CSSStyleSheet !== 'undefined' && 'replaceSync' in CSSStyleSheet.prototype) {
@@ -149,13 +149,31 @@ const controlsStyles = () => {
   return controlsSheet;
 };
 
-/** `a: 0.5; beat: 2` as pairs. */
+/**
+ * @typedef {import('./controls.js').Info} Info
+ * @typedef {import('./controls.js').Readout} Readout
+ * @typedef {import('./host.js').Player} Player
+ */
+
+/**
+ * `a: 0.5; beat: 2` as pairs.
+ * @param {string | null} text
+ * @returns {[string, number][]}
+ */
 const parseParams = (text) =>
   (text ?? '')
     .split(';')
     .map((part) => part.split(':').map((s) => s.trim()))
-    .filter(([name, value]) => name && value !== undefined && value !== '' && Number.isFinite(Number(value)))
-    .map(([name, value]) => [name, Number(value)]);
+    .flatMap(([name, value]) =>
+      name && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? [[name, Number(value)]] : [],
+    );
+
+/** Where a key moves a handle on the page: the arrows, and for one that sets two params, the
+ * long moves.
+ * @type {Record<string, [number, number]>} */
+const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/** @type {Record<string, [number, number]>} */
+const LONG = { Home: [-1, 0], End: [1, 0], PageUp: [0, -1], PageDown: [0, 1] };
 
 export class PencilFigure extends HTMLElement {
   static observedAttributes = ['src', 'sheets', 'compiled', 'params', 'controls'];
@@ -171,30 +189,49 @@ export class PencilFigure extends HTMLElement {
   #emPx = 0;
   #layer;
   #handleLayer;
-  #handles = []; // what a reader focuses for each handle, in `info.handles`' order
+  /** What a reader focuses for each handle, in `info.handles`' order.
+   * @type {HTMLElement[]} */
+  #handles = [];
   #said; // what a key just did, for a screen reader
+  /** @type {ElementInternals | null} */
   #internals = null;
   #tabbable = false; // whether the element made itself a tab stop, for stepping beats
+  /** The figure's design size.
+   * @type {[number, number] | null} */
   #size = null;
   #gpu; // the player and its canvas's context: starting, lost, tried again (`gpu.js`)
   #loader; // what a load asked for, what's compiling and what's on the player (`load.js`)
   #poster; // what shows until a frame is drawn (`poster.js`)
-  #children = null; // watches for a poster or a <source> arriving
-  #media = []; // each <source>'s media query, and what's listening to it
+  /** Watches for a poster or a `<source>` arriving.
+   * @type {MutationObserver | null} */
+  #children = null;
+  /** Each `<source>`'s media query, and what's listening to it.
+   * @type {[MediaQueryList, () => void][]} */
+  #media = [];
   #fetcher; // fetching the sources the figure wants now (`sources.js`)
+  /** What the figure on the player says of itself.
+   * @type {Info | null} */
   #info = null;
+  /** The params time drives.
+   * @type {Set<string>} */
   #driven = new Set();
+  /** The params a reader or the page holds, in the order they were last set.
+   * @type {Map<string, number>} */
   #held = new Map();
   #clock; // the figure's time, and the animation that keeps it (`clock.js`)
   #frames; // one frame at a time, while there's something to do (`frames.js`)
   #visible = false;
   #fresh = false; // whether what's on the player hasn't been drawn yet
+  /** @type {IntersectionObserver | null} */
   #seen = null;
+  /** @type {ResizeObserver | null} */
   #resized = null;
   #reported = false; // whether it said `error` for a lost GPU since it last drew
   #controlsSlot; // where the controls go, below the figure
   #wiring = new Wiring(this);
-  #readouts = null; // what the readouts say, and at which time, worked out once a frame
+  /** What the readouts say, and at which time, worked out once a frame.
+   * @type {{ time: number, said: Readout[] } | null} */
+  #readouts = null;
 
   constructor() {
     super();
@@ -284,8 +321,8 @@ export class PencilFigure extends HTMLElement {
     stage.addEventListener('pointercancel', this.#pointerEnd);
     // A grab focuses its handle, and the press mustn't take the focus away again, or start a
     // selection that follows the pointer out over the page. Nor does a long press open a menu.
-    const grabbing = (e) => {
-      if (this.#player?.grabbed() >= 0) e.preventDefault();
+    const grabbing = (/** @type {Event} */ e) => {
+      if ((this.#player?.grabbed() ?? -1) >= 0) e.preventDefault();
     };
     stage.addEventListener('mousedown', grabbing);
     stage.addEventListener('contextmenu', grabbing);
@@ -298,15 +335,16 @@ export class PencilFigure extends HTMLElement {
   // ---- The poster and the sources ----
 
   /** Whether a node is in the controls, which change each frame and say nothing of the figure. */
-  #inSlot(node) {
-    for (let at = node; at && at !== this; at = at.parentNode) {
-      if (at.parentNode === this && at.nodeType === 1 && at.hasAttribute('slot')) return true;
+  #inSlot(/** @type {Node} */ node) {
+    for (let at = /** @type {Node | null} */ (node); at && at !== this; at = at.parentNode) {
+      if (at.parentNode === this && at instanceof Element && at.hasAttribute('slot')) return true;
     }
     return false;
   }
 
   /** Where the sources come from now: the first `<source>` child whose media matches, or the
-   * element itself. */
+   * element itself.
+   * @returns {Element} */
   #chosen() {
     for (const source of this.querySelectorAll(':scope > source')) {
       const media = source.getAttribute('media');
@@ -322,7 +360,7 @@ export class PencilFigure extends HTMLElement {
     this.#media = [];
     if (!this.isConnected) return;
     for (const source of this.querySelectorAll(':scope > source[media]')) {
-      const query = matchMedia(source.getAttribute('media'));
+      const query = matchMedia(source.getAttribute('media') ?? '');
       const listener = () => this.#refetch();
       query.addEventListener('change', listener);
       this.#media.push([query, listener]);
@@ -343,7 +381,7 @@ export class PencilFigure extends HTMLElement {
     });
     this.#seen = new IntersectionObserver(
       (entries) => {
-        this.#visible = entries[entries.length - 1].isIntersecting;
+        this.#visible = entries.at(-1)?.isIntersecting ?? false;
         if (this.#visible) {
           this.#fetcher.request();
           this.#gpu.start();
@@ -353,11 +391,12 @@ export class PencilFigure extends HTMLElement {
       { rootMargin: NEAR },
     );
     this.#seen.observe(this);
-    this.#resized = new ResizeObserver(() => this.#follow());
-    this.#resized.observe(this.#canvas);
-    this.#resized.observe(this.#em);
+    const resized = new ResizeObserver(() => this.#follow());
+    this.#resized = resized;
+    resized.observe(this.#canvas);
+    resized.observe(this.#em);
     // Children can arrive after the element does, while the page is still being read.
-    this.#children = new MutationObserver((records) => {
+    const children = new MutationObserver((records) => {
       if (records.every((record) => this.#inSlot(record.target))) return;
       // A `<source>` that has just arrived is answered too. What that changes comes back here
       // once, and then changes nothing.
@@ -366,7 +405,8 @@ export class PencilFigure extends HTMLElement {
       this.#listen();
       this.#refetch();
     });
-    this.#children.observe(this, { childList: true, attributes: true, subtree: true, attributeFilter: ['media', 'src', 'sheets', 'compiled'] });
+    this.#children = children;
+    children.observe(this, { childList: true, attributes: true, subtree: true, attributeFilter: ['media', 'src', 'sheets', 'compiled'] });
     document.fonts?.addEventListener('loadingdone', this.#fontsChanged);
     document.addEventListener('visibilitychange', this.#shown);
     window.addEventListener('pageshow', this.#shown);
@@ -401,6 +441,7 @@ export class PencilFigure extends HTMLElement {
     });
   }
 
+  /** @param {string} name */
   attributeChangedCallback(name) {
     if (name === 'params') {
       this.#hold(parseParams(this.getAttribute('params')));
@@ -432,7 +473,9 @@ export class PencilFigure extends HTMLElement {
   }
 
   /** A player is up, with nothing on it yet: it's given what the figure has, and compiles what a
-   * load asked for, or the figure that drew before. */
+   * load asked for, or the figure that drew before.
+   * @param {Player} player
+   * @param {boolean} again */
   #up(player, again) {
     player.set_measure(this.#layer.measure);
     this.#setEm();
@@ -519,7 +562,11 @@ export class PencilFigure extends HTMLElement {
    * says. Params held before keep their values if the new figure has them.
    *
    * `used` is what `gather` read: the files these texts `use`. Without it, a `use "file"` is an
-   * error. An error in a used file says so in `file`, its name. */
+   * error. An error in a used file says so in `file`, its name.
+   * @param {string} doc
+   * @param {string[]} [sheets]
+   * @param {{ names?: string[], files?: Record<string, string> }} [used]
+   * @returns {Promise<boolean>} */
   load(doc, sheets = [], used = {}) {
     const sources = { doc, sheets, names: used.names ?? [], files: used.files ?? {} };
     if (!this.#player && isReady()) this.#shape(JSON.parse(figure_size(doc, sheets, sources.names, sources.files)));
@@ -528,7 +575,9 @@ export class PencilFigure extends HTMLElement {
 
   /** Loads a figure a build compiled (`pencil build`, `pencil compile`), from its bytes. One that
    * another build of Pencil wrote is an error that says to compile it again, and leaves the last
-   * figure, or the poster, on screen. It resolves as `load` does. */
+   * figure, or the poster, on screen. It resolves as `load` does.
+   * @param {Uint8Array} bytes
+   * @returns {Promise<boolean>} */
   loadCompiled(bytes) {
     const sources = { compiled: bytes };
     if (!this.#player && isReady()) this.#shape(JSON.parse(figure_size_compiled(bytes)));
@@ -536,8 +585,9 @@ export class PencilFigure extends HTMLElement {
   }
 
   /** A figure is in the player: everything that follows from it, and a frame. */
-  #show(player) {
+  #show(/** @type {Player} */ player) {
     this.#stage.classList.add('live');
+    /** @type {Info} */
     const info = JSON.parse(player.info());
     this.#info = info;
     this.#driven = new Set(info.timeDriven);
@@ -559,10 +609,10 @@ export class PencilFigure extends HTMLElement {
   // ---- Controls ----
 
   /** What's in the controls slot: a `<pencil-controls>` by its shadow root, and a page's own
-   * element as it is. */
+   * element as it is.
+   * @returns {import('./wiring.js').Root[]} */
   #controlsRoots() {
-    return this.#controlsSlot
-      .assignedElements()
+    return /** @type {HTMLElement[]} */ (this.#controlsSlot.assignedElements())
       .map((el) => (el.localName === 'pencil-controls' && el.shadowRoot ? el.shadowRoot : el));
   }
 
@@ -590,7 +640,7 @@ export class PencilFigure extends HTMLElement {
       this.#writeControls(made, info);
       this.append(made);
     }
-    for (const host of this.querySelectorAll(':scope > pencil-controls[slot="controls"]')) {
+    for (const host of /** @type {NodeListOf<HTMLElement>} */ (this.querySelectorAll(':scope > pencil-controls[slot="controls"]'))) {
       if (!asked) {
         // What a page put in shows, and the defaults don't. One the page wrote without a shadow
         // root of defaults, as the Astro component does without `controls`, is the page's alone.
@@ -613,9 +663,11 @@ export class PencilFigure extends HTMLElement {
   }
 
   /** Writes the defaults into a `<pencil-controls>`, as a build would for this figure as it stands,
-   * or with no `info`, only what the page put in it. */
+   * or with no `info`, only what the page put in it.
+   * @param {HTMLElement} host One with a shadow root.
+   * @param {Info | null} info */
   #writeControls(host, info) {
-    const root = host.shadowRoot;
+    const root = /** @type {ShadowRoot} */ (host.shadowRoot);
     // A reader who was on a control is still on it afterwards, as one who picked a look with the
     // keyboard: the same control, found by what it's for, and a menu that was open is open still.
     const focused = root.activeElement ? identity(root.activeElement) : null;
@@ -626,9 +678,10 @@ export class PencilFigure extends HTMLElement {
     const placed = open?.getAttribute('style');
     let html = '<div class="controls" part="controls"><div class="rest" part="rest"><slot></slot></div></div>';
     if (info) {
+      /** @type {[number, number][]} */
       let room = [];
       try {
-        room = JSON.parse(this.#player.readout_room(this.#time));
+        if (this.#player) room = JSON.parse(this.#player.readout_room(this.#time));
       } catch {}
       const values = Object.fromEntries(info.params.map((p) => [p.id, this.value(p.id)]));
       const ranges = Object.fromEntries(info.params.map((p) => [p.id, this.range(p.id)]));
@@ -650,32 +703,37 @@ export class PencilFigure extends HTMLElement {
     host.dataset.shape = info ? shape(info) : 'page';
     this.#wiring.forget();
     if (open) {
-      const menu = root.querySelector('[popover]');
+      const menu = /** @type {HTMLElement | null} */ (root.querySelector('[popover]'));
       if (placed) menu?.setAttribute('style', placed);
       try {
         menu?.showPopover();
       } catch {}
     }
     // Without scrolling: the control is where it was, and a menu's may be partly off the screen.
-    if (focused) root.querySelector(focused)?.focus({ preventScroll: true });
+    if (focused) /** @type {HTMLElement | null} */ (root.querySelector(focused))?.focus({ preventScroll: true });
   }
 
   /** What each readout says this frame, `{ id, text, words, math, width, height, laid }`, in the
    * order they're written: a readout is a label with no place, said beside the figure. Its layout
-   * is in ems, from the left and middle of its line (`readoutHtml` in `controls.js` sets one). */
+   * is in ems, from the left and middle of its line (`readoutHtml` in `controls.js` sets one).
+   * @returns {Readout[]} */
   get readouts() {
     if (!this.#player || !this.#info?.readouts?.length) return [];
-    if (this.#readouts?.time !== this.#time) {
+    let now = this.#readouts;
+    if (now?.time !== this.#time) {
+      /** @type {Readout[]} */
       let said = [];
       try {
         said = JSON.parse(this.#player.readouts(this.#time));
       } catch {}
-      this.#readouts = { time: this.#time, said };
+      now = { time: this.#time, said };
+      this.#readouts = now;
     }
-    return this.#readouts.said;
+    return now.said;
   }
 
-  /** Shapes the figure to its design size, so nothing moves as it loads. */
+  /** Shapes the figure to its design size, so nothing moves as it loads.
+   * @param {[number, number]} size */
   #shape(size) {
     this.#size = size;
     this.#canvas.style.setProperty('--pencil-aspect', `${size[0]} / ${size[1]}`);
@@ -687,6 +745,10 @@ export class PencilFigure extends HTMLElement {
     return `pencil ${this.id || (src ? src.split('/').pop() : 'figure')}`;
   }
 
+  /**
+   * @param {unknown} error
+   * @param {object} [detail]
+   */
   #fail(error, detail = {}) {
     this.dispatchEvent(new CustomEvent('error', { detail: { error, time: this.#time, fresh: this.#fresh, ...detail } }));
   }
@@ -726,7 +788,7 @@ export class PencilFigure extends HTMLElement {
     const moved = [...this.#held.keys()].filter((name) => this.#driven.has(name)).pop();
     if (moved && this.#player) {
       try {
-        this.#seek(this.#player.time_for(moved, this.#held.get(moved)));
+        this.#seek(this.#player.time_for(moved, this.#held.get(moved) ?? NaN));
       } catch {}
     }
     for (const name of [...this.#held.keys()]) if (this.#driven.has(name)) this.#release(name);
@@ -769,7 +831,7 @@ export class PencilFigure extends HTMLElement {
     return Number.isFinite(start) ? start : 0;
   }
 
-  #seek(seconds) {
+  #seek(/** @type {number} */ seconds) {
     this.#clock.seek(seconds);
   }
 
@@ -814,7 +876,8 @@ export class PencilFigure extends HTMLElement {
     this.time = hi;
   }
 
-  /** Steps a beat forward or back, pausing, as a reader stepping through does. */
+  /** Steps a beat forward or back, pausing, as a reader stepping through does.
+   * @param {number} by */
   step(by) {
     const beat = this.beat;
     if (!Number.isFinite(beat)) return;
@@ -826,6 +889,8 @@ export class PencilFigure extends HTMLElement {
    * Presses one of the figure's actions, by its name, as its button does: sets its params, each
    * worked out from the figure as it stands, holds them, and says `input`. Returns the params it
    * set, none for a name that isn't an action's or before the figure has loaded.
+   * @param {string} name
+   * @returns {string[]}
    */
   act(name) {
     if (!this.#player) return [];
@@ -836,11 +901,17 @@ export class PencilFigure extends HTMLElement {
 
   // ---- Params ----
 
-  /** A binding's value at a time (now, by default), or NaN if it doesn't exist then. */
+  /** A binding's value at a time (now, by default), or NaN if it doesn't exist then.
+   * @param {string} name
+   * @param {number} [time] */
   value(name, time = this.#time) {
     return this.#valueAt(name, time);
   }
 
+  /**
+   * @param {string} name
+   * @param {number} time
+   */
   #valueAt(name, time) {
     if (!this.#player || !this.#info) return NaN;
     try {
@@ -855,25 +926,32 @@ export class PencilFigure extends HTMLElement {
    * `0..q` does, moves with them, and the figure keeps the param inside it. `info.params` gives
    * the widest each range gets, as `min` and `max`, and the params that move it, as `follows`,
    * so a control only has to ask again for a param that follows something.
+   * @param {string} name
+   * @param {number} [time]
+   * @returns {[number, number]}
    */
   range(name, time = this.#time) {
     const param = this.#info?.params.find((p) => p.id === name);
     if (!param) return [NaN, NaN];
     if (!param.follows?.length || !this.#player) return [param.min, param.max];
     try {
-      return Array.from(this.#player.range(name, time));
+      const [min = NaN, max = NaN] = this.#player.range(name, time);
+      return [min, max];
     } catch {
       return [param.min, param.max];
     }
   }
 
   /** Takes a param over from its binding, at this value, as a reader setting it does, until it's
-   * released, the figure plays, or a param its binding reads is set. */
+   * released, the figure plays, or a param its binding reads is set.
+   * @param {string} name
+   * @param {number} value */
   hold(name, value) {
     this.#hold([[name, value]]);
   }
 
-  /** Holds params together: none of them hands another back. */
+  /** Holds params together: none of them hands another back.
+   * @param {[string, number][]} pairs */
   #hold(pairs) {
     this.#readouts = null;
     this.#reclaim(pairs.map(([name]) => name));
@@ -891,6 +969,7 @@ export class PencilFigure extends HTMLElement {
    * of them (`reads`, in `info.params`, which the core works out) goes back to its binding, as
    * θ in Bounds goes back to closing the flower when q or the case is set. Before a figure is
    * loaded nothing is known of its bindings, so holds made then are all kept.
+   * @param {string[]} names
    */
   #reclaim(names) {
     const params = this.#info?.params;
@@ -902,13 +981,14 @@ export class PencilFigure extends HTMLElement {
     }
   }
 
-  /** Hands a param back to its binding, or every param with no name. */
+  /** Hands a param back to its binding, or every param with no name.
+   * @param {string} [name] */
   release(name) {
     for (const each of name === undefined ? [...this.#held.keys()] : [name]) this.#release(each);
     this.#invalidate();
   }
 
-  #release(name) {
+  #release(/** @type {string} */ name) {
     this.#held.delete(name);
     this.#player?.release_param(name);
   }
@@ -923,6 +1003,7 @@ export class PencilFigure extends HTMLElement {
     return Object.fromEntries((this.#info?.params ?? []).map((p) => [p.id, this.value(p.id)]));
   }
 
+  /** @param {Record<string, number>} values */
   set params(values) {
     this.#hold(Object.entries(values));
   }
@@ -955,64 +1036,77 @@ export class PencilFigure extends HTMLElement {
 
   // ---- Handles: a drag sets its param through the figure's own inverse ----
 
+  /**
+   * Where a pointer is, in the canvas's own pixels.
+   * @param {PointerEvent} e
+   * @returns {[number, number]}
+   */
   #device(e) {
     const box = this.#canvas.getBoundingClientRect();
     return [(e.clientX - box.left) * (this.#canvas.width / box.width), (e.clientY - box.top) * (this.#canvas.height / box.height)];
   }
 
-  #pointerDown = (e) => {
+  #pointerDown = (/** @type {PointerEvent} */ e) => {
     // One pointer drags at a time, and only with the main button.
-    if (!this.#installed || !e.isPrimary || e.button !== 0) return;
+    const player = this.#player;
+    if (!player || !this.#installed || !e.isPrimary || e.button !== 0) return;
     const [x, y] = this.#device(e);
     try {
-      if (!this.#player.grab(this.#time, x, y, REACH * (window.devicePixelRatio || 1))) return;
+      if (!player.grab(this.#time, x, y, REACH * (window.devicePixelRatio || 1))) return;
       this.pause();
       this.#stage.setPointerCapture(e.pointerId);
       this.#stage.style.cursor = 'grabbing';
       // The keys carry on from where the pointer leaves it.
-      this.#handles[this.#player.grabbed()]?.focus({ preventScroll: true });
+      this.#handles[player.grabbed()]?.focus({ preventScroll: true });
       this.#drag(x, y);
     } catch {}
   };
 
-  #pointerMove = (e) => {
-    if (!this.#installed) return;
+  #pointerMove = (/** @type {PointerEvent} */ e) => {
+    const player = this.#player;
+    if (!player || !this.#installed) return;
     const [x, y] = this.#device(e);
     try {
       if (!this.#stage.hasPointerCapture(e.pointerId)) {
-        this.#stage.style.cursor = this.#player.grab(this.#time, x, y, REACH * (window.devicePixelRatio || 1)) ? 'grab' : '';
-        this.#player.release();
+        this.#stage.style.cursor = player.grab(this.#time, x, y, REACH * (window.devicePixelRatio || 1)) ? 'grab' : '';
+        player.release();
         return;
       }
       this.#drag(x, y);
     } catch {}
   };
 
-  #pointerEnd = (e) => {
+  #pointerEnd = (/** @type {PointerEvent} */ e) => {
     if (!this.#stage.hasPointerCapture(e.pointerId)) return;
     this.#stage.releasePointerCapture(e.pointerId);
     this.#player?.release();
     this.#stage.style.cursor = '';
   };
 
+  /**
+   * @param {number} x
+   * @param {number} y
+   */
   #drag(x, y) {
-    this.#moved(this.#player.drag(this.#time, x, y));
+    this.#moved(this.#player?.drag(this.#time, x, y));
   }
 
   /**
    * A handle set these params in the player, one or two: hold them here too, draw, and tell the
    * page. Two are held together, so neither hands the other back.
+   * @param {string[] | undefined} names
    */
   #moved(names) {
-    if (!names?.length) return;
-    const values = Object.fromEntries(names.map((name) => [name, this.#player.value(name, this.#time)]));
+    const player = this.#player;
+    if (!names?.length || !player) return;
+    const values = Object.fromEntries(names.map((name) => [name, player.value(name, this.#time)]));
     this.#reclaim(names);
     for (const name of names) {
       this.#held.delete(name);
-      this.#held.set(name, values[name]);
+      this.#held.set(name, values[name] ?? NaN);
     }
     this.#invalidate();
-    const [name] = names;
+    const [name = ''] = names;
     this.dispatchEvent(new CustomEvent('input', { bubbles: true, detail: { name, value: values[name], values } }));
   }
 
@@ -1021,7 +1115,7 @@ export class PencilFigure extends HTMLElement {
   /** Whether the figure has beats to step through. */
   #steps() {
     const info = this.#info;
-    return !!info && info.beats.length > 0 && info.params.some((p) => p.id === 'beat');
+    return !!info && steps(info);
   }
 
   /**
@@ -1033,7 +1127,7 @@ export class PencilFigure extends HTMLElement {
    * with neither is an image.
    */
   #operable() {
-    const handles = this.#info.handles ?? [];
+    const handles = this.#info?.handles ?? [];
     const key = JSON.stringify(handles);
     if (this.#handleLayer.dataset.for !== key) {
       this.#handleLayer.dataset.for = key;
@@ -1068,24 +1162,32 @@ export class PencilFigure extends HTMLElement {
 
   /** Puts each handle's focus where its mark is, and says its value, after a frame is drawn. */
   #placeHandles() {
-    if (!this.#handles.length) return;
+    const info = this.#info;
+    const player = this.#player;
+    if (!this.#handles.length || !info || !player) return;
     let places;
     try {
-      places = this.#player.handle_places(this.#time);
+      places = player.handle_places(this.#time);
     } catch {
       return;
     }
+    const handles = info.handles ?? [];
+    /** A handle's panel, as parts of the figure's box.
+     * @param {import('./controls.js').Handle} handle */
+    const rectOf = (handle) => (handle.panel === undefined ? undefined : panels[handle.panel])?.rect ?? [0, 0, 1, 1];
     const scale = this.#canvas.clientWidth / this.#canvas.width;
     const [width, height] = [this.#canvas.clientWidth, this.#canvas.clientHeight];
-    const panels = this.#info.panels ?? [];
+    const panels = info.panels ?? [];
     this.#handles.forEach((el, i) => {
-      const [x, y] = [places[2 * i] * scale, places[2 * i + 1] * scale];
+      const handle = handles[i];
+      if (!handle) return;
+      const [x, y] = [(places[2 * i] ?? NaN) * scale, (places[2 * i + 1] ?? NaN) * scale];
       const there = Number.isFinite(x) && Number.isFinite(y);
       if (el.hidden === there) el.hidden = !there;
       if (!there) return;
-      if (this.#info.handles[i].view) {
+      if (handle.view) {
         // The view's handle covers its panel.
-        const [px, py, pw, ph] = panels[this.#info.handles[i].panel]?.rect ?? [0, 0, 1, 1];
+        const [px, py, pw, ph] = rectOf(handle);
         const box = `translate(${(px * width).toFixed(2)}px, ${(py * height).toFixed(2)}px)`;
         if (el.style.transform !== box) {
           el.style.transform = box;
@@ -1098,28 +1200,30 @@ export class PencilFigure extends HTMLElement {
       }
       // A handle can't be grabbed outside its panel, so its reach stops there, and a touch past
       // it scrolls the page. The figure's own edge already stops it.
-      if (panels.length > 1 && !this.#info.handles[i].view) {
-        const [px, py, pw, ph] = panels[this.#info.handles[i].panel]?.rect ?? [0, 0, 1, 1];
+      if (panels.length > 1 && !handle.view) {
+        const [px, py, pw, ph] = rectOf(handle);
         const cut = [py * height - (y - REACH), x + REACH - (px + pw) * width, y + REACH - (py + ph) * height, px * width - (x - REACH)];
         const reach = cut.some((c) => c > 0) ? `inset(${cut.map((c) => `${Math.max(0, c).toFixed(1)}px`).join(' ')})` : 'none';
         if (el.style.getPropertyValue('--reach') !== reach) el.style.setProperty('--reach', reach);
       }
       // A slider has one number, so a handle that sets two gives its first as the number, and
       // says both in its text, which is what a screen reader reads.
-      const params = this.#info.handles[i].params;
+      const params = handle.params;
       const values = params.map((param) => this.#valueAt(param, this.#time));
-      const [min, max] = this.range(params[0]);
+      const [min, max] = this.range(params[0] ?? '');
       const said = [min, max, ...values].join(' ');
       if (el.dataset.said === said) return;
       el.dataset.said = said;
       el.setAttribute('aria-valuemin', String(min));
       el.setAttribute('aria-valuemax', String(max));
       el.setAttribute('aria-valuenow', String(values[0]));
-      el.setAttribute('aria-valuetext', params.map((param, k) => `${param} = ${this.#format(param, values[k])}`).join(', '));
+      el.setAttribute('aria-valuetext', params.map((param, k) => `${param} = ${this.#format(param, values[k] ?? NaN)}`).join(', '));
     });
   }
 
-  /** A param's value as text: as many decimals as its step has, or three. */
+  /** A param's value as text: as many decimals as its step has, or three.
+   * @param {string} name
+   * @param {number} value */
   #format(name, value) {
     const step = this.#info?.params.find((p) => p.id === name)?.step;
     if (step != null) return value.toFixed((String(step).split('.')[1] ?? '').length);
@@ -1134,25 +1238,29 @@ export class PencilFigure extends HTMLElement {
    * tenth of the range. A handle that sets two has no one range to go to the end of, so those
    * keys are the long moves on the page, as in a 2D slider: Home and End left and right, Page
    * Up and Page Down up and down, as far as Shift and an arrow.
+   * @param {KeyboardEvent} e
+   * @param {number} index
    */
   #handleKey(e, index) {
-    if (!this.#installed || e.altKey || e.ctrlKey || e.metaKey) return;
-    const params = this.#info.handles[index].params;
-    const [param] = params;
-    const long = params.length > 1 && { Home: [-1, 0], End: [1, 0], PageUp: [0, -1], PageDown: [0, 1] }[e.key];
-    const way = long || { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    const player = this.#player;
+    const params = this.#info?.handles?.[index]?.params;
+    if (!player || !params || !this.#installed || e.altKey || e.ctrlKey || e.metaKey) return;
+    const [param = ''] = params;
+    const long = params.length > 1 ? LONG[e.key] : undefined;
+    const way = long ?? ARROWS[e.key];
     try {
       if (way) {
         const { width, height } = this.#canvas;
         const step = Math.max(Math.min(width, height) / 100, 2 * (window.devicePixelRatio || 1)) * (e.shiftKey || long ? 10 : 1);
         this.pause();
-        this.#moved(this.#player.nudge(this.#time, index, way[0] * step, way[1] * step));
+        this.#moved(player.nudge(this.#time, index, way[0] * step, way[1] * step));
       } else if (['Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) {
         const [min, max] = this.range(param);
         const now = this.#valueAt(param, this.#time);
-        const to = { Home: min, End: max, PageUp: now + (max - min) / 10, PageDown: now - (max - min) / 10 }[e.key];
+        /** @type {Record<string, number>} */
+        const ends = { Home: min, End: max, PageUp: now + (max - min) / 10, PageDown: now - (max - min) / 10 };
         this.pause();
-        this.#player.set_param(param, to);
+        player.set_param(param, ends[e.key] ?? now);
         this.#moved([param]);
       } else {
         return;
@@ -1167,11 +1275,13 @@ export class PencilFigure extends HTMLElement {
 
   /** A key on the figure itself: ← and → step its beats, and Home and End go to the first and
    * last. What it came to is said for a screen reader, with the beat's caption. */
-  #key = (e) => {
+  #key = (/** @type {KeyboardEvent} */ e) => {
     // Keys in the controls are theirs: an arrow on a slider moves the slider.
     if (e.target !== this) return;
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !this.#installed || !this.#steps()) return;
-    const range = this.#info.params.find((p) => p.id === 'beat');
+    const info = this.#info;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || !this.#installed || !info || !steps(info)) return;
+    const range = info.params.find((p) => p.id === 'beat');
+    if (!range) return;
     if (e.key === 'ArrowRight') this.step(1);
     else if (e.key === 'ArrowLeft') this.step(-1);
     else if (e.key === 'Home' || e.key === 'End') {
@@ -1179,10 +1289,10 @@ export class PencilFigure extends HTMLElement {
       this.beat = e.key === 'Home' ? range.min : range.max;
     } else return;
     e.preventDefault();
-    const beats = this.#info.beats;
+    const beats = info.beats ?? [];
     const beat = this.beat;
     // Beats with lengths count the ones done, from 0. Ones without say which it's on.
-    const timed = (this.#info.beatLengths?.length ?? 0) > 0;
+    const timed = (info.beatLengths?.length ?? 0) > 0;
     const n = Math.round(timed ? beat : beat + 1);
     const caption = beats[n - 1] ?? '';
     // Controls that say each new beat say this one, and a beat is said once.

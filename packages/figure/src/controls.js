@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A figure's default controls, as HTML: a play button and a time slider, beat stepping with its
 // caption, a control for each param a handle doesn't set, and the readouts. One function writes
 // them, for a build, which writes them into the page as a declarative shadow root of
@@ -19,7 +18,85 @@
 // page's own controls are. The element wires them the same way either way.
 import { FAMILY } from './labels.js';
 
-const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/**
+ * A param, as the figure says it.
+ * @typedef {object} Param
+ * @property {string} id
+ * @property {number} min
+ * @property {number} max
+ * @property {number | null} [step]
+ * @property {{ of: string, options: string[] } | null} [choice] Set when it picks among options.
+ * @property {string | null} [caption]
+ * @property {string[]} [follows] The params its range reads.
+ * @property {string[]} [reads] The params its binding reads.
+ * @property {{ kind?: string, name?: string, text?: string[] } | null} [control] What its sheets
+ *   say of its control.
+ */
+
+/**
+ * A handle a reader drags, and the params it sets.
+ * @typedef {object} Handle
+ * @property {string} mark What it's on, which names it.
+ * @property {string[]} params One or two.
+ * @property {boolean} [view] Whether it turns a view, and so covers its panel.
+ * @property {number} [panel] Which panel it's in.
+ */
+
+/**
+ * What a figure says of itself (`Player.info`, or a build's `.json`).
+ * @typedef {object} Info
+ * @property {[number, number]} size
+ * @property {Param[]} params
+ * @property {boolean} usesTime
+ * @property {string[]} [timeDriven] The params time drives.
+ * @property {number | null} [duration]
+ * @property {boolean} [endless] Whether its time runs on, `duration ∞`.
+ * @property {(string | null)[]} [beats] Each beat's caption.
+ * @property {number[]} [beatLengths]
+ * @property {Handle[]} [handles]
+ * @property {{ id: string, caption?: string | null }[]} [actions]
+ * @property {{ id: string, room?: [number, number] }[]} [readouts]
+ * @property {Record<string, string>} [colors]
+ * @property {{ rect: [number, number, number, number] }[]} [panels] Each panel's box, as parts of the figure's.
+ */
+
+/**
+ * What a readout says at one moment, laid out in ems.
+ * @typedef {object} Readout
+ * @property {string} id
+ * @property {string} text
+ * @property {string} words
+ * @property {boolean} math
+ * @property {number} width
+ * @property {number} height
+ * @property {{ runs: import('./labels.js').Run[], rules: import('./labels.js').Rule[] } | null} [laid]
+ */
+
+/**
+ * Where a figure stands.
+ * @typedef {object} Moment
+ * @property {number} [time]
+ * @property {Record<string, number>} [values] By param.
+ * @property {Record<string, [number, number]>} [ranges] By param.
+ * @property {(Readout | undefined)[]} [readouts]
+ */
+
+/**
+ * @typedef {object} Options
+ * @property {Info} info
+ * @property {Moment | null} [moment]
+ * @property {boolean} [paused]
+ * @property {boolean} [disabled]
+ * @property {boolean} [extra]
+ */
+
+/** @typedef {{ kind: 'time' | 'beats' | 'param' | 'actions' | 'readouts', html: string }} Row */
+
+/** @type {Record<string, string>} */
+const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
+/** @param {unknown} text */
+const escape = (text) => String(text).replace(/[&<>"]/g, (c) => ENTITIES[c] ?? c);
+/** @param {Record<string, unknown>} pairs */
 const attrs = (pairs) =>
   Object.entries(pairs)
     .filter(([, value]) => value !== undefined && value !== null && value !== false)
@@ -35,6 +112,7 @@ const LOOP = 10;
  * more params than one and nothing else keeps none, and its bar is only the menu's button, so its
  * params are in the menu together. `rows` is what `rows()` gives, and this gives one of them or
  * `undefined`.
+ * @param {Row[]} rows
  */
 function barRow(rows) {
   for (const kind of ['time', 'beats', 'readouts']) {
@@ -48,31 +126,40 @@ function barRow(rows) {
 /** When the controls are a phone's: one row, and a menu. The styles below say the same. */
 export const PHONE = '(max-width: 40rem), (max-height: 32rem)';
 
-/** As many decimals as a param's step has, so a whole-number param reads as one. */
+/** As many decimals as a param's step has, so a whole-number param reads as one.
+ * @param {Param} param */
 export const decimals = (param) => (param.step == null ? 2 : (String(param.step).split('.')[1] ?? '').length);
 
 /** A param's value as its control says it: a choice's option, or the number. One that doesn't exist
- * this frame is a dash. */
+ * this frame is a dash.
+ * @param {Param} param
+ * @param {number | undefined} value */
 export function valueText(param, value) {
-  if (!Number.isFinite(value)) return '—';
+  if (value === undefined || !Number.isFinite(value)) return '—';
   if (param.choice) return param.choice.options[Math.round(value)] ?? '—';
   return value.toFixed(decimals(param)).replace('-', '−');
 }
 
+/** @param {number} seconds */
 export const timeText = (seconds) => `${seconds.toFixed(1)} s`;
 
 /** Whether a handle sets this param. Its handle is its control: it takes focus and the arrow
- * keys, and says its value to a screen reader, so the param gets no control of its own. */
+ * keys, and says its value to a screen reader, so the param gets no control of its own.
+ * @param {Info} info
+ * @param {Param} param */
 export const handled = (info, param) => (info.handles ?? []).some((handle) => handle.params.includes(param.id));
 
-/** Whether the figure has beats to step through. */
+/** Whether the figure has beats to step through.
+ * @param {Info} info */
 export const steps = (info) => (info.beats?.length ?? 0) > 0 && info.params.some((p) => p.id === 'beat');
 
-/** The params that get a control: each one a handle doesn't set, and not `beat` when it's stepped. */
+/** The params that get a control: each one a handle doesn't set, and not `beat` when it's stepped.
+ * @param {Info} info */
 export const controlled = (info) => info.params.filter((p) => !(p.id === 'beat' && steps(info)) && !handled(info, p));
 
 /** Whether a figure has anything for its controls to show: time, beats, a param, an action, or a
- * readout. */
+ * readout.
+ * @param {Info | null | undefined} info */
 export const hasControls = (info) =>
   !!info &&
   (info.usesTime ||
@@ -81,15 +168,20 @@ export const hasControls = (info) =>
     (info.actions?.length ?? 0) > 0 ||
     (info.readouts?.length ?? 0) > 0);
 
-/** The param a control or an output is for: `data-param` names it, or for a choice, its value. */
+/** The param a control or an output is for: `data-param` names it, or for a choice, its value.
+ * @param {Info | null | undefined} info
+ * @param {string | null | undefined} name */
 export const paramNamed = (info, name) => info?.params.find((p) => p.id === name || p.choice?.of === name);
 
-/** Beats with lengths count the beats done, from 0 to n. Ones without say which beat it's on. */
+/** Beats with lengths count the beats done, from 0 to n. Ones without say which beat it's on.
+ * @param {Info} info */
 const timed = (info) => (info.beatLengths?.length ?? 0) > 0;
 
-/** Where a figure is in its beats: what the counter says, and which caption shows. */
+/** Where a figure is in its beats: what the counter says, and which caption shows.
+ * @param {Info} info
+ * @param {number} beat */
 export function beatAt(info, beat) {
-  const n = info.beats.length;
+  const n = (info.beats ?? []).length;
   const at = Number.isFinite(beat) ? beat : 0;
   const shown = timed(info) ? at : at + 1;
   const whole = Math.abs(shown - Math.round(shown)) < 1e-6;
@@ -101,9 +193,11 @@ export function beatAt(info, beat) {
 
 /** What a param's control says it is, as its sheets' `text` picks: its caption, or its name, as
  * parts joined by ` = `, each `{ text, math }`. Its value isn't one of them: it's said after the
- * control. A control with no caption says its name, which is mathematics. */
+ * control. A control with no caption says its name, which is mathematics.
+ * @param {Param} param */
 export function controlParts(param) {
   const name = param.control?.name ?? param.choice?.of ?? param.id;
+  /** @type {{ text: string, math: boolean }[]} */
   const said = [];
   for (const part of param.control?.text ?? ['caption', 'value']) {
     const piece =
@@ -116,31 +210,38 @@ export function controlParts(param) {
 }
 
 /** What a control is called, for a screen reader: what it says, or its caption or name when it
- * says only its value. */
+ * says only its value.
+ * @param {Param} param
+ * @returns {string} */
 export function controlName(param) {
   const parts = controlParts(param);
   if (parts.length) return parts.map((part) => part.text).join(' = ');
   return param.caption ?? param.control?.name ?? param.choice?.of ?? param.id;
 }
 
-/** Whether a control says its value after it: a slider does unless its sheets leave `value` out. */
+/** Whether a control says its value after it: a slider does unless its sheets leave `value` out.
+ * @param {Param} param */
 export const saysValue = (param) => (param.control?.text ?? ['caption', 'value']).includes('value');
 
-/** Which control a param gets, as the core works it out from the figure and its sheets. */
+/** Which control a param gets, as the core works it out from the figure and its sheets.
+ * @param {Param} param */
 export const kindOf = (param) => param.control?.kind ?? (param.choice ? 'select' : 'slider');
 
+/** @param {Param} param */
 const labelHtml = (param) =>
   controlParts(param)
     .map((part) => (part.math ? `<var>${escape(part.text)}</var>` : escape(part.text)))
     .join(' = ');
 
 /** The room an output needs: as many digits wide as the longest thing it will say. With
- * tabular figures a digit is a `ch`, and a sign, a point and a space are no wider. */
+ * tabular figures a digit is a `ch`, and a sign, a point and a space are no wider.
+ * @param {...unknown} texts */
 const room = (...texts) => `--room: ${Math.max(...texts.map((text) => String(text).length))}ch`;
 
 /**
  * What kind of controls a figure has, as a short string. Controls made for one figure fit another
  * with the same one, so the element keeps what a build wrote and only turns it on.
+ * @param {Info} info
  */
 export function shape(info) {
   const text = JSON.stringify([
@@ -159,6 +260,7 @@ export function shape(info) {
   return hash.toString(36);
 }
 
+/** @param {number} v */
 const px = (v) => `${Math.round(v * 1e4) / 1e4}em`;
 
 /**
@@ -169,6 +271,7 @@ const px = (v) => `${Math.round(v * 1e4) / 1e4}em`;
  *
  * `readout` is one of the element's `readouts`, or of what a build says of the poster's moment:
  * `{ id, text, words, math, width, height, laid }`.
+ * @param {Readout | null | undefined} readout
  */
 export function readoutHtml(readout) {
   if (!readout) return '';
@@ -285,10 +388,12 @@ input[type='range']:focus-visible { outline-offset: 1px; }
 `;
 
 /** The rows, in order: time, beats, each param's control, the actions' buttons, then the readouts,
- * each as `{ kind, html }`, its kind `time`, `beats`, `param`, `actions` or `readouts`. */
+ * each as `{ kind, html }`, its kind `time`, `beats`, `param`, `actions` or `readouts`.
+ * @param {Required<Pick<Options, 'info' | 'paused' | 'disabled'>> & Pick<Options, 'moment'>} options */
 function rows({ info, moment, paused, disabled }) {
   const { params = [], beats = [], usesTime } = info;
   const { time = 0, values = {}, ranges = {}, readouts = [] } = moment ?? {};
+  /** @type {Row[]} */
   const out = [];
 
   if (usesTime) {
@@ -311,7 +416,7 @@ function rows({ info, moment, paused, disabled }) {
 
   if (steps(info)) {
     const range = params.find((p) => p.id === 'beat');
-    const beat = Number.isFinite(values.beat) ? values.beat : 0;
+    const beat = values.beat !== undefined && Number.isFinite(values.beat) ? values.beat : 0;
     const at = beatAt(info, beat);
     // The widest it says is a beat part done, as `9.5 / 10`, when beats have lengths.
     const widest = timed(info) ? `${beats.length}.5 / ${beats.length}` : `${beats.length} / ${beats.length}`;
@@ -322,9 +427,9 @@ function rows({ info, moment, paused, disabled }) {
       kind: 'beats',
       html:
         `<div class="row beats" part="row beats">` +
-        `<button${attrs({ type: 'button', part: 'button step', 'data-step': -1, title: 'Previous beat', 'aria-label': 'Previous beat', disabled: disabled || beat <= range.min })}>←</button>` +
+        `<button${attrs({ type: 'button', part: 'button step', 'data-step': -1, title: 'Previous beat', 'aria-label': 'Previous beat', disabled: disabled || beat <= (range?.min ?? 0) })}>←</button>` +
         `<output${attrs({ part: 'value beat', 'data-beat': true, 'aria-live': 'off', style: room(widest) })}>${at.text}</output>` +
-        `<button${attrs({ type: 'button', part: 'button step', 'data-step': 1, title: 'Next beat', 'aria-label': 'Next beat', disabled: disabled || beat >= range.max })}>→</button>` +
+        `<button${attrs({ type: 'button', part: 'button step', 'data-step': 1, title: 'Next beat', 'aria-label': 'Next beat', disabled: disabled || beat >= (range?.max ?? 0) })}>→</button>` +
         `<span class="captions" part="captions" data-captions>${captions}</span>` +
         `</div>`,
     });
@@ -334,12 +439,12 @@ function rows({ info, moment, paused, disabled }) {
     const id = `param-${param.id}`;
     const name = param.control?.name ?? param.choice?.of ?? param.id;
     const value = values[param.id];
-    const index = Math.round(value);
+    const index = Math.round(value ?? NaN);
     const kind = kindOf(param);
     const label = labelHtml(param);
     const called = controlName(param);
     if (kind === 'radios') {
-      const options = param.choice.options
+      const options = (param.choice?.options ?? [])
         .map(
           (text, i) =>
             `<label class="option" part="option"><input${attrs({ type: 'radio', part: 'radio', name: id, 'data-param': name, value: i, checked: i === index, disabled })}>${escape(text)}</label>`,
@@ -364,7 +469,7 @@ function rows({ info, moment, paused, disabled }) {
     }
     let input;
     if (kind === 'select') {
-      const options = param.choice.options
+      const options = (param.choice?.options ?? [])
         .map((text, i) => `<option${attrs({ value: i, selected: i === index })}>${escape(text)}</option>`)
         .join('');
       input = `<select${attrs({ id, part: 'select', 'data-param': name, 'aria-label': label ? undefined : called, disabled })}>${options}</select>`;
@@ -379,7 +484,7 @@ function rows({ info, moment, paused, disabled }) {
         min,
         max,
         step,
-        value: Number.isFinite(value) ? value : undefined,
+        value: value !== undefined && Number.isFinite(value) ? value : undefined,
         'aria-label': label ? undefined : called,
         'aria-valuetext': valueText(param, value),
         disabled,
@@ -428,6 +533,7 @@ function rows({ info, moment, paused, disabled }) {
  * - `disabled`: the figure isn't ready, so nothing can be worked yet.
  * - `extra`: the page puts something of its own in `<pencil-controls>`, as a choice of looks,
  *   which comes after the defaults, and on a phone in their menu.
+ * @param {Options} options
  */
 export function markup({ info, moment, paused = false, disabled = false, extra = false }) {
   const all = rows({ info, moment, paused, disabled });
@@ -469,7 +575,8 @@ export function markup({ info, moment, paused = false, disabled = false, extra =
 }
 
 /** The controls as a declarative shadow root, for a build to write inside `<pencil-controls>`, so
- * they have their place and their size before any script runs. */
+ * they have their place and their size before any script runs.
+ * @param {Options} options */
 export function declarative(options) {
   return `<template shadowrootmode="open"><style>${CONTROLS_CSS}</style>${markup(options)}</template>`;
 }
