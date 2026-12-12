@@ -3,34 +3,41 @@
 // the page. `<pencil-figure>` asks it to `start()`, tells it what it sees (`lost`, `drew`,
 // `shown`, `stop`), and hears back through a `GpuHost`.
 //
-// It is in one state at a time:
+// Its lifetimes are scopes (`scope.js`), one inside the other:
 //
-//   off       no player, and nothing on its way
-//   starting  waiting for the core, the fonts, a context being brought back, and then the device
-//   up        a player that can draw
-//   waiting   lost, and waiting to start again
-//   gaveUp    lost, and out of tries until the page is shown again or the figure is seen again
+//   life       from the first `start()` to `stop()`. `#run` is its one loop, and everything else
+//              is inside it, so `stop()` ends everything by ending this.
+//     try      one pass of the loop: a start, and the player it made for as long as it draws.
+//              It ends when the player is lost, and the player is let go of as it ends.
+//     pause    the wait before the next try, which a `start()` cuts short.
+//     context  a WebGL2 context being brought back for the next try, beside the pause.
 //
-//   off ──start──▶ starting ──▶ up ──lost──▶ waiting ──▶ starting …
-//                                      └─ out of tries ─▶ gaveUp ──shown, start──▶ starting
+// Trying again is the loop. What's left of the waits (`RETRIES`: at once, after a second, after
+// five) is the loop's own, and so is whether a try is the first:
 //
-// `starting` and `waiting` each hold a `Scope` (`scope.js`). Entering any state ends the scope of
-// the one before, so what was on its way stops at its next wait, lets go of what it made, and
-// can't finish into a state that has moved on. `stop()` is the same, with the player let go.
+//   for (;;) {
+//     try once, until it's lost        a start that fails while trying again is a loss too
+//     it had settled?                  then the waits are all back
+//     no waits left?                   give up, until the page is shown again or `start()`
+//     pause, and bring the context back
+//     not near the viewport?           wait for `start()`
+//   }
 //
-// It tries at once, after a second and after five (`RETRIES`), and then gives up. A start that
-// fails while trying again counts as another loss. A figure that has drawn for a while since it
-// started (`SETTLED`), or that the reader has come back to, has its tries back.
+// A try has settled when it has drawn for a while since it started (`SETTLED`), or the reader
+// has come back to the page while it drew. After giving up there are no waits left, so being
+// asked again is one more try, which gives up again if it's lost before it settles.
+//
+// `state` says where the loop is: `off` (no life, or waiting for `start()`), `starting`, `up`,
+// `waiting` (pausing, or its context coming back) and `gaveUp`.
 //
 // A WebGL2 canvas keeps its context for life, and a browser counts a canvas's context against its
 // cap until the canvas is collected, which WebKit can leave for a long while. So a lost WebGL2
-// context is brought back on the same canvas for the next player, beside the wait and not after
-// it, and a start waits for it. One that isn't back in two seconds gets a new canvas, as a WebGPU
-// canvas always does.
+// context is brought back on the same canvas for the next player. One that isn't back in two
+// seconds gets a new canvas, as a WebGPU canvas always does.
 import { Player, let_go, ready } from './host.js';
 import { fonts } from './labels.js';
 import { match } from './fit.js';
-import { Scope, dispose, sleep } from './scope.js';
+import { Bell, Scope, dispose } from './scope.js';
 
 /** How long a figure has to draw after starting before a loss counts as a new one. */
 const SETTLED = 30_000;
@@ -48,7 +55,8 @@ const RESTORE = 2000;
  * @property {() => boolean} gl Whether to skip WebGPU.
  * @property {() => boolean} near Whether the figure is near the viewport, so it's worth starting.
  * @property {(player: Player, again: boolean) => void} up A player is up, with nothing on it yet.
- *   `again` when it's a start after a loss, so what it shows first is no news.
+ *   `again` when it's a start after a loss, so what it shows first is no news. If this throws,
+ *   the start has failed, and the player is let go of.
  * @property {() => void} down The player is gone: nothing can draw until `up`.
  * @property {(error: unknown) => void} failed The first start failed. The next `start()` tries afresh.
  * @property {(error: unknown) => void} gaveUp Lost, and out of tries.
@@ -65,14 +73,25 @@ const RESTORE = 2000;
  * @property {WEBGL_lose_context | null} lose The canvas's way to lose and restore its context,
  *   which a lost context doesn't give.
  * @property {boolean} healthy Whether it has drawn since it started.
+ * @property {boolean} seen Whether the reader has come back to the page while it drew.
+ * @property {(error: unknown) => void} end Ends its try, now: it was lost.
  */
 
 /**
  * @typedef {{ kind: 'off' }
- *   | { kind: 'starting', scope: Scope }
+ *   | { kind: 'starting' }
  *   | Up
- *   | { kind: 'waiting', scope: Scope }
+ *   | { kind: 'waiting' }
  *   | { kind: 'gaveUp', error: unknown }} GpuState
+ */
+
+/**
+ * How a try ended.
+ * @typedef {object} Ended
+ * @property {unknown} error What it was lost to, or what its start failed with.
+ * @property {Up | null} up The player it made, already let go of, or none.
+ * @property {boolean} began Whether its start finished, so what ended it was a loss.
+ * @property {boolean} settled Whether it had drawn long enough for this loss to count as a new one.
  */
 
 /**
@@ -96,16 +115,13 @@ export class Gpu {
   #canvas;
   /** @type {GpuState} */
   #state = { kind: 'off' };
-  /** How many times it has been lost since it last settled. */
-  #tries = 0;
-  /** When the last start began, by `performance.now()`. */
-  #since = 0;
-  /** A WebGL2 context on its way back, which a start waits for. It never rejects.
-   * @type {Promise<void> | null} */
-  #context = null;
-  /** The scope of bringing that context back.
+  /** From the first `start()` to `stop()`.
    * @type {Scope | null} */
-  #restoring = null;
+  #life = null;
+  /** Rung by `start()`, and by `shown()` for one that gave up: the loop waits on it. */
+  #asked = new Bell();
+  /** Whether a WebGL2 context is on its way back, so the canvas has started. */
+  #restoring = false;
 
   /**
    * @param {GpuHost} host
@@ -117,7 +133,7 @@ export class Gpu {
     this.#adopt(canvas);
   }
 
-  /** Which state it's in: `off`, `starting`, `up`, `waiting` or `gaveUp`. */
+  /** Where it is: `off`, `starting`, `up`, `waiting` or `gaveUp`. */
   get state() {
     return this.#state.kind;
   }
@@ -130,8 +146,12 @@ export class Gpu {
   /** Starts the GPU, unless it's up or already starting. A start while it waits to try again, or
    * after it gave up, tries now. */
   start() {
-    if (this.#state.kind === 'up' || this.#state.kind === 'starting') return;
-    void this.#begin();
+    if (!this.#life) {
+      this.#life = new Scope();
+      void this.#run(this.#life);
+    } else if (this.#state.kind !== 'up' && this.#state.kind !== 'starting') {
+      this.#asked.ring();
+    }
   }
 
   /**
@@ -156,24 +176,12 @@ export class Gpu {
   }
 
   /**
-   * The GPU went away under the figure, or a draw failed on its side: lets go of the player and
-   * starts again, at once, then after a second and after five, and then gives up.
+   * The GPU went away under the figure, or a draw failed on its side. The player is let go of
+   * before this returns, and the loop tries again.
    * @param {unknown} error
    */
   lost(error) {
-    const was = this.#state;
-    if (was.kind === 'up' && was.healthy && performance.now() - this.#since > SETTLED) this.#tries = 0;
-    this.#tries += 1;
-    this.#drop();
-    const wait = RETRIES[this.#tries - 1];
-    if (wait === undefined) {
-      this.#enter({ kind: 'gaveUp', error });
-      this.#host.gaveUp(error);
-    } else if (wait === 0) {
-      this.#restart();
-    } else {
-      void this.#retry(wait);
-    }
+    if (this.#state.kind === 'up') this.#state.end(error);
   }
 
   /** The player drew a frame. */
@@ -185,30 +193,22 @@ export class Gpu {
    * one more try, and one that's drawing has its tries back. */
   shown() {
     const state = this.#state;
-    if (state.kind === 'gaveUp') {
-      // One more try, which gives up again if it fails.
-      this.#tries = RETRIES.length;
-      this.#restart();
-    } else if (state.kind === 'up' && state.healthy) {
-      this.#tries = 0;
-    }
+    if (state.kind === 'gaveUp') this.#asked.ring();
+    else if (state.kind === 'up' && state.healthy) state.seen = true;
   }
 
   /**
-   * Lets go of the GPU, as when the figure leaves the page: nothing waits to try again, and a
-   * figure put back starts afresh. Returns whether it had started, in which case the canvas is a
-   * new one.
+   * Lets go of the GPU, as when the figure leaves the page: its life ends, and everything in it.
+   * A figure put back starts afresh. Returns whether it had started, in which case the canvas is
+   * a new one.
    */
   stop() {
     const was = this.#state;
-    const started = was.kind === 'up' || was.kind === 'starting' || this.#restoring !== null;
-    this.#enter({ kind: 'off' });
-    this.#tries = 0;
-    this.#restoring?.[dispose]();
-    this.#restoring = null;
-    this.#context = null;
+    const started = was.kind === 'up' || was.kind === 'starting' || this.#restoring;
+    this.#state = { kind: 'off' };
+    this.#life?.[dispose]();
+    this.#life = null;
     if (was.kind === 'up') {
-      this.#letGo(was);
       // A browser has only so many contexts live, and loses the oldest past that.
       if (was.backend === 'Gl') was.lose?.loseContext();
       else webgpu(this.#canvas)?.unconfigure();
@@ -218,101 +218,139 @@ export class Gpu {
   }
 
   /**
-   * Moves to a state, and ends what the one before had on its way.
-   * @param {GpuState} next
+   * The GPU's life: try, and when it's lost, try again.
+   * @param {Scope} life
    */
-  #enter(next) {
-    const was = this.#state;
-    this.#state = next;
-    if (was.kind === 'starting' || was.kind === 'waiting') was.scope[dispose]();
-  }
-
-  /** One start: the core and the text faces, so labels are measured and first drawn in the fonts
-   * the poster has, then a device and a player on the canvas. */
-  async #begin() {
-    const scope = new Scope();
-    const again = this.#tries > 0;
-    this.#enter({ kind: 'starting', scope });
-    this.#since = performance.now();
-    let canvas;
-    let player;
+  async #run(life) {
+    /** The waits left before giving up. */
+    let waits = [...RETRIES];
+    /** Whether a start is one after a loss. */
+    let again = false;
     try {
-      if (this.#context) {
-        await scope.within(this.#context);
+      for (;;) {
+        const { error, up, began, settled } = await this.#try(life, again);
+        const context = up ? this.#canvasAfter(life, up) : null;
+        if (!began && !again) {
+          // The first start failed, and the next one asked for begins afresh.
+          this.#state = { kind: 'off' };
+          this.#host.failed(error);
+          await Promise.all([this.#asked.heard(life), context]);
+          continue;
+        }
+        again = true;
+        if (settled) waits = [...RETRIES];
+        const wait = waits.shift();
+        if (wait === undefined) {
+          this.#state = { kind: 'gaveUp', error };
+          this.#host.gaveUp(error);
+          await Promise.all([this.#asked.heard(life), context]);
+        } else {
+          this.#state = { kind: 'waiting' };
+          await Promise.all([this.#pause(life, wait), context]);
+        }
         if (!this.#host.near()) {
-          this.#enter({ kind: 'off' });
-          return;
+          // Left for when it's seen.
+          this.#state = { kind: 'off' };
+          await this.#asked.heard(life);
         }
       }
-      await scope.within(Promise.all([ready(), fonts]));
-      canvas = this.#canvas;
-      match(canvas);
-      player = await scope.within(Player.create(canvas, this.#host.gl()), (made) => made.destroy());
     } catch (error) {
-      // Its scope ended as another state was entered, which has what happens next.
-      if (!scope.disposed) this.#unstarted(error, again);
-      return;
-    }
-    const lose = player.backend === 'Gl' ? (canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null) : null;
-    this.#enter({ kind: 'up', player, id: player.id, backend: player.backend, lose, healthy: false });
-    // A browser loses a GPU device after sleep or when its GPU process restarts, and says so.
-    player.on_lost(() => {
-      if (this.player === player) this.lost(new Error('GPU device lost'));
-    });
-    try {
-      this.#host.up(player, again);
-    } catch (error) {
-      this.#unstarted(error, again);
+      // Its life ended, in `stop()`, and every wait in it with it.
+      if (!life.disposed) throw error;
     }
   }
 
   /**
-   * A start failed. Starting again can fail while the browser's GPU is still coming back, and
-   * counts as another loss. The first start says so, and the next `start()` tries afresh.
-   * @param {unknown} error
+   * One try: the core and the text faces, so labels are measured and first drawn in the fonts
+   * the poster has, then a device and a player on the canvas, and then for as long as the
+   * player draws. It ends when the player is lost, or its start fails, and says how.
+   * @param {Scope} life
    * @param {boolean} again
+   * @returns {Promise<Ended>}
    */
-  #unstarted(error, again) {
-    if (again) {
-      this.lost(error);
-      return;
+  async #try(life, again) {
+    const scope = new Scope(life);
+    const since = performance.now();
+    /** @type {Up | null} */
+    let up = null;
+    let began = false;
+    try {
+      this.#state = { kind: 'starting' };
+      await scope.within(Promise.all([ready(), fonts]));
+      const canvas = this.#canvas;
+      match(canvas);
+      const player = await scope.within(Player.create(canvas, this.#host.gl()), (made) => made.destroy());
+      /** @type {(error: unknown) => void} */
+      let heard = () => {};
+      /** @type {Promise<unknown>} */
+      const lost = new Promise((resolve) => {
+        heard = resolve;
+      });
+      /** @type {Up} */
+      const now = {
+        kind: 'up',
+        player,
+        id: player.id,
+        backend: player.backend,
+        lose: player.backend === 'Gl' ? (canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? null) : null,
+        healthy: false,
+        seen: false,
+        end: (error) => {
+          // Now, and not when the loop next runs: nothing may draw on a player that's gone.
+          this.#state = { kind: 'waiting' };
+          scope[dispose]();
+          heard(error);
+        },
+      };
+      up = now;
+      this.#state = now;
+      // The player is the try's: it's let go of as the try ends, after the figure has heard.
+      scope.adopt(now, (gone) => this.#letGo(gone));
+      scope.defer(() => this.#host.down());
+      // A browser loses a GPU device after sleep or when its GPU process restarts, and says so.
+      player.on_lost(() => {
+        if (this.player === player) this.lost(new Error('GPU device lost'));
+      });
+      this.#host.up(player, again);
+      began = true;
+      const error = await life.until(lost);
+      return { error, up, began, settled: now.healthy && (now.seen || performance.now() - since > SETTLED) };
+    } catch (error) {
+      // Its life ended, which is for the loop to hear.
+      if (life.disposed) throw error;
+      return { error, up, began, settled: false };
+    } finally {
+      scope[dispose]();
     }
-    if (this.#state.kind === 'starting') this.#enter({ kind: 'off' });
-    this.#host.failed(error);
   }
 
   /**
-   * Waits, and then starts again.
+   * The wait before a try, which a `start()` cuts short.
+   * @param {Scope} life
    * @param {number} wait
    */
-  async #retry(wait) {
-    const scope = new Scope();
-    this.#enter({ kind: 'waiting', scope });
+  async #pause(life, wait) {
+    if (wait === 0) return;
+    const scope = new Scope(life);
     try {
-      await sleep(wait, scope.signal);
-    } catch {
-      return;
+      await Promise.race([scope.sleep(wait), this.#asked.heard(scope)]);
+    } finally {
+      scope[dispose]();
     }
-    this.#restart();
   }
 
-  /** Starts again if the figure is near, and otherwise leaves it for when it's seen. */
-  #restart() {
-    if (this.#host.near()) void this.#begin();
-    else this.#enter({ kind: 'off' });
-  }
-
-  /** Lets go of the player, if there is one, and of what was on its way. A WebGL2 canvas keeps
-   * its context, lost and brought back for the next player, and a WebGPU one gets a new canvas. */
-  #drop() {
-    const was = this.#state;
-    this.#enter({ kind: 'off' });
-    this.#host.down();
-    if (was.kind !== 'up') return;
-    this.#letGo(was);
-    const gl = was.backend === 'Gl' ? this.#canvas.getContext('webgl2') : null;
-    if (gl && was.lose) this.#context = this.#bringBack(this.#canvas, gl, was.lose);
-    else this.#fresh();
+  /**
+   * What a lost player's canvas needs before the next: a WebGL2 canvas keeps its context, lost
+   * and brought back, and a WebGPU one is replaced.
+   * @param {Scope} life
+   * @param {Up} up
+   * @returns {Promise<void> | null}
+   */
+  #canvasAfter(life, up) {
+    const gl = up.backend === 'Gl' ? this.#canvas.getContext('webgl2') : null;
+    if (gl && up.lose) return this.#bringBack(life, this.#canvas, gl, up.lose);
+    this.#fresh();
+    return null;
   }
 
   /**
@@ -331,14 +369,15 @@ export class Gpu {
   /**
    * Loses a WebGL2 context, if it isn't lost already, and brings it back, for the next player.
    * One that isn't back in two seconds is given up on, for a new canvas.
+   * @param {Scope} life
    * @param {HTMLCanvasElement} canvas
    * @param {WebGL2RenderingContext} gl
    * @param {WEBGL_lose_context} lose
    */
-  async #bringBack(canvas, gl, lose) {
-    const scope = new Scope();
+  async #bringBack(life, canvas, gl, lose) {
+    const scope = new Scope(life);
     const { signal } = scope;
-    this.#restoring = scope;
+    this.#restoring = true;
     try {
       // Only a loss whose event was cancelled can be restored, and only once that event is done.
       const back = () => {
@@ -354,16 +393,11 @@ export class Gpu {
       });
       if (gl.isContextLost()) back();
       else lose.loseContext();
-      const late = await Promise.race([restored, sleep(RESTORE, signal).then(() => true)]);
+      const late = await Promise.race([restored, scope.sleep(RESTORE).then(() => true)]);
       if (late) this.#fresh();
-    } catch {
-      // Stopped, by `stop()`, which puts in a canvas of its own.
     } finally {
+      this.#restoring = false;
       scope[dispose]();
-      if (this.#restoring === scope) {
-        this.#restoring = null;
-        this.#context = null;
-      }
     }
   }
 
@@ -381,7 +415,7 @@ export class Gpu {
   #adopt(canvas) {
     canvas.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      if (canvas === this.#canvas && this.#state.kind === 'up') this.lost(new Error('GPU context lost'));
+      if (canvas === this.#canvas) this.lost(new Error('GPU context lost'));
     });
   }
 }

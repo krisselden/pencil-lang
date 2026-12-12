@@ -78,9 +78,10 @@
 // couldn't make, has `detail.kept`: `true` when the figure before stays on screen, and `false` when
 // the player had none, as for the first figure, or after a new player started, which then shows
 // the figure that drew before, if there was one.
-import { figure_size, figure_size_compiled, ready, isReady, gather, ahead } from './host.js';
+import { figure_size, figure_size_compiled, ready, isReady } from './host.js';
 import { Gpu } from './gpu.js';
 import { Loader } from './load.js';
+import { Sources } from './sources.js';
 import { LABEL_CSS, LabelLayer } from './labels.js';
 import { match } from './fit.js';
 import { follow, settle, unfollow } from './scheme.js';
@@ -93,12 +94,6 @@ const LOOP = 10;
 const REACH = 24;
 // How far from the viewport the GPU starts, so a figure is drawn by the time it's scrolled to.
 const NEAR = '200px';
-
-const fetchText = async (url) => {
-  const response = await fetch(new URL(url, document.baseURI));
-  if (!response.ok) throw new Error(`${url}: ${response.status}`);
-  return response.text();
-};
 
 const CSS = `
 /* Nothing in a figure is text to select, and a long press on it shows no callout: a handle is
@@ -183,8 +178,7 @@ export class PencilFigure extends HTMLElement {
   #drawn = false; // whether a frame has been drawn since the canvas was made
   #children = null; // watches for a poster or a <source> arriving
   #media = []; // each <source>'s media query, and what's listening to it
-  #fetched = null;
-  #fetching = false;
+  #fetcher; // fetching the sources the figure wants now (`sources.js`)
   #info = null;
   #driven = new Set();
   #held = new Map();
@@ -216,6 +210,16 @@ export class PencilFigure extends HTMLElement {
     this.#stage.setAttribute('part', 'stage');
     root.append(style, this.#stage);
     this.#canvas = this.#makeCanvas();
+    this.#fetcher = new Sources({
+      connected: () => this.isConnected,
+      wanted: () => this.#wantedSources(),
+      begun: () => {
+        if (this.#clock) this.#clock.id = this.#clockName();
+      },
+      load: (doc, sheets, used) => this.load(doc, sheets, used),
+      loadCompiled: (bytes) => this.loadCompiled(bytes),
+      failed: (error) => this.#fail(error),
+    });
     this.#loader = new Loader({
       shown: (player) => this.#show(player),
       loaded: () => this.dispatchEvent(new Event('load')),
@@ -330,7 +334,7 @@ export class PencilFigure extends HTMLElement {
 
   /** Fetches the sources, unless a poster is standing in and the figure isn't near yet. */
   #refetch() {
-    if (this.#visible || !this.#hasPoster()) this.#queueFetch();
+    if (this.#visible || !this.#hasPoster()) this.#fetcher.request();
   }
 
   // ---- Lifecycle ----
@@ -348,7 +352,7 @@ export class PencilFigure extends HTMLElement {
       (entries) => {
         this.#visible = entries[entries.length - 1].isIntersecting;
         if (this.#visible) {
-          this.#queueFetch();
+          this.#fetcher.request();
           this.#gpu.start();
         }
         this.#sync();
@@ -484,6 +488,8 @@ export class PencilFigure extends HTMLElement {
     // As a media element's `play()` does: what a load waits for isn't coming while it's out. A
     // figure put back still shows what was asked for.
     this.#loader.letDown();
+    // What was being fetched isn't wanted while it's out, and is fetched again if it's put back.
+    this.#fetcher.stop();
     this.#stage.classList.remove('live');
     // The controls stop listening, and an open menu stops following its bar. A figure put back
     // wires them again as it loads.
@@ -501,72 +507,22 @@ export class PencilFigure extends HTMLElement {
 
   // ---- Sources ----
 
-  /** Fetches the sources once the task that set them is done, so `src` and `sheets` set one
-   * after the other, or set by a page's script just after the element is parsed, fetch once. */
-  #queueFetch() {
-    if (this.#fetching) return;
-    this.#fetching = true;
-    queueMicrotask(() => {
-      this.#fetching = false;
-      if (this.isConnected) this.#fetchSources();
-    });
+  /** Which sources the figure wants now: the chosen `<source>`'s, with the element's own where
+   * it gives none. */
+  #wantedSources() {
+    const chosen = this.#chosen();
+    const compiled = chosen.getAttribute('compiled');
+    if (compiled) return { compiled };
+    const src = chosen.getAttribute('src') ?? this.getAttribute('src');
+    if (!src) return null;
+    const sheets = (chosen.getAttribute('sheets') ?? this.getAttribute('sheets') ?? '').split(/\s+/).filter(Boolean);
+    return { src, sheets };
   }
 
   /** Fetches the sources again and loads them, as after a file changed. The figure on screen,
    * its time and its held params stay until the new one is compiled. */
   reload() {
-    this.#fetched = null;
-    this.#queueFetch();
-  }
-
-  async #fetchSources() {
-    const chosen = this.#chosen();
-    const compiled = chosen.getAttribute('compiled');
-    if (compiled) {
-      const key = JSON.stringify(['compiled', compiled]);
-      if (key === this.#fetched) return;
-      this.#fetched = key;
-      if (this.#clock) this.#clock.id = this.#clockName();
-      try {
-        const url = new URL(compiled, document.baseURI);
-        // The page may have started on it already (`ahead`, in host.js).
-        let bytes = null;
-        const early = await ahead(url.href);
-        if (early) {
-          try {
-            bytes = new Uint8Array(await early.arrayBuffer());
-          } catch {}
-        }
-        if (!bytes) {
-          const response = await fetch(url);
-          if (!response.ok) throw new Error(`${compiled}: ${response.status}`);
-          bytes = new Uint8Array(await response.arrayBuffer());
-        }
-        await ready();
-        if (key !== this.#fetched) return;
-        this.loadCompiled(bytes);
-      } catch (error) {
-        this.#fail(error);
-      }
-      return;
-    }
-    const src = chosen.getAttribute('src') ?? this.getAttribute('src');
-    if (!src) return;
-    const sheets = (chosen.getAttribute('sheets') ?? this.getAttribute('sheets') ?? '').split(/\s+/).filter(Boolean);
-    const key = JSON.stringify([src, sheets]);
-    if (key === this.#fetched) return;
-    this.#fetched = key;
-    if (this.#clock) this.#clock.id = this.#clockName();
-    try {
-      const names = [src, ...sheets];
-      const texts = await Promise.all(names.map(fetchText));
-      const used = await gather(names, texts);
-      if (key !== this.#fetched) return;
-      const [doc, ...sheetTexts] = texts;
-      this.load(doc, sheetTexts, used);
-    } catch (error) {
-      this.#fail(error);
-    }
+    this.#fetcher.reload();
   }
 
   /** Compiles a figure from its `.pen` text and its sheets' texts, in order. A compile error is
