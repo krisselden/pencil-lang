@@ -551,6 +551,27 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'digits-chart',
+    tier: 'supporting',
+    number: '029',
+    title: 'Correct digits after each Newton step',
+    about:
+      'How many digits Newton’s method has right after each step toward a Doyle spiral’s skew, from the plain grid, for three spirals. A bar is −log₁₀ of how far the two equations are from zero, so the digits about doubling with each step shows as the bars’ heights, up to the 16 a 64-bit number holds. The steps, how far off each is and how many were taken are all terms of one `sequence`, and the step slider picks the bar the readout is about.',
+    label:
+      'A bar chart of correct digits after each Newton step, the bars roughly doubling in height from under one digit to about fifteen, with guides every four digits and a dashed line at sixteen marked as the 64-bit limit.',
+    folder: 'corpus/029-digits-chart',
+    looks: [
+      {
+        pen: 'corpus/029-digits-chart/digits-chart.pen',
+        sheets: [THEME, 'corpus/029-digits-chart/plain.style'],
+        narrow: ['corpus/029-digits-chart/narrow.style'],
+        dark: [DARK],
+        playground: 'digits-chart',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

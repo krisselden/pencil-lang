@@ -8007,6 +8007,96 @@ fn doyle_flower_angles_are_the_tangents_and_add_to_a_half_turn() {
     }
 }
 
+fn digits_chart() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("029-digits-chart/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("029-digits-chart/digits-chart.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn digits_chart_ir_matches_golden() {
+    let figure = digits_chart();
+    assert!(figure.scene.handles.is_empty() && figure.scene.actions.is_empty());
+    let actual = golden_text(&figure.scene.to_json());
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/029-digits-chart/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// The bars are what the site's loop gives, run apart from the figure with slopes worked out by
+/// hand: from the plain grid, how far off each step is, until one is as exact as it gets.
+#[test]
+fn digits_chart_bars_are_newtons_digits_until_it_is_exact() {
+    let figure = digits_chart();
+    for (choice, (p, q)) in [(1.0, 3.0), (2.0, 7.0), (9.0, 25.0)]
+        .into_iter()
+        .enumerate()
+    {
+        let doyle = DoyleSystem { p, q };
+        let mut v = [0.0, 1.0];
+        let mut errors = Vec::new();
+        for _ in 0..7 {
+            let [(f, _), (g, _)] = doyle.system(v);
+            errors.push(f.hypot(g).max(1e-16));
+            if *errors.last().unwrap() < 1e-14 {
+                break;
+            }
+            v = doyle.step(v);
+        }
+        let env = pencil_core::eval::frame_env(
+            &figure,
+            &level_curve_at(&[("spiral.index", choice as f64)]),
+        )
+        .unwrap();
+        let get = |name: &str| env.get(name).unwrap();
+        assert_eq!((get("p"), get("q")), (p, q));
+        // It gets there in under seven steps, and the figure counts as many.
+        assert!(errors.len() < 7, "({p}, {q}): {errors:?}");
+        assert_eq!(get("last"), (errors.len() - 1) as f64, "({p}, {q})");
+        for (j, error) in errors.iter().enumerate() {
+            let digits = (-error.log10()).min(16.0);
+            let got = get(&format!("digits_{j}"));
+            // A digit count is the logarithm of how far off a step is. Near 1e-15 that's a few
+            // rounding errors, which two ways of working it out don't share, so the last bar
+            // agrees to within half a digit, the ones before it to what a label shows, and the
+            // early ones to much more.
+            let slack = match *error {
+                e if e > 1e-9 => 1e-6,
+                e if e > 1e-13 => 0.06,
+                _ => 0.5,
+            };
+            assert!(
+                (got - digits).abs() < slack,
+                "({p}, {q}) step {j}: {got}, and by hand {digits}"
+            );
+            // A step that was taken has every step before it short of exact.
+            assert!(get(&format!("before_{j}")) >= 1e-14, "({p}, {q}) step {j}");
+        }
+        // And the steps after the last weren't: something before each was already exact.
+        for j in errors.len()..7 {
+            assert!(get(&format!("before_{j}")) < 1e-14, "({p}, {q}) step {j}");
+        }
+        // The digits about double from one step to the next once it's close.
+        let last = errors.len() - 1;
+        assert!(get(&format!("digits_{}", last - 1)) > 1.6 * get(&format!("digits_{}", last - 2)));
+        // A pick past the last step reads as the last.
+        for pick in 0..7 {
+            let env = pencil_core::eval::frame_env(
+                &figure,
+                &level_curve_at(&[("spiral.index", choice as f64), ("pick", pick as f64)]),
+            )
+            .unwrap();
+            assert_eq!(env.get("shown"), Some(pick.min(last) as f64));
+        }
+    }
+}
+
 fn taut_string() -> pencil_core::Figure {
     let sheets = [
         square_read("theme.style"),

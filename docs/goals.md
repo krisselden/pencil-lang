@@ -114,6 +114,17 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      - **Not built:** a number in exponent notation, for the flower's residual (issue #49), and a slider's value to more
        digits than three, which `SkewSliders`' μ wants.
      - **Not checked by Kris:** either figure against the site's, side by side.
+   - **Ported 2026-12-16: `DigitsChart` as `corpus/029-digits-chart`** (issue #7). Nothing new in the language. How far
+     off each step is, its digits, the least any earlier step was off by and how many steps were taken are all terms of
+     the one `sequence` that takes the steps, and the bars are checked against the site's loop run by hand. The last
+     bar of a run sits at the rounding floor, where two ways of working the error out differ by up to 0.2 of a digit.
+     - **A step slider is in place of hover,** and its bar is drawn again, solid. A pick past the last step reads as it.
+     - **What it had to work around,** each a thing a chart would want said plainly: a group that takes arguments can't
+       hold a `region` or read a sequence's term by its argument, so the bars are a `curves` collection of wide lines
+       and each use is handed its step's values; a label can't be left out for one use of its group, so an untaken
+       step's labels sit far off the chart; a line's `width` can't read the figure's scale, so a bar's width is
+       pixels worked out for each sheet's size; and `log10` reads as `log_10`, so it's `ln(x) / ln(10)`.
+     - **Not checked by Kris:** the slider in place of hover, and the chart against the site's.
    - **Built 2026-12-04: a view that pitches and that a reader turns, and `LevelCurve` as `corpus/024-level-curve`**
      (`language.md`, Points in space; issue #3). A viewport's `up: z` makes the plane the floor and `z` a height, `pitch`
      tilts the far side up, as the site's `wire3d.ts` does, and `handle view sets turn = pointer.yaw, tilt = pointer.pitch`

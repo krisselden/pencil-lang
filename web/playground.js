@@ -62,6 +62,7 @@ const FIGURES = [
   ['026 taut string', 'corpus/026-taut-string/taut-string.pen', [['taut-string', [THEME, 'corpus/026-taut-string/plain.style']]]],
   ['027 skew sliders', 'corpus/027-skew-sliders/skew-sliders.pen', [['skew-sliders', [THEME, 'corpus/027-skew-sliders/plain.style']]]],
   ['028 doyle flower', 'corpus/028-doyle-flower/doyle-flower.pen', [['doyle-flower', [THEME, 'corpus/028-doyle-flower/plain.style']]]],
+  ['029 digits chart', 'corpus/029-digits-chart/digits-chart.pen', [['digits-chart', [THEME, 'corpus/029-digits-chart/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {

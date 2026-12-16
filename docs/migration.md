@@ -89,6 +89,9 @@ below can ship when it's done.
    1. `NewtonLine`, once unequal axis scales are settled one way or the other.
    2. `DigitsChart`: Newton's steps from step 4, scaling y in the document, and without hover until that's decided. What hover
       shows has to be reachable by keys.
+      **Done 2026-12-16:** `029-digits-chart`. A step slider picks the bar the readout is about, in place of hover, so
+      keys and touch reach it. A digit is drawn 0.19 tall, the chart's own vertical scale, and the error is said as
+      10 to minus its digits.
    3. `NewtonDoyle` last, since it needs Newton's steps, the turning view, panels of different sizes and moves between views.
 6. **After the series,** by what's closest:
    - `limacon`: `MedianConstruction` and `TriangleLayers` are ports. `LimaconConstruction` needs beats per panel, or linked
@@ -234,7 +237,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `BoundsConstruction` | doyle-spiral-touch | primary | Same: `004-bounds` | Nothing | Done |
 | `NewtonLine` | doyle-spiral-solve | aside | None | Unequal axis scales | Feature |
 | `NewtonDoyle` | doyle-spiral-solve | primary | Related: `lab/zoom` (not Pencil) | Newton's steps, 3D, moves between views, panel sizes | Design |
-| `DigitsChart` | doyle-spiral-solve | supporting | None | Newton's steps as values, and hover | Feature (two) |
+| `DigitsChart` | doyle-spiral-solve | supporting | Same: `029-digits-chart` | Nothing | Done |
 | Hero canvas (`hero.glsl`) | home page | — | None | Field coloring, pointer as input, a page overlay | Design |
 | Logo (`FlowerMark`) | every page | — | None | Output as SVG | Design |
 
