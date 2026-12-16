@@ -678,12 +678,17 @@ impl ControlKind {
 /// fewer is radios, which show every option at once.
 pub const MOST_RADIOS: usize = 4;
 
+/// The most decimal places a control's value is said to: past these a double has no more to say.
+pub const MOST_DIGITS: u8 = 15;
+
 /// What a sheet says of a param's control, with `style q.control { … }` or `style control { … }`.
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ControlStyle {
     /// What it says, as a label's `text`: its `caption` or `name`, and its `value` or not.
     pub text: Option<Vec<TextPart>>,
     pub kind: Option<ControlKind>,
+    /// How many decimal places its value is said to, where a sheet says: a label's `digits`.
+    pub digits: Option<u8>,
 }
 
 /// Whether a choice is off and on: two options, written `0` and `1` or named `off` and `on`.
@@ -864,8 +869,26 @@ fn apply_control(
                     }
                 }
             }
+            "digits" => {
+                let digits = match value {
+                    _ if is_none(value) => None,
+                    Expr::Num(n) if n.fract() == 0.0 && (0.0..=MOST_DIGITS as f64).contains(n) => {
+                        Some(*n as u8)
+                    }
+                    _ => {
+                        return Err(format!(
+                            "a control's `digits` is how many decimal places its value is said to, a whole number from 0 to {MOST_DIGITS}"
+                        ));
+                    }
+                };
+                for &i in reached {
+                    styled.controls[i].digits = digits;
+                }
+            }
             other => {
-                return Err(format!("a control takes `text` and `kind`, not `{other}`"));
+                return Err(format!(
+                    "a control takes `text`, `kind` and `digits`, not `{other}`"
+                ));
             }
         }
     }

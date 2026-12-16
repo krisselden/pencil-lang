@@ -21,3 +21,8 @@ style zero { fill: muted; radius: 2.5px }
 
 style readout { digits: 5 }
 style touching { show: 5e-5 - miss; place: fixed; distance: 0; fill: muted }
+
+// The knobs to the digits their answer needs: μ is small wherever the grid isn't symmetric, and
+// to fewer it would read as the 0 it only is there.
+style nu.control { digits: 4 }
+style mu.control { digits: 5 }

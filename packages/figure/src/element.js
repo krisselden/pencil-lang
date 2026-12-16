@@ -1221,11 +1221,14 @@ export class PencilFigure extends HTMLElement {
     });
   }
 
-  /** A param's value as text: as many decimals as its step has, or three.
+  /** A param's value as text: to its control's `digits`, as many decimals as its step has, or three.
    * @param {string} name
    * @param {number} value */
   #format(name, value) {
-    const step = this.#info?.params.find((p) => p.id === name)?.step;
+    const param = this.#info?.params.find((p) => p.id === name);
+    const digits = param?.control?.digits;
+    if (digits != null) return value.toFixed(digits);
+    const step = param?.step;
     if (step != null) return value.toFixed((String(step).split('.')[1] ?? '').length);
     return String(Number(value.toFixed(3)));
   }

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { open, drawn, events, onFigure, value, figureOf } from './helpers.js';
-import { declarative, shape } from '../src/controls.js';
+import { declarative, shape, valueText } from '../src/controls.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const manifest = resolve(here, '.built/controls/controls.json');
@@ -979,4 +979,19 @@ test('a figure with no controls asked for and none in its slot gets none', async
   await drawn(page);
   await expect(figureOf(page).locator('pencil-controls')).toHaveCount(0);
   expect(await onFigure(page, (f) => f.readouts)).toEqual([]);
+});
+
+// How many decimals a slider says its value to is its sheet's `digits`, then its step's, then two.
+// This runs in Node, once.
+test('a slider says its value to its sheet\'s digits, and a zero without a sign', async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'Node only: once is enough');
+  const mu = { id: 'mu', min: -0.06, max: 0.06, step: null };
+  // To two places the skew's μ at its answer reads as zero, which it isn't.
+  expect(valueText(mu, -0.00018454)).toBe('0.00');
+  expect(valueText({ ...mu, control: { digits: 5 } }, -0.00018454)).toBe('−0.00018');
+  expect(valueText({ ...mu, control: { digits: 5 } }, -0.000001)).toBe('0.00000');
+  expect(valueText({ ...mu, control: { digits: null } }, 0.0312)).toBe('0.03');
+  // A sheet's digits come before a step's.
+  expect(valueText({ id: 'n', min: 0, max: 5, step: 1 }, 3)).toBe('3');
+  expect(valueText({ id: 'n', min: 0, max: 5, step: 1, control: { digits: 1 } }, 3)).toBe('3.0');
 });

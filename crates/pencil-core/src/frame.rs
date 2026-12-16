@@ -1895,6 +1895,29 @@ mod tests {
         assert!(err.message.contains("image"), "{err}");
     }
 
+    /// A sheet says how many decimal places a control's value is said to, as it does a label's.
+    #[test]
+    fn a_controls_digits_are_its_sheets() {
+        let doc = "param mu = 0 in -0.06..0.06\nparam n = 1 in 0..5 step 1";
+        let digits = |sheet: &str| -> Vec<Option<u8>> {
+            let figure = crate::build(doc, &[sheet]).unwrap();
+            figure.styles.controls.iter().map(|c| c.digits).collect()
+        };
+        assert_eq!(digits(""), [None, None]);
+        assert_eq!(digits("style mu.control { digits: 5 }"), [Some(5), None]);
+        assert_eq!(digits("style control { digits: 0 }"), [Some(0), Some(0)]);
+        // A later rule takes it back, as `none` does anywhere.
+        assert_eq!(
+            digits("style control { digits: 4 }\nstyle n.control { digits: none }"),
+            [Some(4), None]
+        );
+        for wrong in ["2.5", "-1", "16", "mu"] {
+            let sheet = format!("style mu.control {{ digits: {wrong} }}");
+            let err = crate::build(doc, &[&sheet]).unwrap_err();
+            assert!(err.message.contains("decimal places"), "{wrong}: {err}");
+        }
+    }
+
     /// A label's `{…}` is read where the label is written: in a group, its parameters and, under
     /// `as`, its own names. It's still said as it was written.
     #[test]

@@ -29,7 +29,7 @@ import { FAMILY } from './labels.js';
  * @property {string | null} [caption]
  * @property {string[]} [follows] The params its range reads.
  * @property {string[]} [reads] The params its binding reads.
- * @property {{ kind?: string, name?: string, text?: string[] } | null} [control] What its sheets
+ * @property {{ kind?: string, name?: string, text?: string[], digits?: number | null } | null} [control] What its sheets
  *   say of its control.
  */
 
@@ -126,9 +126,19 @@ function barRow(rows) {
 /** When the controls are a phone's: one row, and a menu. The styles below say the same. */
 export const PHONE = '(max-width: 40rem), (max-height: 32rem)';
 
-/** As many decimals as a param's step has, so a whole-number param reads as one.
+/** How many decimals a param's value is said to: its control's `digits`, where a sheet says, or as
+ * many as its step has, so a whole-number param reads as one, or two.
  * @param {Param} param */
-export const decimals = (param) => (param.step == null ? 2 : (String(param.step).split('.')[1] ?? '').length);
+export const decimals = (param) =>
+  param.control?.digits ?? (param.step == null ? 2 : (String(param.step).split('.')[1] ?? '').length);
+
+/** A number to so many decimals, with a minus sign, and no sign on one that rounds to zero.
+ * @param {number} value
+ * @param {number} places */
+export const fixed = (value, places) => {
+  const text = value.toFixed(places);
+  return Number(text) === 0 ? text.replace('-', '') : text.replace('-', '−');
+};
 
 /** A param's value as its control says it: a choice's option, or the number. One that doesn't exist
  * this frame is a dash.
@@ -137,7 +147,7 @@ export const decimals = (param) => (param.step == null ? 2 : (String(param.step)
 export function valueText(param, value) {
   if (value === undefined || !Number.isFinite(value)) return '—';
   if (param.choice) return param.choice.options[Math.round(value)] ?? '—';
-  return value.toFixed(decimals(param)).replace('-', '−');
+  return fixed(value, decimals(param));
 }
 
 /** @param {number} seconds */

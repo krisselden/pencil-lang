@@ -834,7 +834,8 @@ function readControls() {
     }
     // A stepped param shows as many decimals as its step has, so a whole number shows as one. A
     // choice shows its option in the control itself.
-    const decimals = param.step == null ? 3 : (String(param.step).split('.')[1] ?? '').length;
+    // A sheet's `digits` for its control says how many instead.
+    const decimals = param.control?.digits ?? (param.step == null ? 3 : (String(param.step).split('.')[1] ?? '').length);
     const said = !input.nextElementSibling.dataset.says ? ''
       : param.choice ? valueText(param, value)
       : Number.isFinite(value) ? value.toFixed(decimals) : '—';

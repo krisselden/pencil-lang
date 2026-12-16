@@ -253,6 +253,7 @@ be called or tagged it, and that's an error that says so.
 |---|---|
 | `text` | What the control says, as a label's `text`: `caption` (its caption, or its name if it has none), `name`, and `value`, said after a slider. `text: caption = value` is the default, `text: name = value` says `q`, and `text: caption` leaves the value out. A choice shows its option in the control itself. |
 | `kind` | Which control it is: `slider`, `radios`, `select` or `checkbox`. Any param can be a slider, a choice radios or a select, and a choice of off and on a checkbox. A rule for every control sets a kind only on those it fits, and one that names a control has to fit it. |
+| `digits` | How many decimal places a slider says its value to, as a label's `digits`: a whole number from 0 to 15. With none it's as many as the param's step has, or two. `style mu.control { digits: 5 }` is for a param whose values are small, which would otherwise read as 0 when it isn't. A value that rounds to zero is said without a sign. |
 
 `<pencil-figure controls>` shows them, and a build writes them into the page before any script runs (the package's
 README).

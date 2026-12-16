@@ -538,6 +538,8 @@ impl Composition {
                     "name": style::control_name(p),
                     "kind": style::control_kind(p, control).word(),
                     "text": control.text.as_deref().unwrap_or(&CONTROL_TEXT).iter().map(|part| part_word(*part)).collect::<Vec<_>>(),
+                    // How many decimal places its value is said to, where a sheet says.
+                    "digits": control.digits,
                 },
             })).collect::<Vec<_>>(),
             // What it says beside itself, in the order it's written: each label with no place.
