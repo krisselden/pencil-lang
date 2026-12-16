@@ -121,7 +121,10 @@ fn a_rule_for_one_control_has_to_fit_it() {
     assert!(error(&doc, &["style q.control { kind: radios }"]).contains("`q` can't be a radios"));
     assert!(error(&doc, &["style few.control { kind: checkbox }"]).contains("off and on"));
     assert!(error(&doc, &["style nope.control { text: name }"]).contains("unknown param `nope`"));
-    assert!(error(&doc, &["style q.control { width: 2px }"]).contains("takes `text` and `kind`"));
+    assert!(
+        error(&doc, &["style q.control { width: 2px }"])
+            .contains("takes `text`, `kind` and `digits`")
+    );
     assert!(error(&doc, &["style q.control { kind: dial }"]).contains("not `dial`"));
     assert!(error(&doc, &["style q.control.blue { text: name }"]).contains("reached as `control`"));
     // A param's name alone still names a mark, so a control isn't reached by accident.
@@ -265,7 +268,9 @@ fn control_is_a_controls_and_nothing_elses() {
     }
     // So `style control` is the controls', and says what it takes.
     let doc = format!("{VIEW}param q = 1 in 0..2");
-    assert!(error(&doc, &["style control { fill: red }"]).contains("takes `text` and `kind`"));
+    assert!(
+        error(&doc, &["style control { fill: red }"]).contains("takes `text`, `kind` and `digits`")
+    );
 }
 
 #[test]
