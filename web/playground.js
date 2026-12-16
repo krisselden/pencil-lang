@@ -60,6 +60,8 @@ const FIGURES = [
   ['024 level curve', 'corpus/024-level-curve/level-curve.pen', [['level-curve', [THEME, 'corpus/024-level-curve/plain.style']]]],
   ['025 newton steps', 'corpus/025-newton-steps/newton-steps.pen', [['newton-steps', [THEME, 'corpus/025-newton-steps/plain.style']]]],
   ['026 taut string', 'corpus/026-taut-string/taut-string.pen', [['taut-string', [THEME, 'corpus/026-taut-string/plain.style']]]],
+  ['027 skew sliders', 'corpus/027-skew-sliders/skew-sliders.pen', [['skew-sliders', [THEME, 'corpus/027-skew-sliders/plain.style']]]],
+  ['028 doyle flower', 'corpus/028-doyle-flower/doyle-flower.pen', [['doyle-flower', [THEME, 'corpus/028-doyle-flower/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {

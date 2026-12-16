@@ -7692,6 +7692,321 @@ fn newton_steps_button_takes_the_sequences_next_step() {
     assert_eq!((value(&pressed, "a"), value(&pressed, "b")), (1.5, 1.5));
 }
 
+fn skew_sliders() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("027-skew-sliders/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("027-skew-sliders/skew-sliders.pen"), &sheets).unwrap()
+}
+
+/// The Doyle system for (p, q), worked out apart from a figure, in real numbers: K for a grid
+/// direction, F and G, and their slopes in μ and ν by the chain rule, written out by hand.
+/// With ρ = e^(ax) and θ = bx + y, where T(w) = x + iy, a = ν/(1 + μ²) and b = νμ/(1 + μ²):
+///   K = (ρ² − 2ρ cos θ + 1)/(ρ + 1)²,
+///   ∂K/∂ρ = 2(ρ − 1)(1 + cos θ)/(ρ + 1)³,  ∂K/∂θ = 2ρ sin θ/(ρ + 1)².
+struct DoyleSystem {
+    p: f64,
+    q: f64,
+}
+
+impl DoyleSystem {
+    /// The grid directions 1, ω and 1 + ω.
+    const DIRECTIONS: [C; 3] = [
+        [1.0, 0.0],
+        [-0.5, 0.866_025_403_784_438_6],
+        [0.5, 0.866_025_403_784_438_6],
+    ];
+
+    /// T(w) = 2πi·w/A, as x + iy.
+    fn turn(&self, [wr, wi]: C) -> C {
+        let (ar, ai) = (
+            -self.p - (self.q - self.p) / 2.0,
+            (self.q - self.p) * 0.866_025_403_784_438_6,
+        );
+        let n2 = ar * ar + ai * ai;
+        let tau = 2.0 * std::f64::consts::PI;
+        [
+            -tau * (wi * ar - wr * ai) / n2,
+            tau * (wr * ar + wi * ai) / n2,
+        ]
+    }
+
+    /// Where the grid point w lands.
+    fn center(&self, w: C, [mu, nu]: C) -> C {
+        let [x, y] = self.turn(w);
+        let s = 1.0 / (1.0 + mu * mu);
+        let (rho, theta) = ((nu * s * x).exp(), nu * mu * s * x + y);
+        [rho * theta.cos(), rho * theta.sin()]
+    }
+
+    /// K for a direction, and its slopes in μ and ν.
+    fn k2(&self, w: C, [mu, nu]: C) -> (f64, C) {
+        let [x, y] = self.turn(w);
+        let s = 1.0 / (1.0 + mu * mu);
+        let (rho, theta) = ((nu * s * x).exp(), nu * mu * s * x + y);
+        let value = (rho * rho - 2.0 * rho * theta.cos() + 1.0) / (rho + 1.0).powi(2);
+        let by_rho = 2.0 * (rho - 1.0) * (1.0 + theta.cos()) / (rho + 1.0).powi(3);
+        let by_theta = 2.0 * rho * theta.sin() / (rho + 1.0).powi(2);
+        let (rho_mu, theta_mu) = (
+            rho * x * (-2.0 * mu * nu * s * s),
+            x * nu * s * s * (1.0 - mu * mu),
+        );
+        let (rho_nu, theta_nu) = (rho * x * s, mu * s * x);
+        (
+            value,
+            [
+                by_rho * rho_mu + by_theta * theta_mu,
+                by_rho * rho_nu + by_theta * theta_nu,
+            ],
+        )
+    }
+
+    /// F = K(ω) − K(1 + ω) and G = K(1) − K(1 + ω), each with its slopes.
+    fn system(&self, v: C) -> [(f64, C); 2] {
+        let [one, omega, sum] = Self::DIRECTIONS.map(|w| self.k2(w, v));
+        let less = |a: (f64, C), b: (f64, C)| (a.0 - b.0, [a.1[0] - b.1[0], a.1[1] - b.1[1]]);
+        [less(omega, sum), less(one, sum)]
+    }
+
+    /// One step of Newton's method, by Cramer's rule.
+    fn step(&self, v: C) -> C {
+        let [(f, [fm, fn_]), (g, [gm, gn])] = self.system(v);
+        let det = fm * gn - fn_ * gm;
+        [
+            v[0] - (f * gn - fn_ * g) / det,
+            v[1] - (fm * g - f * gm) / det,
+        ]
+    }
+}
+
+#[test]
+fn skew_sliders_ir_matches_golden() {
+    let figure = skew_sliders();
+    assert!(figure.scene.handles.is_empty());
+    let actions: Vec<&str> = figure.scene.actions.iter().map(|a| a.id.as_str()).collect();
+    assert_eq!(actions, ["step", "plain"]);
+    let actual = golden_text(&figure.scene.to_json());
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/027-skew-sliders/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+#[test]
+fn skew_sliders_equations_and_circles_are_the_doyle_systems() {
+    let figure = skew_sliders();
+    let doyle = DoyleSystem { p: 2.0, q: 7.0 };
+    for v in [[0.0, 1.0], [0.04, 0.9], [-0.06, 1.25], [0.013, 1.07]] {
+        let env =
+            pencil_core::eval::frame_env(&figure, &level_curve_at(&[("mu", v[0]), ("nu", v[1])]))
+                .unwrap();
+        let get = |name: &str| env.get(name).unwrap();
+        // What the readouts say.
+        let [(f, _), (g, _)] = doyle.system(v);
+        let knobs = [get("knobs.x"), get("knobs.y")];
+        assert_eq!(knobs, v);
+        // The step the button would take is Newton's, with slopes worked out by hand.
+        let want = doyle.step(v);
+        let stepped = [get("stepped.x"), get("stepped.y")];
+        assert!(
+            (stepped[0] - want[0]).abs() < 1e-11 && (stepped[1] - want[1]).abs() < 1e-11,
+            "from {v:?}: {stepped:?}, and by hand {want:?}"
+        );
+        // k is the 1 + ω neighbor's, so that pair touches the circle at 1 whatever the knobs say,
+        // and each of the other pairs misses by what its equation reads.
+        let k = get("k");
+        let ratio = |w: C| {
+            let [x, y] = doyle.center(w, v);
+            ((x - 1.0).hypot(y) / (x.hypot(y) + 1.0)).powi(2)
+        };
+        let [one, omega, sum] = DoyleSystem::DIRECTIONS.map(ratio);
+        assert!((k * k - sum).abs() < 1e-12, "{v:?}");
+        assert!((omega - sum - f).abs() < 1e-12 && (one - sum - g).abs() < 1e-12);
+    }
+}
+
+#[test]
+fn skew_sliders_button_is_newtons_step_and_lands_on_the_sites_skew() {
+    use pencil_core::frame::act;
+    let figure = skew_sliders();
+    let doyle = DoyleSystem { p: 2.0, q: 7.0 };
+    let value =
+        |values: &[(String, f64)], name: &str| values.iter().find(|(n, _)| n == name).unwrap().1;
+    let named = |name: &str| {
+        figure
+            .scene
+            .actions
+            .iter()
+            .position(|a| a.id == name)
+            .unwrap()
+    };
+    // From the plain grid, where the figure starts.
+    let mut at = [0.0, 1.0];
+    for press in 1..=6 {
+        let pressed = act(
+            &figure,
+            &level_curve_at(&[("mu", at[0]), ("nu", at[1])]),
+            named("step"),
+        )
+        .unwrap();
+        let want = doyle.step(at);
+        at = [value(&pressed, "mu"), value(&pressed, "nu")];
+        assert!(
+            (at[0] - want[0]).abs() < 1e-11 && (at[1] - want[1]).abs() < 1e-11,
+            "press {press}: {at:?}, and by hand {want:?}"
+        );
+    }
+    // The site's own solver's numbers for (2, 7), which `007-lattice` is checked against too.
+    assert!((at[0] - -0.00018454203190822107).abs() < 1e-9, "{at:?}");
+    assert!((at[1] - 1.0450243194841884).abs() < 1e-9, "{at:?}");
+    let env =
+        pencil_core::eval::frame_env(&figure, &level_curve_at(&[("mu", at[0]), ("nu", at[1])]))
+            .unwrap();
+    assert!((env.get("k").unwrap() - 0.48205844419983157).abs() < 1e-9);
+    // There, all six neighbors are on the limaçon: |z − 1| = k(|z| + 1) for each.
+    let k = env.get("k").unwrap();
+    for w in DoyleSystem::DIRECTIONS {
+        for sign in [1.0, -1.0] {
+            let [x, y] = doyle.center([sign * w[0], sign * w[1]], at);
+            assert!(((x - 1.0).hypot(y) - k * (x.hypot(y) + 1.0)).abs() < 1e-9);
+        }
+    }
+    // The way back is the plain grid.
+    let pressed = act(
+        &figure,
+        &level_curve_at(&[("mu", at[0]), ("nu", at[1])]),
+        named("plain"),
+    )
+    .unwrap();
+    assert_eq!((value(&pressed, "mu"), value(&pressed, "nu")), (0.0, 1.0));
+}
+
+fn doyle_flower() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("028-doyle-flower/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("028-doyle-flower/doyle-flower.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn doyle_flower_ir_matches_golden() {
+    let figure = doyle_flower();
+    assert!(figure.scene.handles.is_empty() && figure.scene.actions.is_empty());
+    let actual = golden_text(&figure.scene.to_json());
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/028-doyle-flower/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+#[test]
+fn doyle_flower_steps_are_newtons_method_from_the_plain_grid() {
+    let figure = doyle_flower();
+    for (p, q) in [(3.0, 4.0), (1.0, 3.0), (2.0, 7.0), (9.0, 25.0), (0.0, 30.0)] {
+        let doyle = DoyleSystem { p, q };
+        let at = |n: f64| {
+            pencil_core::eval::frame_env(&figure, &level_curve_at(&[("q", q), ("p", p), ("n", n)]))
+                .unwrap()
+        };
+        let env = at(0.0);
+        // Each term is Newton's step from the one before, with slopes worked out by hand.
+        let mut want = [0.0, 1.0];
+        for j in 0..=5 {
+            let term = [
+                env.get(&format!("v_{j}.x")).unwrap(),
+                env.get(&format!("v_{j}.y")).unwrap(),
+            ];
+            assert!(
+                (term[0] - want[0]).abs() < 1e-10 && (term[1] - want[1]).abs() < 1e-10,
+                "v_{j} for ({p}, {q}): {term:?}, and by hand {want:?}"
+            );
+            // The slider's step is that term, and the flower's k and miss are its.
+            let here = at(j as f64);
+            assert_eq!(here.get("v.x"), Some(term[0]), "n = {j}");
+            assert_eq!(here.get("v.y"), Some(term[1]), "n = {j}");
+            let [(f, _), (g, _)] = doyle.system(want);
+            assert!((here.get("residual").unwrap() - f.hypot(g)).abs() < 1e-10);
+            let (k2, _) = doyle.k2(DoyleSystem::DIRECTIONS[1], want);
+            assert!((here.get("k").unwrap() - k2.sqrt()).abs() < 1e-10);
+            want = doyle.step(want);
+        }
+        // Five steps are where `solve` lands, which the view is sized from.
+        let last = [env.get("v_5.x").unwrap(), env.get("v_5.y").unwrap()];
+        let solved = [env.get("mu").unwrap(), env.get("nu").unwrap()];
+        assert!(
+            (last[0] - solved[0]).abs() < 1e-9 && (last[1] - solved[1]).abs() < 1e-9,
+            "({p}, {q}): {last:?} after five steps, and solved {solved:?}"
+        );
+        // There all six neighbors touch the circle at 1: |z − 1| = k(|z| + 1).
+        let k = env.get("k_solved").unwrap();
+        for w in DoyleSystem::DIRECTIONS {
+            for sign in [1.0, -1.0] {
+                let [x, y] = doyle.center([sign * w[0], sign * w[1]], solved);
+                assert!(
+                    ((x - 1.0).hypot(y) - k * (x.hypot(y) + 1.0)).abs() < 1e-9,
+                    "({p}, {q})"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn doyle_flower_angles_are_the_tangents_and_add_to_a_half_turn() {
+    use std::f64::consts::PI;
+    let figure = doyle_flower();
+    for (p, q) in [
+        (3.0, 4.0),
+        (1.0, 3.0),
+        (2.0, 7.0),
+        (9.0, 25.0),
+        (0.0, 30.0),
+        (30.0, 30.0),
+    ] {
+        let doyle = DoyleSystem { p, q };
+        for n in 0..=5 {
+            let env = pencil_core::eval::frame_env(
+                &figure,
+                &level_curve_at(&[("q", q), ("p", p), ("n", n as f64)]),
+            )
+            .unwrap();
+            let get = |name: &str| env.get(name).unwrap();
+            let angles = [get("first"), get("second"), get("third")];
+            assert!(
+                (angles.iter().sum::<f64>() - PI).abs() < 1e-12,
+                "({p}, {q})"
+            );
+            assert!(angles.iter().all(|a| *a > 0.0 && *a < PI), "{angles:?}");
+            // On the plain grid, every one is a sixth of a turn.
+            if n == 0 {
+                assert!(angles.iter().all(|a| (a - PI / 3.0).abs() < 1e-12));
+            }
+            // Each is the turn from one arm's direction at 1 to the next's: log z's direction,
+            // from the skew written out in real numbers.
+            let v = [get("v.x"), get("v.y")];
+            let s = 1.0 / (1.0 + v[0] * v[0]);
+            let direction = |w: C| {
+                let [x, y] = doyle.turn(w);
+                (v[1] * v[0] * s * x + y).atan2(v[1] * s * x)
+            };
+            let [one, omega, sum] = DoyleSystem::DIRECTIONS.map(direction);
+            let turn = |a: f64, b: f64| (b - a).rem_euclid(2.0 * PI);
+            let want = [turn(one, sum), turn(sum, omega), turn(omega, one + PI)];
+            for (got, want) in angles.iter().zip(want) {
+                assert!((got - want).abs() < 1e-12, "({p}, {q}) at step {n}");
+            }
+        }
+    }
+}
+
 fn taut_string() -> pencil_core::Figure {
     let sheets = [
         square_read("theme.style"),

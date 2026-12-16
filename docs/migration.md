@@ -77,9 +77,14 @@ below can ship when it's done.
    1. Port: `LimaconTangency`. **Done 2026-11-30:** `020-limacon-tangency`, with the view refitting on k and not on a
       drag, as the site's does.
    2. Newton's steps as values: `DoyleFlower`.
+      **Done 2026-12-16:** `028-doyle-flower`. Its steps are a `sequence` whose terms carry each step's values and
+      gradients, and its view is sized from `solve`'s answer, so it's locked to the circles. Its residual is a plain
+      number, not in exponent notation (issue #49), and its legend is the page's.
    3. A view that pitches and that the reader turns: `LevelCurve`. Turning it needs keys too.
       **Done 2026-12-04:** `024-level-curve`, with `up: z`, `pitch` and `handle view` (see "The three 3D figures").
    4. `SkewSliders`, which needs design: a button that runs a step and writes params. It needs Newton's steps too.
+      **Done 2026-12-16:** `027-skew-sliders`. The button is an `action`, with the step's slopes as `∇F` and `∇G`.
+      "All six touch" is a label in the figure, shown by its sheet, since a readout that's hidden says a dash.
 5. **`doyle-spiral-solve`.** Nothing is done and nothing is a port.
    1. `NewtonLine`, once unequal axis scales are settled one way or the other.
    2. `DigitsChart`: Newton's steps from step 4, scaling y in the document, and without hover until that's decided. What hover
@@ -224,8 +229,8 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `CameraLog` | doyle-spiral-period | primary | Same: `018-camera-log` | Nothing | Done |
 | `LimaconTangency` | doyle-spiral-touch | primary | Same: `020-limacon-tangency` | Nothing | Done |
 | `LevelCurve` | doyle-spiral-touch | supporting | Same: `024-level-curve` | Nothing | Done |
-| `DoyleFlower` | doyle-spiral-touch | primary | Related: `007-lattice`'s `solve`; `lab/zoom` (not Pencil) | Newton's steps as values | Feature |
-| `SkewSliders` | doyle-spiral-touch | primary | Related: `007-lattice` | A button that runs a step and writes params | Design |
+| `DoyleFlower` | doyle-spiral-touch | primary | Same: `028-doyle-flower` | Nothing | Done |
+| `SkewSliders` | doyle-spiral-touch | primary | Same: `027-skew-sliders` | Nothing | Done |
 | `BoundsConstruction` | doyle-spiral-touch | primary | Same: `004-bounds` | Nothing | Done |
 | `NewtonLine` | doyle-spiral-solve | aside | None | Unequal axis scales | Feature |
 | `NewtonDoyle` | doyle-spiral-solve | primary | Related: `lab/zoom` (not Pencil) | Newton's steps, 3D, moves between views, panel sizes | Design |

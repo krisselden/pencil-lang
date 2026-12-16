@@ -1,0 +1,129 @@
+// The flower around 1 in a Doyle spiral: the circle at c(0) = 1 and its six neighbors,
+//   z₁ = c(1), z₂ = c(1 + ω), z₃ = c(ω), and 1/z₁, 1/z₂, 1/z₃,
+// where c(w) = exp(S(T(w))) is the center of the grid point w, and z₂ = z₁·z₃.
+//
+// A circle at z touches the circle at 1, of radius k, when |z − 1| = k(|z| + 1). Around 1 those z
+// are a limaçon, r(θ) = 2k(1 + k cos θ)/(1 − k²), and z ↦ 1/z sends it to itself, so c(−w) = 1/c(w)
+// touches when c(w) does: only the directions 1, ω and 1 + ω need equations. Each has its own
+// limaçon, the one its neighbor is on, and Newton's method moves the skew (μ, ν) until the three
+// are one.
+//
+// The dashed lines through 1 are each arm's tangent there, 1 + t·log z. exp keeps angles, so the
+// angles between them are the skewed grid's in log space, and they add to a half turn. As q grows
+// the circles shrink toward a flat hexagonal packing and each angle nears 60°.
+doc doyle_flower
+
+param q = 4 in 3..30 step 1
+// p steps along the side of length q, so it stops there.
+param p = 3 in 0..q step 1
+// How many of Newton's steps the flower has taken.
+let N = 5
+param n "Newton step" = 0 in 0..N step 1
+
+let omega = -1 / 2 + sqrt(3) / 2·i
+let A = -p + (q - p)·omega
+
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(t, m, s) = s·real(t) / (1 - i·m) + i·imag(t)
+// log of the center of the grid point w, under the skew v = (μ, ν).
+fn log_center(w, v) = skewed(to_turn(w), v.x, v.y)
+fn center(w, v) = exp(log_center(w, v))
+// How a circle at c(w) stands to the circle at 1. They touch when this is k².
+fn tangency(w, v) = abs(center(w, v) - 1)² / (abs(center(w, v)) + 1)²
+
+// All three directions touch alike when both are zero.
+fn F(v) = tangency(omega, v) - tangency(1 + omega, v)
+fn G(v) = tangency(1, v) - tangency(1 + omega, v)
+
+// Newton's method from the plain grid, (μ, ν) = (0, 1), where every angle at 1 is 60°. A step
+// moves v by the d that would make both zero if F and G were as straight as they are at v:
+// ∇F(v)·d = F(v) and ∇G(v)·d = G(v), by Cramer's rule. Each value and gradient is a term too, so
+// it's worked out once for its step.
+sequence v_0 = (0, 1),
+  f_j = F(v_j), g_j = G(v_j), df_j = ∇F(v_j), dg_j = ∇G(v_j),
+  v_{j+1} = v_j - (det((f_j, g_j), (df_j.y, dg_j.y)), det((df_j.x, dg_j.x), (f_j, g_j))) / det(df_j, dg_j)
+  for j in 0..N-1
+
+// Where the steps are going, which the view is sized from, so it holds still while they're taken.
+solve (mu, nu) from 0, exp(π² / (6·abs(A)²)):
+  F((mu, nu)) = 0,
+  G((mu, nu)) = 0
+let k_solved = sqrt(tangency(omega, (mu, nu)))
+
+// The step the slider picks, and the flower there.
+let v = v_n
+let k = sqrt(tangency(omega, v))
+let residual = abs((F(v), G(v)))
+fn c(w) = center(w, v)
+
+// The limaçon reaches 2k/(1 + k) toward 0, and the inner neighbors, each smaller than the circle at
+// 1, sit on it. The view is that much each side of 1, by the solved k alone, so a step moves
+// the circles and not the view.
+let half = (2·k_solved / (1 + k_solved) + k_solved)·1.1
+let one = (1, 0)
+let view_left = one - half
+let view_right = one + half
+viewport { fit: view_left view_right, pad: 0 }
+
+fn dir(t) = (cos(t), sin(t))
+fn limacon(r, t) = 1 + 2·r·(1 + r·cos(t)) / (1 - r²)·dir(t)
+fn ratio(z) = abs(z - 1) / (abs(z) + 1)
+
+curve circle_1 = circle(one, one + k)
+circles pair_1 = circle(z, z + k·abs(z)) for s in {1, -1} with z = c(s)
+curve circle_sum = circle(c(1 + omega), c(1 + omega) + k·abs(c(1 + omega)))
+curve circle_back = circle(c(-1 - omega), c(-1 - omega) + k·abs(c(-1 - omega)))
+circles pair_omega = circle(z, z + k·abs(z)) for s in {1, -1} with z = c(s·omega)
+
+// The unit circle never moves, so it shows the zoom. The inner neighbors are the outer ones
+// turned inside out through it.
+curve unit = circle((0, 0), one)
+
+// Where all six touch, and where each direction's neighbor touches at this step.
+curve target = parametric (t): limacon(k_solved, t) for t in 0..2·π
+curve limacon_1 = parametric (t): limacon(ratio(c(1)), t) for t in 0..2·π
+curve limacon_sum = parametric (t): limacon(ratio(c(1 + omega)), t) for t in 0..2·π
+curve limacon_omega = parametric (t): limacon(ratio(c(omega)), t) for t in 0..2·π
+
+// The arms through 1, exp(t·log z) from 1/z to z, and their tangents at 1.
+let log_1 = log_center(1, v)
+let log_sum = log_center(1 + omega, v)
+let log_omega = log_center(omega, v)
+curve arm_1 = parametric (t): exp(t·log_1) for t in -1..1
+curve arm_sum = parametric (t): exp(t·log_sum) for t in 0..1
+curve arm_back = parametric (t): exp(t·log_sum) for t in -1..0
+curve arm_omega = parametric (t): exp(t·log_omega) for t in -1..1
+segment tangent_1 = one - log_1, one + log_1
+segment tangent_sum = one - log_sum, one + log_sum
+segment tangent_omega = one - log_omega, one + log_omega
+
+dots centers_1 = c(s) for s in {1, -1}
+dots centers_omega = c(s·omega) for s in {1, -1}
+let z_sum = c(1 + omega)
+let z_back = c(-1 - omega)
+dot z_sum, z_back
+
+// The angles at 1 between one tangent and the next, counterclockwise: 1, 1 + ω, ω, and −1.
+fn angle_of(l) = atan2(imag(l), real(l))
+fn turn_to(a, b) = mod(b - a, 2·π)
+let at_1 = angle_of(log_1)
+let at_sum = at_1 + turn_to(at_1, angle_of(log_sum))
+let at_omega = at_sum + turn_to(at_sum, angle_of(log_omega))
+let at_end = at_omega + turn_to(at_omega, at_1 + π)
+let first = at_sum - at_1
+let second = at_omega - at_sum
+let third = at_end - at_omega
+// An arc's radius and its label's, as parts of the view, which is `half` each side of 1.
+let arc_r = 0.121·half
+let name_r = 0.236·half
+curve arc_first = parametric (t): one + arc_r·dir(t) for t in at_1..at_sum
+curve arc_second = parametric (t): one + arc_r·dir(t) for t in at_sum..at_omega
+curve arc_third = parametric (t): one + arc_r·dir(t) for t in at_omega..at_end
+label angle_first = "{first / Degrees}°" at one + name_r·dir((at_1 + at_sum) / 2) tag note
+label angle_second = "{second / Degrees}°" at one + name_r·dir((at_sum + at_omega) / 2) tag note
+label angle_third = "{third / Degrees}°" at one + name_r·dir((at_omega + at_end) / 2) tag note
+dot one
+
+label k
+label miss = "misses by {residual}"
+label angles = "angles {first / Degrees}° + {second / Degrees}° + {third / Degrees}° = {(first + second + third) / Degrees}°"

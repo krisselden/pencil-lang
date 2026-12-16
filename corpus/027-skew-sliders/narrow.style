@@ -1,0 +1,8 @@
+// The same figure for a phone, after `plain.style`: about as big as a phone draws it, so a pixel
+// here is about a pixel there, with its lines and dots smaller to match.
+style figure { width: 327px; height: 327px }
+style limacon { width: 1.25px; dash: 6px; gap: 5px }
+style circle_1, pair_1, pair_omega, pair_sum { width: 1.5px }
+style centers_1, centers_omega, centers_sum { radius: 2px }
+style one { radius: 2.5px }
+style zero { radius: 2px }

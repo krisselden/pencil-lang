@@ -509,6 +509,48 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'skew-sliders',
+    tier: 'supporting',
+    number: '027',
+    title: 'The skew’s two knobs, by hand',
+    about:
+      'The circle at 1 of a Doyle spiral and its six neighbors, for p = 2 and q = 7, with the skew’s ν and μ on sliders. The center circle is sized so the green pair touches it, and the other two pairs gap or overlap until all six sit on the dashed limaçon, where F and G read zero. “Newton step” is an `action` that moves both knobs one step of Newton’s method, its slopes written `∇F` and `∇G`.',
+    label:
+      'A gray circle at 1 with six neighbors around it in three colored pairs, a small and a large circle of each color on opposite sides, and a dashed limaçon through the neighbors’ centers that touch.',
+    folder: 'corpus/027-skew-sliders',
+    looks: [
+      {
+        pen: 'corpus/027-skew-sliders/skew-sliders.pen',
+        sheets: [THEME, 'corpus/027-skew-sliders/plain.style'],
+        narrow: ['corpus/027-skew-sliders/narrow.style'],
+        dark: [DARK],
+        playground: 'skew-sliders',
+      },
+    ],
+    paused: true,
+  },
+  {
+    id: 'doyle-flower',
+    tier: 'supporting',
+    number: '028',
+    title: 'The flower around 1, a Newton step at a time',
+    about:
+      'The circle at 1 of a Doyle spiral and its six neighbors, with a limaçon for each direction of the grid: where that direction’s pair touches. Newton’s method starts from the plain grid, where every angle at 1 is 60° and nothing touches, and each step pulls the three limaçons onto the dashed one, where all six touch. The steps are a `sequence` whose terms carry each step’s values and gradients, `∇F` and `∇G`, and the view is sized from `solve`’s answer, so it holds still while the steps are taken.',
+    label:
+      'A gray circle at 1 with six neighbors in colored pairs, the unit circle, a limaçon in each pair’s color and a dashed one, an arm through 1 for each pair with its dashed tangent, and the three angles between the tangents marked in degrees.',
+    folder: 'corpus/028-doyle-flower',
+    looks: [
+      {
+        pen: 'corpus/028-doyle-flower/doyle-flower.pen',
+        sheets: [THEME, 'corpus/028-doyle-flower/plain.style'],
+        narrow: ['corpus/028-doyle-flower/narrow.style'],
+        dark: [DARK],
+        playground: 'doyle-flower',
+      },
+    ],
+    paused: true,
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

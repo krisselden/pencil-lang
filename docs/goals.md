@@ -101,6 +101,19 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      - **Not built:** a path with an arc in a group that takes arguments or under `use … as` (a region can't go there
        either), `polygon` as a closed path, and the list with `…` anywhere but a path or a region.
      - **Not checked by Kris:** the syntax, `closed` as a trailing word, and that a list which stops short is an error.
+   - **Ported 2026-12-16: `SkewSliders` as `corpus/027-skew-sliders` and `DoyleFlower` as `corpus/028-doyle-flower`**
+     (issues #1 and #7). Neither needed anything new in the language. Both write Newton's step for the Doyle system with
+     `∇F`, `∇G` and `det`, and both are checked against the step with slopes worked out by hand, in real numbers.
+     - **A sequence's terms can carry a step's parts.** `DoyleFlower`'s statement has `f_j = F(v_j)`, `df_j = ∇F(v_j)`
+       and the rest beside `v_{j+1}`, so each is worked out once for its step. Its five steps are 1.2 MB compiled
+       and 16 KB gzipped, about what `007-lattice` is. Written as one `fn next(v)`, a single step was nearly three times the
+       size it is with its parts named.
+     - **The view is locked to the circles,** as `lab/zoom` chose: two points `half` each side of 1, from the solved k,
+       are what the viewport fits, and nothing in them reads the step.
+     - **An angle's arc is a part of the view,** `0.121·half`, since a document can't say a length in pixels.
+     - **Not built:** a number in exponent notation, for the flower's residual (issue #49), and a slider's value to more
+       digits than three, which `SkewSliders`' μ wants.
+     - **Not checked by Kris:** either figure against the site's, side by side.
    - **Built 2026-12-04: a view that pitches and that a reader turns, and `LevelCurve` as `corpus/024-level-curve`**
      (`language.md`, Points in space; issue #3). A viewport's `up: z` makes the plane the floor and `z` a height, `pitch`
      tilts the far side up, as the site's `wire3d.ts` does, and `handle view sets turn = pointer.yaw, tilt = pointer.pitch`
