@@ -41,6 +41,10 @@ pub const DEFAULT_STROKE_WIDTH: f64 = 1.0;
 const FIT_SAMPLES: usize = 40;
 /// How wide the view is in world units, which `show` can read: the zoom level.
 pub const VIEW_WIDTH: &str = "view.width";
+/// The window a host shows in place of the one a frame works out, as three inputs: its center and
+/// its width. A host sets them while the view is on its way to where the frame says it belongs
+/// (see `zoom`), and at no other time. They aren't names a figure can write, so none can take them.
+pub const SHOWN_VIEW: [&str; 3] = ["view:x", "view:y", "view:width"];
 
 /// What drives a frame: the clock, and any params a reader has taken over.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -430,6 +434,14 @@ pub fn view_for(
 ) -> Result<Viewport, Error> {
     let view = &figure.scene.viewport;
     let aspect = height as f64 / width as f64;
+    let held = |id: &str| inputs.params.iter().find(|(name, _)| name == id);
+    if let [Some((_, x)), Some((_, y)), Some((_, w))] = SHOWN_VIEW.map(held) {
+        return Ok(Viewport {
+            x: [x - w / 2.0, x + w / 2.0],
+            y: [y - w * aspect / 2.0, y + w * aspect / 2.0],
+            ..view.clone()
+        });
+    }
     if view.fit.is_empty() && view.fit_curves.is_empty() && view.fit_families.is_empty() {
         return Ok(equal_scales(view, aspect));
     }
@@ -445,6 +457,15 @@ pub fn view_for(
     };
     let env = eval::frame_env(figure, &held)?;
     fit_window(view, &env, aspect)
+}
+
+/// A view as a window: its center and its width.
+pub fn window(view: &Viewport) -> crate::zoom::Window {
+    [
+        (view.x[0] + view.x[1]) / 2.0,
+        (view.y[0] + view.y[1]) / 2.0,
+        view.x[1] - view.x[0],
+    ]
 }
 
 /// A view at this shape, showing what it asks for and more, with one scale for both axes. A figure
@@ -3072,6 +3093,43 @@ mod tests {
         assert_eq!(x(&[]), [-1.0, 1.0]);
         assert_eq!(x(&[("a", 2.0), ("b", 2.0)]), [-1.0, 1.0]);
         assert_eq!(x(&[("k", 2.0)]), [-2.0, 2.0]);
+    }
+
+    #[test]
+    fn a_host_can_show_a_window_on_its_way_to_the_frames_own() {
+        let f = build(
+            "viewport { fit: c, pad: 0 }
+             param k = 1 in 1..4
+             curve c = circle((0, 0), (k, 0))
+             segment big = (0, 0), (1, 1)",
+            &["style big { show: 5 - view.width; stroke: black }"],
+        )
+        .unwrap();
+        let own = view_for(&f, &Inputs::at(0.0), 200, 100).unwrap();
+        let shown = Inputs {
+            time: 0.0,
+            params: vec![
+                ("view:x".to_string(), 5.0),
+                ("view:y".to_string(), -1.0),
+                ("view:width".to_string(), 6.0),
+            ],
+        };
+        // The window it's given, at the frame's shape, whatever the figure would fit.
+        let v = view_for(&f, &shown, 200, 100).unwrap();
+        assert_eq!((v.x, v.y), ([2.0, 8.0], [-2.5, 0.5]));
+        assert_eq!(window(&v), [5.0, -1.0, 6.0]);
+        assert_ne!(own.x, v.x);
+        // Two of the three say nothing.
+        let partial = Inputs {
+            time: 0.0,
+            params: shown.params[..2].to_vec(),
+        };
+        assert_eq!(view_for(&f, &partial, 200, 100).unwrap().x, own.x);
+        // What a mark reads as the view's width is the width that's shown: the figure's own
+        // window is under 5 wide here, and the one it's given isn't.
+        assert!(own.x[1] - own.x[0] < 5.0);
+        assert!(prepare(&f, &Inputs::at(0.0), 200, 100, 1.0).unwrap().shown[1]);
+        assert!(!prepare(&f, &shown, 200, 100, 1.0).unwrap().shown[1]);
     }
 
     #[test]

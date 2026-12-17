@@ -29,6 +29,7 @@ pub mod svg;
 pub mod terms;
 pub mod trace;
 pub mod wgsl;
+pub mod zoom;
 
 pub use error::Error;
 
