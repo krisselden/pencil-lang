@@ -1,0 +1,61 @@
+// Newton's method on a line, for f(x) = x² − 2. From a guess, go up to the curve and follow its
+// tangent down to the axis: where it lands is the next guess. Four steps from 2.8 reach √2 to
+// seven digits.
+//
+// The curve is steep, so the figure is drawn with one unit of y `tall` as long as one of x. The
+// guesses don't depend on it: a tangent crosses the axis in the same place however y is drawn.
+doc newton_line
+poster { time: 7.8 }
+
+fn f(x) = x² - 2
+let tall = 0.5
+viewport { x: 0.2..3.1, y: -2.6·tall..7.4·tall }
+
+sequence x_0 = 2.8, x_{j+1} = x_j - f(x_j) / f'(x_j) for j in 0..3
+let root = sqrt(2)
+
+// A step is down the tangent and then up to the curve, and the last one holds before it clears.
+pause 0.2
+beat down_0 for 1 show first_tangent, first_landed
+pause 0.3
+beat up_1 for 0.3 show second_rise, second_high
+pause 0.2
+beat down_1 for 1 show second_tangent, second_landed
+pause 0.3
+beat up_2 for 0.3 show third_rise, third_high
+pause 0.2
+beat down_2 for 1 show third_tangent, third_landed
+pause 0.3
+beat up_3 for 0.3 show fourth_rise, fourth_high
+pause 0.2
+beat down_3 for 1 show fourth_tangent, fourth_landed
+pause 1.7
+beat clear for 0.4 drop first_tangent, first_landed, .second, .third, .fourth
+pause 0.1
+
+// Where the figure draws the point (x, y).
+fn at(x, y) = (x, tall·y)
+
+segment axis = at(0.2, 0), at(3.1, 0)
+curve graph = parametric (x): at(x, f(x)) for x in 0.2..3.1
+
+// One guess `a` and the next, `b`: `up` of the way from the axis to the curve, and `down` of the
+// way along the tangent from there to the axis.
+group step(a, b, up, down) {
+  let top = at(a, f(a))
+  segment rise = at(a, 0), at(a, up·f(a)) tag rises
+  let high = at(a, up·f(a))
+  dot high tag guesses
+  let landed = top + (at(b, 0) - top)·down
+  segment tangent = top, landed tag tangents
+  dot landed tag guesses
+}
+use step(x_0, x_1, 1, snap(down_0)) as first
+use step(x_1, x_2, snap(up_1), snap(down_1)) as second
+use step(x_2, x_3, snap(up_2), snap(down_2)) as third
+use step(x_3, x_4, snap(up_3), snap(down_3)) as fourth
+
+let root_at = at(root, 0)
+dot root_at
+label start = "$x_0$" at at(x_0, f(x_0)) away (-1, 0.4)
+label root_name = "$√2$" at at(root, 0) away (-0.5, -1)

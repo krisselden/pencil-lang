@@ -1,0 +1,485 @@
+{
+  "beats": ["","","","","","","",""],
+  "bindings": [
+    {
+      "expr": 0.5,
+      "id": "tall"
+    },
+    {
+      "expr": 2.8,
+      "id": "x_0"
+    },
+    {
+      "expr": ["Subtract","x_0",["Divide",["Subtract",["Power","x_0",2.0],2.0],["Multiply",2.0,"x_0"]]],
+      "id": "x_1"
+    },
+    {
+      "expr": ["Subtract","x_1",["Divide",["Subtract",["Power","x_1",2.0],2.0],["Multiply",2.0,"x_1"]]],
+      "id": "x_2"
+    },
+    {
+      "expr": ["Subtract","x_2",["Divide",["Subtract",["Power","x_2",2.0],2.0],["Multiply",2.0,"x_2"]]],
+      "id": "x_3"
+    },
+    {
+      "expr": ["Subtract","x_3",["Divide",["Subtract",["Power","x_3",2.0],2.0],["Multiply",2.0,"x_3"]]],
+      "id": "x_4"
+    },
+    {
+      "expr": ["Sqrt",2.0],
+      "id": "root"
+    },
+    {
+      "expr": ["Timeline","time",0.2,1.2,1.5,1.8,2.0,3.0,3.3,3.5999999999999996,3.8,4.8,5.1,5.3999999999999995,5.6,6.6,8.299999999999999,8.7],
+      "id": "beat"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",0.0],0.0,1.0],
+      "id": "down_0"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",1.0],0.0,1.0],
+      "id": "up_1"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",2.0],0.0,1.0],
+      "id": "down_1"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",3.0],0.0,1.0],
+      "id": "up_2"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",4.0],0.0,1.0],
+      "id": "down_2"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",5.0],0.0,1.0],
+      "id": "up_3"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",6.0],0.0,1.0],
+      "id": "down_3"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",7.0],0.0,1.0],
+      "id": "clear"
+    },
+    {
+      "expr": "x_0",
+      "id": "first_a#31"
+    },
+    {
+      "expr": "x_1",
+      "id": "first_b#31"
+    },
+    {
+      "expr": 1.0,
+      "id": "first_up#31"
+    },
+    {
+      "expr": ["Snap","down_0"],
+      "id": "first_down#31"
+    },
+    {
+      "expr": "first_a#31",
+      "id": "first_top.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Subtract",["Power","first_a#31",2.0],2.0]],
+      "id": "first_top.y"
+    },
+    {
+      "expr": "first_a#31",
+      "id": "first_high.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Multiply","first_up#31",["Subtract",["Power","first_a#31",2.0],2.0]]],
+      "id": "first_high.y"
+    },
+    {
+      "expr": ["Add","first_top.x",["Multiply","first_down#31",["Subtract","first_b#31","first_top.x"]]],
+      "id": "first_landed.x"
+    },
+    {
+      "expr": ["Add","first_top.y",["Multiply","first_down#31",["Subtract",["Multiply","tall",0.0],"first_top.y"]]],
+      "id": "first_landed.y"
+    },
+    {
+      "expr": "x_1",
+      "id": "second_a#48"
+    },
+    {
+      "expr": "x_2",
+      "id": "second_b#48"
+    },
+    {
+      "expr": ["Snap","up_1"],
+      "id": "second_up#48"
+    },
+    {
+      "expr": ["Snap","down_1"],
+      "id": "second_down#48"
+    },
+    {
+      "expr": "second_a#48",
+      "id": "second_top.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Subtract",["Power","second_a#48",2.0],2.0]],
+      "id": "second_top.y"
+    },
+    {
+      "expr": "second_a#48",
+      "id": "second_high.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Multiply","second_up#48",["Subtract",["Power","second_a#48",2.0],2.0]]],
+      "id": "second_high.y"
+    },
+    {
+      "expr": ["Add","second_top.x",["Multiply","second_down#48",["Subtract","second_b#48","second_top.x"]]],
+      "id": "second_landed.x"
+    },
+    {
+      "expr": ["Add","second_top.y",["Multiply","second_down#48",["Subtract",["Multiply","tall",0.0],"second_top.y"]]],
+      "id": "second_landed.y"
+    },
+    {
+      "expr": "x_2",
+      "id": "third_a#65"
+    },
+    {
+      "expr": "x_3",
+      "id": "third_b#65"
+    },
+    {
+      "expr": ["Snap","up_2"],
+      "id": "third_up#65"
+    },
+    {
+      "expr": ["Snap","down_2"],
+      "id": "third_down#65"
+    },
+    {
+      "expr": "third_a#65",
+      "id": "third_top.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Subtract",["Power","third_a#65",2.0],2.0]],
+      "id": "third_top.y"
+    },
+    {
+      "expr": "third_a#65",
+      "id": "third_high.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Multiply","third_up#65",["Subtract",["Power","third_a#65",2.0],2.0]]],
+      "id": "third_high.y"
+    },
+    {
+      "expr": ["Add","third_top.x",["Multiply","third_down#65",["Subtract","third_b#65","third_top.x"]]],
+      "id": "third_landed.x"
+    },
+    {
+      "expr": ["Add","third_top.y",["Multiply","third_down#65",["Subtract",["Multiply","tall",0.0],"third_top.y"]]],
+      "id": "third_landed.y"
+    },
+    {
+      "expr": "x_3",
+      "id": "fourth_a#82"
+    },
+    {
+      "expr": "x_4",
+      "id": "fourth_b#82"
+    },
+    {
+      "expr": ["Snap","up_3"],
+      "id": "fourth_up#82"
+    },
+    {
+      "expr": ["Snap","down_3"],
+      "id": "fourth_down#82"
+    },
+    {
+      "expr": "fourth_a#82",
+      "id": "fourth_top.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Subtract",["Power","fourth_a#82",2.0],2.0]],
+      "id": "fourth_top.y"
+    },
+    {
+      "expr": "fourth_a#82",
+      "id": "fourth_high.x"
+    },
+    {
+      "expr": ["Multiply","tall",["Multiply","fourth_up#82",["Subtract",["Power","fourth_a#82",2.0],2.0]]],
+      "id": "fourth_high.y"
+    },
+    {
+      "expr": ["Add","fourth_top.x",["Multiply","fourth_down#82",["Subtract","fourth_b#82","fourth_top.x"]]],
+      "id": "fourth_landed.x"
+    },
+    {
+      "expr": ["Add","fourth_top.y",["Multiply","fourth_down#82",["Subtract",["Multiply","tall",0.0],"fourth_top.y"]]],
+      "id": "fourth_landed.y"
+    },
+    {
+      "expr": "root",
+      "id": "root_at.x"
+    },
+    {
+      "expr": ["Multiply","tall",0.0],
+      "id": "root_at.y"
+    }
+  ],
+  "doc": "newton_line",
+  "duration": 8.799999999999999,
+  "expressions": [],
+  "handles": [],
+  "marks": [
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [[0.2,["Multiply","tall",0.0]],[3.1,["Multiply","tall",0.0]]]
+      },
+      "id": "axis",
+      "tags": ["segment"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "arc": {
+          "point": ["x",["Multiply","tall",["Subtract",["Power","x",2.0],2.0]]],
+          "range": [0.2,3.1],
+          "var": "x"
+        },
+        "kind": "parametric"
+      },
+      "id": "graph",
+      "tags": ["curve"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["first_a#31",["Multiply","tall",0.0]],["first_a#31",["Multiply","tall",["Multiply","first_up#31",["Subtract",["Power","first_a#31",2.0],2.0]]]]]
+      },
+      "id": "first_rise",
+      "tags": ["segment","rise","first","rises"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["first_high.x","first_high.y"],
+        "kind": "dot"
+      },
+      "id": "first_high",
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["first_top.x","first_top.y"],["first_landed.x","first_landed.y"]]
+      },
+      "id": "first_tangent",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",0.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","tangent","first","tangents"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["first_landed.x","first_landed.y"],
+        "kind": "dot"
+      },
+      "id": "first_landed",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",0.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["second_a#48",["Multiply","tall",0.0]],["second_a#48",["Multiply","tall",["Multiply","second_up#48",["Subtract",["Power","second_a#48",2.0],2.0]]]]]
+      },
+      "id": "second_rise",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",1.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","rise","second","rises"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["second_high.x","second_high.y"],
+        "kind": "dot"
+      },
+      "id": "second_high",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",1.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["second_top.x","second_top.y"],["second_landed.x","second_landed.y"]]
+      },
+      "id": "second_tangent",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",2.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","tangent","second","tangents"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["second_landed.x","second_landed.y"],
+        "kind": "dot"
+      },
+      "id": "second_landed",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",2.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["third_a#65",["Multiply","tall",0.0]],["third_a#65",["Multiply","tall",["Multiply","third_up#65",["Subtract",["Power","third_a#65",2.0],2.0]]]]]
+      },
+      "id": "third_rise",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",3.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","rise","third","rises"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["third_high.x","third_high.y"],
+        "kind": "dot"
+      },
+      "id": "third_high",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",3.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["third_top.x","third_top.y"],["third_landed.x","third_landed.y"]]
+      },
+      "id": "third_tangent",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",4.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","tangent","third","tangents"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["third_landed.x","third_landed.y"],
+        "kind": "dot"
+      },
+      "id": "third_landed",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",4.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["fourth_a#82",["Multiply","tall",0.0]],["fourth_a#82",["Multiply","tall",["Multiply","fourth_up#82",["Subtract",["Power","fourth_a#82",2.0],2.0]]]]]
+      },
+      "id": "fourth_rise",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",5.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","rise","fourth","rises"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["fourth_high.x","fourth_high.y"],
+        "kind": "dot"
+      },
+      "id": "fourth_high",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",5.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["fourth_top.x","fourth_top.y"],["fourth_landed.x","fourth_landed.y"]]
+      },
+      "id": "fourth_tangent",
+      "life": ["Subtract",["Add",0.0,["Clamp",["Subtract","beat",6.0],0.0,1.0]],["Clamp",["Subtract","beat",7.0],0.0,1.0]],
+      "tags": ["segment","tangent","fourth","tangents"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["fourth_landed.x","fourth_landed.y"],
+        "kind": "dot"
+      },
+      "id": "fourth_landed",
+      "life": ["Add",0.0,["Clamp",["Subtract","beat",6.0],0.0,1.0]],
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["root_at.x","root_at.y"],
+        "kind": "dot"
+      },
+      "id": "root_at",
+      "tags": ["dot"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["x_0",["Multiply","tall",["Subtract",["Power","x_0",2.0],2.0]]],
+        "away": [-1.0,0.4],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$x_0$",
+        "values": []
+      },
+      "id": "start",
+      "tags": ["label"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["root",["Multiply","tall",0.0]],
+        "away": [-0.5,-1.0],
+        "kind": "label",
+        "offset": [0.0,0.0],
+        "text": "$√2$",
+        "values": []
+      },
+      "id": "root_name",
+      "tags": ["label"]
+    }
+  ],
+  "params": [
+    {
+      "id": "beat",
+      "range": [0.0,8.0]
+    }
+  ],
+  "places": [],
+  "poster": {
+    "params": [],
+    "time": 7.8
+  },
+  "systems": [],
+  "viewport": {
+    "fit": 0,
+    "pad": 0.1,
+    "x": [0.2,3.1],
+    "y": [-1.3,3.7]
+  }
+}

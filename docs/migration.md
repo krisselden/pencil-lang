@@ -87,6 +87,8 @@ below can ship when it's done.
       "All six touch" is a label in the figure, shown by its sheet, since a readout that's hidden says a dash.
 5. **`doyle-spiral-solve`.** Nothing is done and nothing is a port.
    1. `NewtonLine`, once unequal axis scales are settled one way or the other.
+      **Done 2026-12-16:** `030-newton-line`. The document draws a unit of y half as long as one of x and says so; the
+      site's is about 0.27. Which it should be is Kris's to pick, and it's one number and the sheet's height.
    2. `DigitsChart`: Newton's steps from step 4, scaling y in the document, and without hover until that's decided. What hover
       shows has to be reachable by keys.
       **Done 2026-12-16:** `029-digits-chart`. A step slider picks the bar the readout is about, in place of hover, so
@@ -235,7 +237,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `DoyleFlower` | doyle-spiral-touch | primary | Same: `028-doyle-flower` | Nothing | Done |
 | `SkewSliders` | doyle-spiral-touch | primary | Same: `027-skew-sliders` | Nothing | Done |
 | `BoundsConstruction` | doyle-spiral-touch | primary | Same: `004-bounds` | Nothing | Done |
-| `NewtonLine` | doyle-spiral-solve | aside | None | Unequal axis scales | Feature |
+| `NewtonLine` | doyle-spiral-solve | aside | Same: `030-newton-line` | Nothing | Done |
 | `NewtonDoyle` | doyle-spiral-solve | primary | Related: `lab/zoom` (not Pencil) | Newton's steps, 3D, moves between views, panel sizes | Design |
 | `DigitsChart` | doyle-spiral-solve | supporting | Same: `029-digits-chart` | Nothing | Done |
 | Hero canvas (`hero.glsl`) | home page | — | None | Field coloring, pointer as input, a page overlay | Design |

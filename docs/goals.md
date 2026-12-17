@@ -114,6 +114,16 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      - **Not built:** a number in exponent notation, for the flower's residual (issue #49), and a slider's value to more
        digits than three, which `SkewSliders`' μ wants.
      - **Not checked by Kris:** either figure against the site's, side by side.
+   - **Ported 2026-12-16: `NewtonLine` as `corpus/030-newton-line`** (issue #7). Nothing new in the language. The
+     guesses are a `sequence` with `f'(x)` for the slope, a step is a group used four times, and each is two beats: down
+     the tangent, then up to the curve. The dot at a tangent's end rides it down, where the site's appeared on landing.
+     - **The stretch is the document's:** every point is drawn through `at(x, y) = (x, tall·y)`, so the view keeps equal
+       scales and the figure says how tall a unit of y is. A tangent crosses the axis in the same place whatever `tall`
+       is, so no guess moves. It's 0.5 here and about 0.27 on the site, and **which is Kris's to pick**: at 0.5 the
+       figure is 320 × 552 and a phone's playground draws it 153 px wide, and the flatter one opens the angle between
+       the curve and its tangent.
+     - **Found:** a group used `as s0` can't have its marks named in a beat, `show s0_tangent`, so the steps are
+       `first` to `fourth`. Not looked into.
    - **Ported 2026-12-16: `DigitsChart` as `corpus/029-digits-chart`** (issue #7). Nothing new in the language. How far
      off each step is, its digits, the least any earlier step was off by and how many steps were taken are all terms of
      the one `sequence` that takes the steps, and the bars are checked against the site's loop run by hand. The last

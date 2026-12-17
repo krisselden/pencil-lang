@@ -572,6 +572,25 @@ export const DEMOS: Demo[] = [
     paused: true,
   },
   {
+    id: 'newton-line',
+    tier: 'aside',
+    number: '030',
+    title: 'Newton’s method on a line',
+    about:
+      'Newton’s method for x² − 2: from a guess, up to the curve, and down its tangent to the axis, where the next guess is. Four steps from 2.8 reach √2 to seven digits. The guesses are a `sequence` whose slope is `f\'(x)`, and each step is two beats. The curve is steep, so a unit of y is drawn half as long as one of x, which moves no guess.',
+    label:
+      'The curve y = x² − 2 crossing the x axis at √2. From a guess on the right, a tangent line runs down to the axis, and where it lands is the next guess, closer to the root each time.',
+    folder: 'corpus/030-newton-line',
+    looks: [
+      {
+        pen: 'corpus/030-newton-line/newton-line.pen',
+        sheets: [THEME, 'corpus/030-newton-line/plain.style'],
+        dark: [DARK],
+        playground: 'newton-line',
+      },
+    ],
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

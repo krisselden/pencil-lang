@@ -8097,6 +8097,95 @@ fn digits_chart_bars_are_newtons_digits_until_it_is_exact() {
     }
 }
 
+fn newton_line() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("030-newton-line/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("030-newton-line/newton-line.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn newton_line_ir_matches_golden() {
+    let figure = newton_line();
+    let actual = golden_text(&figure.scene.to_json());
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/030-newton-line/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// The guesses are Newton's for x² − 2 from 2.8, which is the old rule of averaging a guess with 2
+/// over it, and each tangent's moving end stays on the tangent line the whole way down, however
+/// tall the figure draws y.
+#[test]
+fn newton_line_follows_each_tangent_to_the_next_guess() {
+    let figure = newton_line();
+    let at = |time: f64| {
+        pencil_core::eval::frame_env(
+            &figure,
+            &pencil_core::frame::Inputs {
+                time,
+                params: Vec::new(),
+            },
+        )
+        .unwrap()
+    };
+    let held = at(7.8);
+    let get = |name: &str| held.get(name).unwrap();
+    let tall = get("tall");
+    let mut x = 2.8_f64;
+    let mut guesses = vec![x];
+    for _ in 0..4 {
+        x = (x + 2.0 / x) / 2.0;
+        guesses.push(x);
+    }
+    for (j, guess) in guesses.iter().enumerate() {
+        assert!((get(&format!("x_{j}")) - guess).abs() < 1e-14, "x_{j}");
+    }
+    // Four steps are within a millionth of √2, and each is closer than the one before.
+    assert!((guesses[4] - 2.0_f64.sqrt()).abs() < 1e-6);
+    assert!(
+        guesses
+            .windows(2)
+            .all(|w| w[1] < w[0] && w[1] > 2.0_f64.sqrt())
+    );
+    assert_eq!(get("root_at.x"), 2.0_f64.sqrt());
+
+    // Each step's beat starts 1.8 s after the last, 0.2 s in, and runs a second.
+    for (step, name) in ["first", "second", "third", "fourth"].iter().enumerate() {
+        let (a, b) = (guesses[step], guesses[step + 1]);
+        let start = 0.2 + 1.8 * step as f64;
+        for part in [0.0, 0.13, 0.5, 0.9, 1.0] {
+            let env = at(start + part);
+            let (px, py) = (
+                env.get(&format!("{name}_landed.x")).unwrap(),
+                env.get(&format!("{name}_landed.y")).unwrap() / tall,
+            );
+            // On the line through (a, f(a)) with the curve's slope there, 2a.
+            let line = (a * a - 2.0) + 2.0 * a * (px - a);
+            assert!(
+                (py - line).abs() < 1e-12,
+                "{name} at {part}: {py} and {line}"
+            );
+            // It starts on the curve and ends on the axis at the next guess.
+            if part == 0.0 {
+                assert!((px - a).abs() < 1e-12, "{name}");
+            }
+            if part == 1.0 {
+                assert!((px - b).abs() < 1e-12 && py.abs() < 1e-12, "{name}");
+            }
+        }
+        // By then the dot on the curve over the guess it left is all the way up.
+        let env = at(start);
+        let high = env.get(&format!("{name}_high.y")).unwrap() / tall;
+        assert!((high - (a * a - 2.0)).abs() < 1e-12, "{name}");
+    }
+}
+
 fn taut_string() -> pencil_core::Figure {
     let sheets = [
         square_read("theme.style"),
