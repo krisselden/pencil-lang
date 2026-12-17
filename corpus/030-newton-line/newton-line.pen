@@ -8,7 +8,7 @@ doc newton_line
 poster { time: 7.8 }
 
 fn f(x) = x² - 2
-let tall = 0.5
+let tall = 0.27
 viewport { x: 0.2..3.1, y: -2.6·tall..7.4·tall }
 
 sequence x_0 = 2.8, x_{j+1} = x_j - f(x_j) / f'(x_j) for j in 0..3

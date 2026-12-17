@@ -577,7 +577,7 @@ export const DEMOS: Demo[] = [
     number: '030',
     title: 'Newton’s method on a line',
     about:
-      'Newton’s method for x² − 2: from a guess, up to the curve, and down its tangent to the axis, where the next guess is. Four steps from 2.8 reach √2 to seven digits. The guesses are a `sequence` whose slope is `f\'(x)`, and each step is two beats. The curve is steep, so a unit of y is drawn half as long as one of x, which moves no guess.',
+      'Newton’s method for x² − 2: from a guess, up to the curve, and down its tangent to the axis, where the next guess is. Four steps from 2.8 reach √2 to seven digits. The guesses are a `sequence` whose slope is `f\'(x)`, and each step is two beats. The curve is steep, so a unit of y is drawn 0.27 as long as one of x, which moves no guess.',
     label:
       'The curve y = x² − 2 crossing the x axis at √2. From a guess on the right, a tangent line runs down to the axis, and where it lands is the next guess, closer to the root each time.',
     folder: 'corpus/030-newton-line',

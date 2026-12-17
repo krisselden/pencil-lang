@@ -119,9 +119,9 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
      the tangent, then up to the curve. The dot at a tangent's end rides it down, where the site's appeared on landing.
      - **The stretch is the document's:** every point is drawn through `at(x, y) = (x, tall·y)`, so the view keeps equal
        scales and the figure says how tall a unit of y is. A tangent crosses the axis in the same place whatever `tall`
-       is, so no guess moves. It's 0.5 here and about 0.27 on the site, and **which is Kris's to pick**: at 0.5 the
-       figure is 320 × 552 and a phone's playground draws it 153 px wide, and the flatter one opens the angle between
-       the curve and its tangent.
+       is, so no guess moves. It's 0.27, the site's, at 320 × 298. **Kris picked it on 2026-12-16** over 0.5, which was
+       320 × 552 and drawn 153 px wide in a phone's playground: the flatter one opens the angle between the curve and
+       its tangent, and the figure shows no y values for the stretch to mislead.
      - **Found:** a group used `as s0` can't have its marks named in a beat, `show s0_tangent`, so the steps are
        `first` to `fourth`. Not looked into.
    - **Ported 2026-12-16: `DigitsChart` as `corpus/029-digits-chart`** (issue #7). Nothing new in the language. How far

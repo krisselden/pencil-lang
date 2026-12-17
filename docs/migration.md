@@ -87,8 +87,8 @@ below can ship when it's done.
       "All six touch" is a label in the figure, shown by its sheet, since a readout that's hidden says a dash.
 5. **`doyle-spiral-solve`.** Nothing is done and nothing is a port.
    1. `NewtonLine`, once unequal axis scales are settled one way or the other.
-      **Done 2026-12-16:** `030-newton-line`. The document draws a unit of y half as long as one of x and says so; the
-      site's is about 0.27. Which it should be is Kris's to pick, and it's one number and the sheet's height.
+      **Done 2026-12-16:** `030-newton-line`. The document draws a unit of y 0.27 as long as one of x and says so, which is
+      the site's stretch. Kris picked it over 0.5 on seeing both.
    2. `DigitsChart`: Newton's steps from step 4, scaling y in the document, and without hover until that's decided. What hover
       shows has to be reachable by keys.
       **Done 2026-12-16:** `029-digits-chart`. A step slider picks the bar the readout is about, in place of hover, so

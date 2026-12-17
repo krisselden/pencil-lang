@@ -1,5 +1,5 @@
 // The site's look: the curve in ink, each guess and its tangent in the accent, the root green.
-style figure { width: 320px; height: 552px }
+style figure { width: 320px; height: 298px }
 
 style axis { stroke: muted; width: 1.25px }
 style graph { stroke: ink; width: 2.5px }
