@@ -299,7 +299,9 @@ export function readoutHtml(readout) {
     drawn = readout.laid.runs
       .map((r) => {
         const stretch = r.stretch !== 1 ? `;transform:scaleY(${r.stretch});transform-origin:0 ${(0.5 + 0.324) * 100}%` : '';
-        return `<span style="${run};left:${px(r.x)};top:calc(50% + ${px(r.top)});font-size:${px(r.size)};${r.math ? formula : words}${stretch}">${escape(r.text)}</span>`;
+        // An em in a run's own `left` and `top` is its own size, so a place in the line's ems is
+        // divided by it: an exponent at 0.8 is otherwise drawn 0.8 of the way to where it goes.
+        return `<span style="${run};left:${px(r.x / r.size)};top:calc(50% + ${px(r.top / r.size)});font-size:${px(r.size)};${r.math ? formula : words}${stretch}">${escape(r.text)}</span>`;
       })
       .concat(
         readout.laid.rules.map(

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { open, drawn, events, onFigure, value, figureOf } from './helpers.js';
-import { declarative, shape, valueText } from '../src/controls.js';
+import { declarative, shape, valueText, readoutHtml } from '../src/controls.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const manifest = resolve(here, '.built/controls/controls.json');
@@ -994,4 +994,21 @@ test('a slider says its value to its sheet\'s digits, and a zero without a sign'
   // A sheet's digits come before a step's.
   expect(valueText({ id: 'n', min: 0, max: 5, step: 1 }, 3)).toBe('3');
   expect(valueText({ id: 'n', min: 0, max: 5, step: 1, control: { digits: 1 } }, 3)).toBe('3.0');
+});
+
+// A run is placed in the line's ems, and an em in its own `left` and `top` is its own size.
+// This runs in Node, once.
+test('a readout\'s smaller run, an exponent, is placed in the line\'s ems and not its own', async ({}, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop-chromium', 'Node only: once is enough');
+  const html = readoutHtml({
+    id: 'about', text: 'off by $10^(-12.2)$', words: 'off by 10 to the power (−12.2)', math: true, width: 8, height: 1.4,
+    laid: { rules: [], runs: [
+      { math: false, size: 1, stretch: 1, text: 'off by ', top: -0.5, x: 0 },
+      { math: true, size: 1, stretch: 1, text: '10', top: -0.5, x: 2.5 },
+      { math: true, size: 0.8, stretch: 1, text: '−12.2', top: -0.72, x: 3.6 },
+    ] },
+  });
+  // The base is where it's laid, and the exponent 3.6 line ems along is 4.5 of its own.
+  expect(html).toContain('left:2.5em;top:calc(50% + -0.5em);font-size:1em');
+  expect(html).toContain('left:4.5em;top:calc(50% + -0.9em);font-size:0.8em');
 });
