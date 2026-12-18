@@ -615,9 +615,11 @@ each one changes the language or the frame's order, so they come before more fig
      (`src/lib/zoom.ts`, used by `NewtonDoyle`). In Pencil a sheet gives a panel's view a `transition` (`docs/language.md`, A view
      that moves): the view a frame is asked for stays what `fit` says, and a jump in it is shown as a move along the path, timed by the
      path's length, from a beat's time in a video and from the view on screen for a reader. `031-newton-zoom` is the corpus figure. It
-     draws every step all the time, which is the lab's "subject held" at its simplest: nothing appears as a move starts. It measures
-     from its root, because marks lose their places once a view far from the origin is narrower than single precision resolves, and it
-     stops at four steps, because a traced curve isn't drawn in a view 10⁻⁷ wide. `NewtonDoyle` needs both (#65). Kris named
+     draws every step all the time, which is the lab's "subject held" at its simplest: nothing appears as a move starts. Its five
+     steps end in a view about 9×10⁻⁸ wide around √2, which a shader's single precision can't resolve, so what has to hold there is
+     worked out on the CPU (#65, 2026-12-18): a dot's center reaches the shader in device pixels, and a parametric curve's sampling
+     halves a span that's far longer than the frame until it has found the part in sight. Lines and implicit curves already were.
+     What's drawn per pixel from world coordinates still isn't right that deep: a circle, an `sdf`, a fill's sides. Kris named
      auto-framing with interpolated zoom as a long struggle, and the lab ports the two figures he pointed to. In both, the
      camera's path is right, and what's wrong is what moves with it: the camera is interpolated, and the subject isn't.
      - **Slider drags (`DoyleFlower`), chosen: the view locked to the circles.** On the site, the circles change on each step while

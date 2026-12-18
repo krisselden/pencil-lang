@@ -487,6 +487,7 @@ pub fn emit(figure: &Figure) -> String {
     let mut inked_layer = 0;
     let mut region = 0;
     let mut traced = 0;
+    let mut dot = 0;
     for (i, (mark, style)) in figure
         .scene
         .marks
@@ -569,12 +570,14 @@ pub fn emit(figure: &Figure) -> String {
                 out.push_str("        let normal = measured.yz;\n");
                 out.push_str("        let self_dist = dist_px * pixel;\n");
             }
-            Form::Dot(at) => {
+            Form::Dot(_) => {
+                // Worked out on the CPU, where a narrow view far from the origin still has the
+                // digits for it.
                 out.push_str(&format!(
-                    "        let center = vec2<f32>(({} - u.view.x) / sx * u.width, (u.view.w - {}) / sy * u.height);\n",
-                    emit_expr(&at[0]),
-                    emit_expr(&at[1]),
+                    "        let center = geometry[{}].xy;\n",
+                    crate::frame::dot_slot(dot),
                 ));
+                dot += 1;
                 let radius = match &style.radius {
                     Some(r) => format!("{} / pixel", emit_expr(r)),
                     None => format!("{} * u.dpr", literal(DEFAULT_DOT_RADIUS)),

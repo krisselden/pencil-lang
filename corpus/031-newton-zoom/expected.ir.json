@@ -1,32 +1,36 @@
 {
-  "beats": ["","","",""],
+  "beats": ["","","","",""],
   "bindings": [
+    {
+      "expr": 2.8,
+      "id": "x_0"
+    },
+    {
+      "expr": ["Subtract","x_0",["Divide",["Divide",["Subtract",["Power","x_0",2.0],2.0],4.0],["Divide",["Multiply",["Multiply",2.0,"x_0"],4.0],["Power",4.0,2.0]]]],
+      "id": "x_1"
+    },
+    {
+      "expr": ["Subtract","x_1",["Divide",["Divide",["Subtract",["Power","x_1",2.0],2.0],4.0],["Divide",["Multiply",["Multiply",2.0,"x_1"],4.0],["Power",4.0,2.0]]]],
+      "id": "x_2"
+    },
+    {
+      "expr": ["Subtract","x_2",["Divide",["Divide",["Subtract",["Power","x_2",2.0],2.0],4.0],["Divide",["Multiply",["Multiply",2.0,"x_2"],4.0],["Power",4.0,2.0]]]],
+      "id": "x_3"
+    },
+    {
+      "expr": ["Subtract","x_3",["Divide",["Divide",["Subtract",["Power","x_3",2.0],2.0],4.0],["Divide",["Multiply",["Multiply",2.0,"x_3"],4.0],["Power",4.0,2.0]]]],
+      "id": "x_4"
+    },
+    {
+      "expr": ["Subtract","x_4",["Divide",["Divide",["Subtract",["Power","x_4",2.0],2.0],4.0],["Divide",["Multiply",["Multiply",2.0,"x_4"],4.0],["Power",4.0,2.0]]]],
+      "id": "x_5"
+    },
     {
       "expr": ["Sqrt",2.0],
       "id": "root"
     },
     {
-      "expr": ["Subtract",2.8,"root"],
-      "id": "u_0"
-    },
-    {
-      "expr": ["Subtract","u_0",["Divide",["Divide",["Multiply","u_0",["Add","u_0",["Multiply",2.0,"root"]]],4.0],["Divide",["Multiply",["Add",["Add","u_0",["Multiply",2.0,"root"]],"u_0"],4.0],["Power",4.0,2.0]]]],
-      "id": "u_1"
-    },
-    {
-      "expr": ["Subtract","u_1",["Divide",["Divide",["Multiply","u_1",["Add","u_1",["Multiply",2.0,"root"]]],4.0],["Divide",["Multiply",["Add",["Add","u_1",["Multiply",2.0,"root"]],"u_1"],4.0],["Power",4.0,2.0]]]],
-      "id": "u_2"
-    },
-    {
-      "expr": ["Subtract","u_2",["Divide",["Divide",["Multiply","u_2",["Add","u_2",["Multiply",2.0,"root"]]],4.0],["Divide",["Multiply",["Add",["Add","u_2",["Multiply",2.0,"root"]],"u_2"],4.0],["Power",4.0,2.0]]]],
-      "id": "u_3"
-    },
-    {
-      "expr": ["Subtract","u_3",["Divide",["Divide",["Multiply","u_3",["Add","u_3",["Multiply",2.0,"root"]]],4.0],["Divide",["Multiply",["Add",["Add","u_3",["Multiply",2.0,"root"]],"u_3"],4.0],["Power",4.0,2.0]]]],
-      "id": "u_4"
-    },
-    {
-      "expr": ["Timeline","time",0.6,2.2,3.0,4.6,5.3999999999999995,7.0,8.2,9.0],
+      "expr": ["Timeline","time",0.6,2.2,3.0,4.6,5.3999999999999995,7.0,7.8,10.0,11.2,12.0],
       "id": "beat"
     },
     {
@@ -43,6 +47,10 @@
     },
     {
       "expr": ["Clamp",["Subtract","beat",3.0],0.0,1.0],
+      "id": "four"
+    },
+    {
+      "expr": ["Clamp",["Subtract","beat",4.0],0.0,1.0],
       "id": "back"
     },
     {
@@ -54,23 +62,23 @@
       "id": "landed.y"
     },
     {
-      "expr": "u_0",
-      "id": "first_a#26"
+      "expr": "x_0",
+      "id": "first_a#29"
     },
     {
-      "expr": "u_1",
-      "id": "first_b#26"
+      "expr": "x_1",
+      "id": "first_b#29"
     },
     {
-      "expr": "first_a#26",
+      "expr": "first_a#29",
       "id": "first_high.x"
     },
     {
-      "expr": ["Divide",["Multiply","first_a#26",["Add","first_a#26",["Multiply",2.0,"root"]]],4.0],
+      "expr": ["Divide",["Subtract",["Power","first_a#29",2.0],2.0],4.0],
       "id": "first_high.y"
     },
     {
-      "expr": "first_b#26",
+      "expr": "first_b#29",
       "id": "first_next.x"
     },
     {
@@ -78,23 +86,23 @@
       "id": "first_next.y"
     },
     {
-      "expr": "u_1",
-      "id": "second_a#40"
+      "expr": "x_1",
+      "id": "second_a#43"
     },
     {
-      "expr": "u_2",
-      "id": "second_b#40"
+      "expr": "x_2",
+      "id": "second_b#43"
     },
     {
-      "expr": "second_a#40",
+      "expr": "second_a#43",
       "id": "second_high.x"
     },
     {
-      "expr": ["Divide",["Multiply","second_a#40",["Add","second_a#40",["Multiply",2.0,"root"]]],4.0],
+      "expr": ["Divide",["Subtract",["Power","second_a#43",2.0],2.0],4.0],
       "id": "second_high.y"
     },
     {
-      "expr": "second_b#40",
+      "expr": "second_b#43",
       "id": "second_next.x"
     },
     {
@@ -102,23 +110,23 @@
       "id": "second_next.y"
     },
     {
-      "expr": "u_2",
-      "id": "third_a#54"
+      "expr": "x_2",
+      "id": "third_a#57"
     },
     {
-      "expr": "u_3",
-      "id": "third_b#54"
+      "expr": "x_3",
+      "id": "third_b#57"
     },
     {
-      "expr": "third_a#54",
+      "expr": "third_a#57",
       "id": "third_high.x"
     },
     {
-      "expr": ["Divide",["Multiply","third_a#54",["Add","third_a#54",["Multiply",2.0,"root"]]],4.0],
+      "expr": ["Divide",["Subtract",["Power","third_a#57",2.0],2.0],4.0],
       "id": "third_high.y"
     },
     {
-      "expr": "third_b#54",
+      "expr": "third_b#57",
       "id": "third_next.x"
     },
     {
@@ -126,23 +134,23 @@
       "id": "third_next.y"
     },
     {
-      "expr": "u_3",
-      "id": "fourth_a#68"
+      "expr": "x_3",
+      "id": "fourth_a#71"
     },
     {
-      "expr": "u_4",
-      "id": "fourth_b#68"
+      "expr": "x_4",
+      "id": "fourth_b#71"
     },
     {
-      "expr": "fourth_a#68",
+      "expr": "fourth_a#71",
       "id": "fourth_high.x"
     },
     {
-      "expr": ["Divide",["Multiply","fourth_a#68",["Add","fourth_a#68",["Multiply",2.0,"root"]]],4.0],
+      "expr": ["Divide",["Subtract",["Power","fourth_a#71",2.0],2.0],4.0],
       "id": "fourth_high.y"
     },
     {
-      "expr": "fourth_b#68",
+      "expr": "fourth_b#71",
       "id": "fourth_next.x"
     },
     {
@@ -150,7 +158,31 @@
       "id": "fourth_next.y"
     },
     {
+      "expr": "x_4",
+      "id": "fifth_a#85"
+    },
+    {
+      "expr": "x_5",
+      "id": "fifth_b#85"
+    },
+    {
+      "expr": "fifth_a#85",
+      "id": "fifth_high.x"
+    },
+    {
+      "expr": ["Divide",["Subtract",["Power","fifth_a#85",2.0],2.0],4.0],
+      "id": "fifth_high.y"
+    },
+    {
+      "expr": "fifth_b#85",
+      "id": "fifth_next.x"
+    },
+    {
       "expr": 0.0,
+      "id": "fifth_next.y"
+    },
+    {
+      "expr": "root",
       "id": "root_at.x"
     },
     {
@@ -158,28 +190,28 @@
       "id": "root_at.y"
     },
     {
-      "expr": ["Mod",["Negate",["Floor",["Negate","beat"]]],4.0],
+      "expr": ["Mod",["Negate",["Floor",["Negate","beat"]]],5.0],
       "id": "k"
     },
     {
-      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",4.5,"k"]],["IfNonnegative",["Subtract","k",3.5],"u_4",["IfNonnegative",["Subtract","k",2.5],"u_3",["IfNonnegative",["Subtract","k",1.5],"u_2",["IfNonnegative",["Subtract","k",0.5],"u_1","u_0"]]]]],
+      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"x_5",["IfNonnegative",["Subtract","k",3.5],"x_4",["IfNonnegative",["Subtract","k",2.5],"x_3",["IfNonnegative",["Subtract","k",1.5],"x_2",["IfNonnegative",["Subtract","k",0.5],"x_1","x_0"]]]]]],
       "id": "guess.x"
     },
     {
-      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",4.5,"k"]],["IfNonnegative",["Subtract","k",3.5],"u_4",["IfNonnegative",["Subtract","k",2.5],"u_3",["IfNonnegative",["Subtract","k",1.5],"u_2",["IfNonnegative",["Subtract","k",0.5],"u_1","u_0"]]]]],
+      "expr": ["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"x_5",["IfNonnegative",["Subtract","k",3.5],"x_4",["IfNonnegative",["Subtract","k",2.5],"x_3",["IfNonnegative",["Subtract","k",1.5],"x_2",["IfNonnegative",["Subtract","k",0.5],"x_1","x_0"]]]]]],
       "id": "top.x"
     },
     {
-      "expr": ["Divide",["Multiply",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",4.5,"k"]],["IfNonnegative",["Subtract","k",3.5],"u_4",["IfNonnegative",["Subtract","k",2.5],"u_3",["IfNonnegative",["Subtract","k",1.5],"u_2",["IfNonnegative",["Subtract","k",0.5],"u_1","u_0"]]]]],["Add",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",4.5,"k"]],["IfNonnegative",["Subtract","k",3.5],"u_4",["IfNonnegative",["Subtract","k",2.5],"u_3",["IfNonnegative",["Subtract","k",1.5],"u_2",["IfNonnegative",["Subtract","k",0.5],"u_1","u_0"]]]]],["Multiply",2.0,"root"]]],4.0],
+      "expr": ["Divide",["Subtract",["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"x_5",["IfNonnegative",["Subtract","k",3.5],"x_4",["IfNonnegative",["Subtract","k",2.5],"x_3",["IfNonnegative",["Subtract","k",1.5],"x_2",["IfNonnegative",["Subtract","k",0.5],"x_1","x_0"]]]]]],2.0],2.0],4.0],
       "id": "top.y"
     },
     {
-      "expr": ["Where",["Multiply",["Subtract",["Add","k",1.0],-0.5],["Subtract",4.5,["Add","k",1.0]]],["IfNonnegative",["Subtract",["Add","k",1.0],3.5],"u_4",["IfNonnegative",["Subtract",["Add","k",1.0],2.5],"u_3",["IfNonnegative",["Subtract",["Add","k",1.0],1.5],"u_2",["IfNonnegative",["Subtract",["Add","k",1.0],0.5],"u_1","u_0"]]]]],
+      "expr": ["Where",["Multiply",["Subtract",["Add","k",1.0],-0.5],["Subtract",5.5,["Add","k",1.0]]],["IfNonnegative",["Subtract",["Add","k",1.0],4.5],"x_5",["IfNonnegative",["Subtract",["Add","k",1.0],3.5],"x_4",["IfNonnegative",["Subtract",["Add","k",1.0],2.5],"x_3",["IfNonnegative",["Subtract",["Add","k",1.0],1.5],"x_2",["IfNonnegative",["Subtract",["Add","k",1.0],0.5],"x_1","x_0"]]]]]],
       "id": "landed.x"
     }
   ],
   "doc": "newton_zoom",
-  "duration": 9.4,
+  "duration": 12.4,
   "expressions": [],
   "handles": [],
   "marks": [
@@ -188,7 +220,7 @@
       "form": {
         "closed": false,
         "kind": "polyline",
-        "points": [[-1.2,0.0],[1.8,0.0]]
+        "points": [[0.2,0.0],[3.2,0.0]]
       },
       "id": "axis",
       "tags": ["segment"]
@@ -197,9 +229,9 @@
       "beat": null,
       "form": {
         "arc": {
-          "point": ["u",["Divide",["Multiply","u",["Add","u",["Multiply",2.0,"root"]]],4.0]],
-          "range": [-1.2,1.7],
-          "var": "u"
+          "point": ["x",["Divide",["Subtract",["Power","x",2.0],2.0],4.0]],
+          "range": [0.2,3.1],
+          "var": "x"
         },
         "kind": "parametric"
       },
@@ -211,7 +243,7 @@
       "form": {
         "closed": false,
         "kind": "polyline",
-        "points": [["first_a#26",0.0],["first_high.x","first_high.y"]]
+        "points": [["first_a#29",0.0],["first_high.x","first_high.y"]]
       },
       "id": "first_rise",
       "tags": ["segment","rise","first","rises"]
@@ -249,7 +281,7 @@
       "form": {
         "closed": false,
         "kind": "polyline",
-        "points": [["second_a#40",0.0],["second_high.x","second_high.y"]]
+        "points": [["second_a#43",0.0],["second_high.x","second_high.y"]]
       },
       "id": "second_rise",
       "tags": ["segment","rise","second","rises"]
@@ -287,7 +319,7 @@
       "form": {
         "closed": false,
         "kind": "polyline",
-        "points": [["third_a#54",0.0],["third_high.x","third_high.y"]]
+        "points": [["third_a#57",0.0],["third_high.x","third_high.y"]]
       },
       "id": "third_rise",
       "tags": ["segment","rise","third","rises"]
@@ -325,7 +357,7 @@
       "form": {
         "closed": false,
         "kind": "polyline",
-        "points": [["fourth_a#68",0.0],["fourth_high.x","fourth_high.y"]]
+        "points": [["fourth_a#71",0.0],["fourth_high.x","fourth_high.y"]]
       },
       "id": "fourth_rise",
       "tags": ["segment","rise","fourth","rises"]
@@ -361,6 +393,44 @@
     {
       "beat": null,
       "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["fifth_a#85",0.0],["fifth_high.x","fifth_high.y"]]
+      },
+      "id": "fifth_rise",
+      "tags": ["segment","rise","fifth","rises"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "closed": false,
+        "kind": "polyline",
+        "points": [["fifth_high.x","fifth_high.y"],["fifth_next.x","fifth_next.y"]]
+      },
+      "id": "fifth_tangent",
+      "tags": ["segment","tangent","fifth","tangents"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["fifth_high.x","fifth_high.y"],
+        "kind": "dot"
+      },
+      "id": "fifth_high",
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
+        "at": ["fifth_next.x","fifth_next.y"],
+        "kind": "dot"
+      },
+      "id": "fifth_next",
+      "tags": ["dot","guesses"]
+    },
+    {
+      "beat": null,
+      "form": {
         "at": ["root_at.x","root_at.y"],
         "kind": "dot"
       },
@@ -372,8 +442,8 @@
       "form": {
         "kind": "label",
         "readout": true,
-        "text": "off by {}",
-        "values": [["Where",["Multiply",["Subtract","k",-0.5],["Subtract",4.5,"k"]],["IfNonnegative",["Subtract","k",3.5],"u_4",["IfNonnegative",["Subtract","k",2.5],"u_3",["IfNonnegative",["Subtract","k",1.5],"u_2",["IfNonnegative",["Subtract","k",0.5],"u_1","u_0"]]]]]]
+        "text": "$x = {}$",
+        "values": [["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"x_5",["IfNonnegative",["Subtract","k",3.5],"x_4",["IfNonnegative",["Subtract","k",2.5],"x_3",["IfNonnegative",["Subtract","k",1.5],"x_2",["IfNonnegative",["Subtract","k",0.5],"x_1","x_0"]]]]]]]
       },
       "id": "about",
       "tags": ["label","readout"]
@@ -383,12 +453,12 @@
     {
       "caption": "step",
       "id": "k",
-      "range": [0.0,3.0],
+      "range": [0.0,4.0],
       "step": 1.0
     },
     {
       "id": "beat",
-      "range": [0.0,4.0]
+      "range": [0.0,5.0]
     }
   ],
   "places": [],

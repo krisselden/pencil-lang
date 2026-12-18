@@ -30,6 +30,12 @@ pub const CELL_PX: f64 = 6.0;
 pub const FLATNESS_PX: f64 = 0.05;
 const INITIAL_INTERVALS: usize = 32;
 const MAX_DEPTH: usize = 8;
+/// A span that's still far longer than the frame, and not past one edge of it, is halved without
+/// counting toward `MAX_DEPTH`, this many times at most: in a view a ten-millionth as wide as the
+/// curve's range, the part in sight is found first and made flat after. All of a curve's spans
+/// share `FREE_HALVINGS`, so one that crosses the frame again and again can't run away.
+const FREE_DEPTH: usize = 48;
+const FREE_HALVINGS: usize = 4096;
 /// A chord still this far from flat at the deepest subdivision isn't the curve bending. The curve
 /// has gone through infinity or jumped, so the two ends aren't joined.
 const JUMP_PX: f64 = 2.0;
@@ -149,7 +155,10 @@ fn sample_within(
         t1: f64,
         p1: Option<[f64; 2]>,
         depth: usize,
+        /// How many times it was halved for being long: see `FREE_DEPTH`.
+        free: usize,
     }
+    let mut halvings = FREE_HALVINGS;
     let first = at(lo)?;
     let mut current: Vec<[f64; 2]> = first.into_iter().collect();
     let mut current_at: Vec<f64> = first.map(|_| lo).into_iter().collect();
@@ -172,6 +181,7 @@ fn sample_within(
             t1: t,
             p1: p,
             depth: 0,
+            free: 0,
         });
         previous = p;
     }
@@ -202,11 +212,13 @@ fn sample_within(
                     t1,
                     p1,
                     depth: span.depth + 1,
+                    free: span.free,
                 });
             }
             continue;
         }
         let mut jump = false;
+        let mut long = false;
         let divide = match (span.p0, span.p1, pm) {
             // Both ends exist, so this is the usual flatness test, unless the middle doesn't.
             (Some(p0), Some(p1), Some(pm)) => {
@@ -214,31 +226,43 @@ fn sample_within(
                 let stray = (m.0 - (a.0 + b.0) / 2.0).hypot(m.1 - (a.1 + b.1) / 2.0);
                 // All three past the same edge, and by more than the curve bends here.
                 let (w, h) = (width as f64, height as f64);
-                let off = frame_only
-                    && ((a.0.max(b.0).max(m.0) < -stray)
-                        || (a.1.max(b.1).max(m.1) < -stray)
-                        || (a.0.min(b.0).min(m.0) > w + stray)
-                        || (a.1.min(b.1).min(m.1) > h + stray));
-                jump = !off && stray > JUMP_PX && span.depth >= MAX_DEPTH;
-                !off && stray > flatness && span.depth < MAX_DEPTH
+                let outside = (a.0.max(b.0).max(m.0) < -stray)
+                    || (a.1.max(b.1).max(m.1) < -stray)
+                    || (a.0.min(b.0).min(m.0) > w + stray)
+                    || (a.1.min(b.1).min(m.1) > h + stray);
+                let off = frame_only && outside;
+                long = !outside
+                    && stray > flatness
+                    && span.free < FREE_DEPTH
+                    && halvings > 0
+                    && (a.0 - b.0).hypot(a.1 - b.1) > 2.0 * w.hypot(h);
+                jump = !off && !long && stray > JUMP_PX && span.depth >= MAX_DEPTH;
+                long || (!off && stray > flatness && span.depth < MAX_DEPTH)
             }
             // One end doesn't exist: close in on where the curve stops.
             _ => span.depth < EDGE_DEPTH,
         };
         if divide {
+            let (depth, free) = match long {
+                true => (span.depth, span.free + 1),
+                false => (span.depth + 1, span.free),
+            };
+            halvings -= usize::from(long);
             stack.push(Span {
                 t0: tm,
                 p0: pm,
                 t1: span.t1,
                 p1: span.p1,
-                depth: span.depth + 1,
+                depth,
+                free,
             });
             stack.push(Span {
                 t0: span.t0,
                 p0: span.p0,
                 t1: tm,
                 p1: pm,
-                depth: span.depth + 1,
+                depth,
+                free,
             });
             continue;
         }

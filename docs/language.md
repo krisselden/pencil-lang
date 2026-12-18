@@ -100,6 +100,10 @@ Each form keeps its own representation (`goals.md`).
 | Parametric | `curve c = parametric (t): (cos(t), sin(t)) for t in 0..2·π` | Sampled to a line |
 | Construction | `curve c = circle(O, A)`, `curve g = ray(O, B)` | A circle per pixel, a line or ray as a line |
 
+A parametric curve is sampled until its chords are within a twentieth of a device pixel of it, in the frame and outside
+it. In a view far narrower than its range, the part in sight is found first: a span far longer than the frame is halved
+until it isn't, and then made flat. So a curve over `0..3` still draws in a view a ten-millionth as wide.
+
 An implicit curve is traced on a grid of cells 6 device pixels across, and the line is kept within a quarter of a pixel
 of the curve both ways. Where the curve bends sharper than a cell, as at each tip of `sin(30·x) = y`, the line is bent
 onto it, and where two parts of the curve pass through one cell, the cell is split in four, down to a sixteenth of a

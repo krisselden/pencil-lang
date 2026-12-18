@@ -8331,8 +8331,8 @@ fn newton_zoom_ir_matches_golden() {
     assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
 }
 
-/// The guesses, put back from the root, are Newton's for x² − 2 from 2.8, the old rule of
-/// averaging a guess with 2 over it. While the figure holds, its view is the step's triangle with
+/// The guesses are Newton's for x² − 2 from 2.8, the old rule of averaging a guess with 2 over
+/// it. While the figure holds, its view is the step's triangle with
 /// its room around it. And the view gets from each to the next without a jump: it's where it was
 /// when a beat starts, on its way a little later, and there before the beat is over.
 #[test]
@@ -8341,39 +8341,46 @@ fn newton_zoom_moves_its_view_from_each_step_to_the_next() {
     let figure = newton_zoom();
     let (w, h) = (480, 320);
     let shown = |time: f64| window(&view_for(&figure, &Inputs::at(time), w, h).unwrap());
-    let root = 2f64.sqrt();
-    let mut x = 2.8;
+    let mut x = 2.8f64;
     // The window that holds a step's triangle with 0.3 of its size around it, at the frame's shape.
     let mut steps = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..5 {
         let next = (x + 2.0 / x) / 2.0;
-        let (a, b) = (x - root, next - root);
-        let height = a * (a + 2.0 * root) / 4.0;
+        let (a, b) = (x, next);
+        let height = (a * a - 2.0) / 4.0;
         let (wide, tall) = ((a - b) * 1.6, height * 1.6);
         let width = wide.max(tall * w as f64 / h as f64);
         steps.push([(a + b) / 2.0, height / 2.0, width]);
         x = next;
     }
     let near = |a: [f64; 3], b: [f64; 3]| {
-        ((a[0] - b[0]).hypot(a[1] - b[1]) / b[2]).max((a[2] / b[2]).ln().abs()) < 1e-9
+        ((a[0] - b[0]).hypot(a[1] - b[1]) / b[2]).max((a[2] / b[2]).ln().abs()) < 1e-6
     };
-    assert!(steps[0][2] / steps[3][2] > 2000.0, "{steps:?}");
+    assert!(steps[0][2] / steps[4][2] > 1e7, "{steps:?}");
     // Held: before the first beat, and at the end of each.
-    for (time, step) in [(0.0, 0), (0.6, 0), (2.2, 1), (4.6, 2), (7.0, 3), (8.2, 3)] {
+    for (time, step) in [
+        (0.0, 0),
+        (0.6, 0),
+        (2.2, 1),
+        (4.6, 2),
+        (7.0, 3),
+        (10.0, 4),
+        (11.2, 4),
+    ] {
         assert!(near(shown(time), steps[step]), "{time}: {:?}", shown(time));
     }
     // Each beat's move: no jump as it starts, and not there at once.
-    for (start, to) in [(0.6, 1), (3.0, 2), (5.4, 3), (8.2, 0)] {
+    for (start, to) in [(0.6, 1), (3.0, 2), (5.4, 3), (7.8, 4), (11.2, 0)] {
         // The way out leaves at full speed, so it's looked at very near its start.
         let (before, after) = (shown(start - 1e-5), shown(start + 1e-5));
         let apart = ((before[0] - after[0]).hypot(before[1] - after[1]) / before[2])
             .max((before[2] / after[2]).ln().abs());
-        assert!(apart < 1e-3, "{start}: {before:?} then {after:?}");
+        assert!(apart < 1e-2, "{start}: {before:?} then {after:?}");
         assert!(!near(shown(start + 0.25), steps[to]), "{start}");
     }
     // The way back out to the first step takes the sheet's 0.8 seconds and no longer.
-    assert!(!near(shown(8.2 + 0.7), steps[0]));
-    assert!(near(shown(8.2 + 0.8), steps[0]));
+    assert!(!near(shown(11.2 + 0.7), steps[0]));
+    assert!(near(shown(11.2 + 0.8), steps[0]));
     // A reader who holds the step gets its view from the frame: the move from what was on
     // screen is their page's.
     for (k, step) in steps.iter().enumerate() {
@@ -8386,4 +8393,103 @@ fn newton_zoom_moves_its_view_from_each_step_to_the_next() {
             *step
         ));
     }
+}
+
+/// At the last step the view is about 5×10⁻⁸ wide, around √2, where a single-precision number
+/// can't tell one side of the frame from the other. What's handed to the renderers is still where
+/// the mathematics puts it: each dot's center, the tangent's line through both of its dots, and the
+/// curve, which is traced through the frame and lies on (x² − 2) / 4 there.
+#[test]
+fn newton_zoom_keeps_its_marks_in_place_at_its_deepest() {
+    use pencil_core::frame::{Inputs, device, dot_slot, prepare, view_for};
+    use pencil_core::stroke::FLOATS_PER_SEGMENT;
+    let figure = newton_zoom();
+    let (w, h) = (960, 640);
+    let at = Inputs::at(10.5);
+    let view = view_for(&figure, &at, w, h).unwrap();
+    assert!(view.x[1] - view.x[0] < 1e-7, "{view:?}");
+    let prepared = prepare(&figure, &at, w, h, 2.0).unwrap();
+    // The guesses, worked out here by averaging.
+    let mut x = vec![2.8f64];
+    for k in 0..5 {
+        x.push((x[k] + 2.0 / x[k]) / 2.0);
+    }
+    let f = |x: f64| (x * x - 2.0) / 4.0;
+    let px = |x: f64, y: f64| device(x, y, &view, w, h);
+    let marks = &figure.scene.marks;
+    let dot = |id: &str| {
+        let k = marks
+            .iter()
+            .filter(|m| matches!(m.form, pencil_core::ir::Form::Dot(_)))
+            .position(|m| m.id == id)
+            .unwrap();
+        let slot = dot_slot(k) * 4;
+        (
+            prepared.geometry[slot] as f64,
+            prepared.geometry[slot + 1] as f64,
+        )
+    };
+    let close = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 0.05;
+    let (high, next) = (px(x[4], f(x[4])), px(x[5], 0.0));
+    assert!(
+        close(dot("fifth_high"), high),
+        "{:?} for {high:?}",
+        dot("fifth_high")
+    );
+    assert!(
+        close(dot("fifth_next"), next),
+        "{:?} for {next:?}",
+        dot("fifth_next")
+    );
+    assert!(close(dot("root_at"), px(2f64.sqrt(), 0.0)));
+    // Both are in the frame, well apart.
+    assert!((high.0 - next.0).abs() > 300.0 && high.0 < w as f64 && next.0 > 0.0);
+    let layer_of = |id: &str| {
+        marks
+            .iter()
+            .zip(&figure.styles.marks)
+            .take_while(|(mark, _)| mark.id != id)
+            .filter(|(mark, style)| style.stroke_is_line(&mark.form))
+            .count()
+    };
+    // How far a point is from the nearest of a stroke's segments, in device pixels.
+    let from = |id: &str, p: (f64, f64)| {
+        prepared.strokes[layer_of(id)]
+            .chunks(FLOATS_PER_SEGMENT)
+            .map(|s| {
+                let (ax, ay, bx, by) = (s[0] as f64, s[1] as f64, s[2] as f64, s[3] as f64);
+                let (dx, dy) = (bx - ax, by - ay);
+                let t = (((p.0 - ax) * dx + (p.1 - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                (p.0 - ax - t * dx).hypot(p.1 - ay - t * dy)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    assert!(
+        from("fifth_tangent", high) < 0.1,
+        "{}",
+        from("fifth_tangent", high)
+    );
+    assert!(
+        from("fifth_tangent", next) < 0.1,
+        "{}",
+        from("fifth_tangent", next)
+    );
+    assert!(from("fifth_rise", px(x[4], f(x[4]) / 2.0)) < 0.1);
+    // The curve, across the frame.
+    for part in [0.02, 0.25, 0.5, 0.75, 0.98] {
+        let at = view.x[0] + part * (view.x[1] - view.x[0]);
+        let off = from("graph", px(at, f(at)));
+        assert!(off < 0.1, "{part}: {off} px from the curve");
+    }
+    // The fourth step's tangent ends at this step's guess, coming from 4×10⁶ pixels away.
+    assert!(from("fourth_tangent", px(x[4], 0.0)) < 0.1);
+    let far = px(x[3], f(x[3]));
+    let toward = (far.0 - px(x[4], 0.0).0, far.1 - px(x[4], 0.0).1);
+    let along = 200.0 / toward.0.hypot(toward.1);
+    let on_it = (
+        px(x[4], 0.0).0 + toward.0 * along,
+        px(x[4], 0.0).1 + toward.1 * along,
+    );
+    let off = from("fourth_tangent", on_it);
+    assert!(off < 0.25, "{off} px off a line from far outside the frame");
 }

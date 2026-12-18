@@ -1,42 +1,42 @@
-// Newton's method closing in on a root, with the view following it. A step is a triangle: up
-// from the guess to the curve, and down the tangent to the axis, where the next guess is. Each
-// triangle is about the square of the one before in size, so the fourth is 2,700 times smaller
-// than the first, and the view goes from each triangle to the next.
+// Newton's method closing in on √2, with the view following it. A step is a triangle: up from
+// the guess to the curve, and down the tangent to the axis, where the next guess is. Each
+// triangle is about the square of the one before in size, so five steps cross seven digits of
+// zoom, and the view goes from each triangle to the next.
 //
-// The curve is (x² − 2) / 4 with x measured from its root: f(u) = ((u + √2)² − 2) / 4, where u
-// is how far a guess is from √2. Newton's guesses for √2 from 2.8 are these plus √2. Dividing
-// by 4 leaves them where they were, since a tangent crosses the axis in the same place, and
-// makes the triangles wider than they're tall.
+// The curve is f(x) = (x² − 2) / 4. Dividing by 4 leaves the guesses where they were, since a
+// tangent crosses the axis in the same place, and makes the triangles wider than they're tall.
 doc newton_zoom
 poster { time: 0 }
 
+fn f(x) = (x² - 2) / 4
+sequence x_0 = 2.8, x_{j+1} = x_j - f(x_j) / f'(x_j) for j in 0..4
 let root = sqrt(2)
-fn f(u) = u·(u + 2·root) / 4
-sequence u_0 = 2.8 - root, u_{j+1} = u_j - f(u_j) / f'(u_j) for j in 0..3
 
 // The step the figure is at. Time takes it through them, a move of the view for each, and a
 // reader can take it over.
-param k "step" = 0 in 0..3 step 1
+param k "step" = 0 in 0..4 step 1
 pause 0.6
 beat one for 1.6
 pause 0.8
 beat two for 1.6
 pause 0.8
 beat three for 1.6
+pause 0.8
+beat four for 2.2
 pause 1.2
 beat back for 0.8
 pause 0.4
-bind k = mod(ceil(beat), 4)
+bind k = mod(ceil(beat), 5)
 
 // The view is on the step's triangle. Every step is drawn the whole time, so when the step
 // changes nothing appears or goes: only the view moves.
-let guess = (u_k, 0)
-let top = (u_k, f(u_k))
-let landed = (u_{k+1}, 0)
+let guess = (x_k, 0)
+let top = (x_k, f(x_k))
+let landed = (x_{k+1}, 0)
 viewport { fit: guess top landed, pad: 0.3 }
 
-segment axis = (-1.2, 0), (1.8, 0)
-curve graph = parametric (u): (u, f(u)) for u in -1.2..1.7
+segment axis = (0.2, 0), (3.2, 0)
+curve graph = parametric (x): (x, f(x)) for x in 0.2..3.1
 
 // One guess `a` and the next, `b`.
 group step(a, b) {
@@ -47,12 +47,13 @@ group step(a, b) {
   dot high tag guesses
   dot next tag guesses
 }
-use step(u_0, u_1) as first
-use step(u_1, u_2) as second
-use step(u_2, u_3) as third
-use step(u_3, u_4) as fourth
+use step(x_0, x_1) as first
+use step(x_1, x_2) as second
+use step(x_2, x_3) as third
+use step(x_3, x_4) as fourth
+use step(x_4, x_5) as fifth
 
-let root_at = (0, 0)
+let root_at = (root, 0)
 dot root_at
 
-label about = "off by {u_k}"
+label about = "$x = {x_k}$"

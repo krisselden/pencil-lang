@@ -17,6 +17,11 @@ use crate::stroke;
 use crate::style::{Font, MarkStyle, Place, TextPart};
 use crate::terms;
 
+/// Where the `k`th dot's center is in a frame's `geometry`, counting the dots in mark order.
+pub fn dot_slot(k: usize) -> usize {
+    GEOMETRY_VEC4S - 1 - k
+}
+
 /// Sizes of the uniform arrays in `wgsl.rs`.
 pub const VALUE_VEC4S: usize = 64;
 pub const GEOMETRY_VEC4S: usize = 512;
@@ -151,6 +156,7 @@ pub struct Prepared {
     /// One per mark: whether it exists this frame.
     pub shown: Vec<bool>,
     /// A table of `start count _ _` per region, then their vertices in device pixels.
+    /// Each dot's center, in device pixels, from the end: see `dot_slot`.
     pub geometry: Vec<f32>,
     /// One segment list per line stroke, in mark order.
     pub strokes: Vec<Vec<f32>>,
@@ -1512,6 +1518,26 @@ pub fn prepare_with(
     // and measures. When there are too many to fit, they're sampled coarser, a step at a time,
     // since a fill's edge a fraction of a pixel off beats a figure that isn't drawn.
     let mut flatness = stroke::FLATNESS_PX;
+    // Each dot's center, in device pixels, worked out here: a shader's numbers hold seven digits,
+    // which a narrow view far from the origin runs out of. They share the regions' array.
+    let dots: Vec<[f32; 2]> = scene
+        .marks
+        .iter()
+        .zip(&shown)
+        .filter_map(|(mark, shown)| match &mark.form {
+            Form::Dot(at) if *shown => Some(
+                eval::real(&at[0], &env)
+                    .and_then(|x| Ok((x, eval::real(&at[1], &env)?)))
+                    .map(|(x, y)| {
+                        let (x, y) = device(x, y, view, width, height);
+                        [x as f32, y as f32]
+                    }),
+            ),
+            Form::Dot(_) => Some(Ok([0.0; 2])),
+            _ => None,
+        })
+        .collect::<Result<_, Error>>()?;
+    let room = GEOMETRY_VEC4S.saturating_sub(dots.len());
     let regions = loop {
         let mut sampled_shown = shown.clone();
         let regions = region_vertices(
@@ -1524,7 +1550,7 @@ pub fn prepare_with(
             &mut sampled_shown,
         )?;
         let total: usize = regions.iter().map(Vec::len).sum::<usize>() + regions.len();
-        if total <= GEOMETRY_VEC4S || flatness >= MAX_REGION_FLATNESS_PX {
+        if total <= room || flatness >= MAX_REGION_FLATNESS_PX {
             shown = sampled_shown;
             break regions;
         }
@@ -1584,12 +1610,18 @@ pub fn prepare_with(
     }
 
     let total: usize = regions.iter().map(Vec::len).sum::<usize>() + regions.len();
-    if total > GEOMETRY_VEC4S {
+    if total > room {
         return Err(Error::new(format!(
-            "regions need {total} vertices, and the limit is {GEOMETRY_VEC4S} for now"
+            "regions need {total} vertices, and the limit is {room} for now, with {} dots",
+            dots.len()
         )));
     }
     let mut geometry = vec![0.0f32; GEOMETRY_VEC4S * 4];
+    // Dots from the end, the first last: see `dot_slot`.
+    for (k, [x, y]) in dots.iter().enumerate() {
+        geometry[dot_slot(k) * 4] = *x;
+        geometry[dot_slot(k) * 4 + 1] = *y;
+    }
     let mut start = regions.len();
     for (k, vertices) in regions.iter().enumerate() {
         geometry[k * 4] = start as f32;

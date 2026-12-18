@@ -596,7 +596,7 @@ export const DEMOS: Demo[] = [
     number: '031',
     title: 'Newton’s method, with the view following',
     about:
-      'Newton’s method again, measured from its root, with the view on each step’s triangle. The fourth triangle is 2,700 times smaller than the first. The sheet gives the view a `transition`, so it travels from each step to the next, pulling back where that keeps more in sight, and takes as long as the way there is. Step it with the slider and the view leaves from wherever it is.',
+      'Newton’s method for √2 again, with the view on each step’s triangle. The fifth triangle is more than ten million times smaller than the first. The sheet gives the view a `transition`, so it travels from each step to the next, pulling back where that keeps more in sight, and takes as long as the way there is. Step it with the slider and the view leaves from wherever it is.',
     label:
       'A curve crossing an axis at a root. A dashed line rises from a guess to the curve, and a tangent runs from there down to the axis at the next guess. The view closes in on each step in turn.',
     folder: 'corpus/031-newton-zoom',
