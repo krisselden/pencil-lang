@@ -11,6 +11,7 @@ use pencil_core::formula;
 use pencil_core::frame::{self, Inputs};
 use pencil_core::style::Font;
 use pencil_core::terms::{Estimate, TextWidths};
+use pencil_core::zoom::{self, Flight, Window};
 use pencil_core::{Composition, Source, Sources, css, eval};
 use pencil_render::{FigurePipeline, FrameInputs};
 use wasm_bindgen::prelude::*;
@@ -89,6 +90,22 @@ pub struct Player {
     measured: RefCell<HashMap<(String, u64, bool), f64>>,
     /// The page's text size where the figure is, in CSS pixels: an `em`.
     em: Option<f64>,
+    /// Each panel's view, for one whose sheet gives it a `transition`.
+    views: Vec<PanelView>,
+    /// The params as the last frame had them, to tell a reader's change from time's.
+    drawn: Vec<(String, f64)>,
+    /// Whether the reader asked for less motion: a view then goes where it's asked at once.
+    still: bool,
+}
+
+/// A panel's view while a reader's change moves it: where the figure last asked for, the move
+/// under way, and the window that's shown in the meantime. A move a beat starts is the frame's
+/// own, worked out from the time, and isn't kept here.
+#[derive(Clone, Copy, Default)]
+struct PanelView {
+    asked: Option<Window>,
+    flight: Option<Flight>,
+    shown: Option<Window>,
 }
 
 impl Drop for Player {
@@ -324,6 +341,9 @@ impl Player {
             measure: None,
             measured: RefCell::new(HashMap::new()),
             em: None,
+            views: Vec::new(),
+            drawn: Vec::new(),
+            still: false,
         })
     }
 
@@ -433,6 +453,8 @@ impl Player {
         }
         self.figure = Some((figure.composition, figure.pipelines));
         self.params.clear();
+        self.views.clear();
+        self.drawn.clear();
         self.grabbed = None;
         Ok(())
     }
@@ -463,12 +485,12 @@ impl Player {
     /// Starts a drag if a handle is within `reach` of this device pixel, or if the panel there
     /// has a view a drag turns. Returns whether one was.
     pub fn grab(&mut self, time: f32, x: f64, y: f64, reach: f64) -> Result<bool, JsError> {
-        let inputs = self.inputs(time);
         let (Some((panel, lx, ly)), Some((composition, _))) = (self.panel_at(x, y), &self.figure)
         else {
             self.grabbed = None;
             return Ok(false);
         };
+        let inputs = self.inputs_for(panel, time);
         let [_, _, w, h] = composition.rect_px(panel, self.config.width, self.config.height);
         let handle = frame::handle_at(
             &composition.panels[panel].figure,
@@ -500,7 +522,7 @@ impl Player {
         let (Some((panel, handle)), Some((composition, _))) = (self.grabbed, &self.figure) else {
             return Ok(Vec::new());
         };
-        let inputs = self.inputs(time);
+        let inputs = self.inputs_for(panel, time);
         // A drag can leave its panel, and the inverse still answers.
         let [px, py, w, h] = composition.rect_px(panel, self.config.width, self.config.height);
         let figure = &composition.panels[panel].figure;
@@ -578,9 +600,9 @@ impl Player {
         let Some((composition, _)) = &self.figure else {
             return Ok(Vec::new());
         };
-        let inputs = self.inputs(time);
         let mut out = Vec::new();
         for (i, panel) in composition.panels.iter().enumerate() {
+            let inputs = self.inputs_for(i, time);
             let [px, py, w, h] = composition.rect_px(i, self.config.width, self.config.height);
             for place in frame::handle_places(&panel.figure, &inputs, w, h).map_err(js_error)? {
                 match place {
@@ -609,7 +631,7 @@ impl Player {
         let [_, _, w, h] = composition.rect_px(panel, self.config.width, self.config.height);
         let moved = frame::nudge_value(
             &composition.panels[panel].figure,
-            &self.inputs(time),
+            &self.inputs_for(panel, time),
             handle,
             w,
             h,
@@ -657,6 +679,69 @@ impl Player {
             time: time as f64,
             params: self.params.clone(),
         }
+    }
+
+    /// The inputs for one panel: with the window it shows, while its view is on its way.
+    fn inputs_for(&self, panel: usize, time: f32) -> Inputs {
+        let shown = self.views.get(panel).and_then(|view| view.shown);
+        frame::showing(&self.inputs(time), shown)
+    }
+
+    /// Moves each panel's view on, at this moment on the page's clock, in seconds. A reader's
+    /// change that makes a view jump starts a move from the window on screen, so one made while
+    /// a move is under way carries on from where that got to.
+    fn fly(&mut self, time: f32, now: f64) -> Result<(), pencil_core::Error> {
+        let inputs = self.inputs(time);
+        let Player {
+            figure,
+            views,
+            params,
+            drawn,
+            config,
+            still,
+            ..
+        } = self;
+        let Some((composition, _)) = figure else {
+            return Ok(());
+        };
+        let changed = params != drawn;
+        views.resize(composition.panels.len(), PanelView::default());
+        for (i, panel) in composition.panels.iter().enumerate() {
+            let view = &mut views[i];
+            let Some(transition) = &panel.figure.scene.viewport.transition else {
+                *view = PanelView::default();
+                continue;
+            };
+            let [_, _, w, h] = composition.rect_px(i, config.width, config.height);
+            let asked = frame::window(&frame::view_for(&panel.figure, &inputs, w, h)?);
+            match view.asked {
+                Some(was) if changed && !*still && zoom::differ(was, asked) => {
+                    let from = view.shown.unwrap_or(was);
+                    view.flight = Some(Flight::new(from, asked, now, transition));
+                }
+                _ => {}
+            }
+            if *still {
+                view.flight = None;
+            }
+            view.asked = Some(asked);
+            view.shown = view.flight.and_then(|flight| flight.at(now, asked));
+            if view.shown.is_none() {
+                view.flight = None;
+            }
+        }
+        drawn.clone_from(params);
+        Ok(())
+    }
+
+    /// Whether a view is on its way somewhere, so the page should draw another frame.
+    pub fn moving(&self) -> bool {
+        self.views.iter().any(|view| view.flight.is_some())
+    }
+
+    /// Whether the reader asked for less motion. A view then goes where it's asked at once.
+    pub fn set_still(&mut self, still: bool) {
+        self.still = still;
     }
 
     /// Gives the player the page's way to measure text, for laying out expressions:
@@ -808,6 +893,9 @@ impl Player {
             return Err(js_error("GPU device lost"));
         }
         let inputs = self.inputs(time);
+        self.fly(time, js_sys::Date::now() / 1000.0)
+            .map_err(js_error)?;
+        let shown: Vec<_> = self.views.iter().map(|view| view.shown).collect();
         let Some((composition, pipelines)) = &mut self.figure else {
             return Ok("[]".to_string());
         };
@@ -816,8 +904,9 @@ impl Player {
             measured: &self.measured,
         };
         let frames = composition
-            .prepare(
+            .prepare_showing(
                 &inputs,
+                &shown,
                 self.config.width,
                 self.config.height,
                 dpr as f64,

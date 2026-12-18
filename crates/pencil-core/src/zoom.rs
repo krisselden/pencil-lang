@@ -95,6 +95,79 @@ impl Path {
     }
 }
 
+/// How a view's moves are timed, as a sheet's `style panel { transition }` says: by how long the
+/// path is, so a short hop is quick and a deep zoom takes its time.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Transition {
+    /// The longest a move takes, in seconds.
+    pub longest: f64,
+    /// The longest a move to a wider view takes. Pulling back is quick: there's nothing to follow
+    /// on the way out, and a reader who asked to start again shouldn't wait for it.
+    pub out: f64,
+}
+
+/// Seconds for each unit of a path's length.
+const PACE: f64 = 0.26;
+/// The least a move takes, so a small one can still be followed.
+const SHORTEST: f64 = 0.5;
+
+impl Transition {
+    /// How long this path takes.
+    pub fn duration(&self, path: &Path) -> f64 {
+        let natural = (path.length * PACE).max(SHORTEST).min(self.longest);
+        match path.out() {
+            true => natural.min(self.out),
+            false => natural,
+        }
+    }
+}
+
+/// How far along its path a move is, a part of the way through its time. A move in starts and ends
+/// gently. A move out starts at once and settles.
+pub fn ease(out: bool, part: f64) -> f64 {
+    let t = part.clamp(0.0, 1.0);
+    match out {
+        true => 1.0 - (1.0 - t).powi(5),
+        false if t < 0.5 => 4.0 * t * t * t,
+        false => 1.0 - (-2.0 * t + 2.0).powi(3) / 2.0,
+    }
+}
+
+/// Whether two windows differ by more than rounding: a ten-thousandth of a width.
+pub fn differ(a: Window, b: Window) -> bool {
+    let w = a[2].max(b[2]);
+    (a[0] - b[0]).hypot(a[1] - b[1]) > 1e-4 * w || (a[2] / b[2]).ln().abs() > 1e-4
+}
+
+/// A move under way: where it left from, when, and how long it takes. Where it's going is asked
+/// each time, since what a view fits can go on changing while it gets there.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Flight {
+    pub from: Window,
+    /// When it left, in seconds on whichever clock asks.
+    pub start: f64,
+    pub duration: f64,
+    out: bool,
+}
+
+impl Flight {
+    pub fn new(from: Window, to: Window, start: f64, transition: &Transition) -> Flight {
+        let path = Path::new(from, to);
+        Flight {
+            from,
+            start,
+            duration: transition.duration(&path),
+            out: path.out(),
+        }
+    }
+
+    /// The window on the way to `to` at a time, or nothing once it's there.
+    pub fn at(&self, now: f64, to: Window) -> Option<Window> {
+        let part = (now - self.start) / self.duration;
+        (part < 1.0).then(|| Path::new(self.from, to).at(ease(self.out, part)))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

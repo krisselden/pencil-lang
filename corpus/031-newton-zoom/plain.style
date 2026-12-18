@@ -1,0 +1,13 @@
+// The curve in ink, the step in the accent and the root green, as `030-newton-line` has them.
+style figure { width: 480px; height: 320px }
+// The view moves to each step's triangle, taking as long as the way there is, up to 2.2 seconds,
+// and gets back out to the first in under one.
+style panel { transition: 2.2; transition_out: 0.8 }
+
+style axis { stroke: muted; width: 1.25px }
+style graph { stroke: ink; width: 2.5px }
+style .rises { stroke: muted; width: 1.25px; dash: 5px; gap: 4px }
+style .tangents { stroke: accent; width: 2px }
+style .guesses { fill: accent; radius: 3.5px }
+style root_at { fill: green; radius: 4px }
+style about { digits: 9 }

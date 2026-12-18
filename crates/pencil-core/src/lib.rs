@@ -208,6 +208,7 @@ impl Sources {
         scene.viewport.design_width = size(&styles.panels.width)?;
         scene.viewport.design_height = size(&styles.panels.height)?;
         scene.viewport.em = size(&styles.panels.em)?.unwrap_or(ir::DEFAULT_EM);
+        scene.viewport.transition = transition(&styles.panels)?;
         let conditional = presence::conditional_marks(&scene, &styles)?;
         Ok(Figure {
             scene,
@@ -223,6 +224,34 @@ impl Sources {
     pub fn compose(&self) -> Result<Composition, Error> {
         self.composed().map_err(|e| self.place(e))
     }
+}
+
+/// How a panel's view moves, from its sheet's `transition` and `transition_out`, in seconds.
+fn transition(style: &style::PanelStyle) -> Result<Option<zoom::Transition>, Error> {
+    let seconds = |e: &Option<ir::Expr>, what: &str| match e {
+        Some(e) => {
+            let seconds = compile::constant(e, what)?;
+            match seconds >= 0.0 {
+                true => Ok(Some(seconds)),
+                false => Err(Error::new(format!("{what} can't take less than no time"))),
+            }
+        }
+        None => Ok(None),
+    };
+    let out = seconds(&style.transition_out, "a view's `transition_out`")?;
+    let Some(longest) = seconds(&style.transition, "a view's `transition`")? else {
+        return match out {
+            Some(_) => Err(Error::new(
+                "`transition_out` is how long a `transition` takes to a wider view, and this sheet has no `transition`",
+            )),
+            None => Ok(None),
+        };
+    };
+    // No time is no move.
+    Ok((longest > 0.0).then_some(zoom::Transition {
+        longest,
+        out: out.unwrap_or(longest).min(longest),
+    }))
 }
 
 /// Compile a document and apply stylesheets, later sheets overriding earlier ones.
@@ -420,6 +449,7 @@ impl Sources {
             view.design_height = Some(h);
             view.pad = pad.unwrap_or(view.pad);
             view.em = em.unwrap_or(ir::DEFAULT_EM);
+            view.transition = transition(style)?;
         }
         compile::fill_outlines(
             figures
@@ -828,8 +858,25 @@ impl Composition {
         em: Option<f64>,
         widths: &dyn terms::TextWidths,
     ) -> Result<Vec<PanelFrame>, Error> {
+        self.prepare_showing(inputs, &[], width, height, dpr, em, widths)
+    }
+
+    /// `prepare`, with the window each panel shows where a host has one on its way to the
+    /// panel's own: see [`frame::SHOWN_VIEW`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn prepare_showing(
+        &self,
+        inputs: &frame::Inputs,
+        shown: &[Option<zoom::Window>],
+        width: u32,
+        height: u32,
+        dpr: f64,
+        em: Option<f64>,
+        widths: &dyn terms::TextWidths,
+    ) -> Result<Vec<PanelFrame>, Error> {
         (0..self.panels.len())
             .map(|i| {
+                let inputs = &frame::showing(inputs, shown.get(i).copied().flatten());
                 let [x, y, w, h] = self.rect_px(i, width, height);
                 let figure = &self.panels[i].figure;
                 let scale = frame::design_scale(figure, w).unwrap_or(dpr);

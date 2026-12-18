@@ -64,6 +64,7 @@ const FIGURES = [
   ['028 doyle flower', 'corpus/028-doyle-flower/doyle-flower.pen', [['doyle-flower', [THEME, 'corpus/028-doyle-flower/plain.style']]]],
   ['029 digits chart', 'corpus/029-digits-chart/digits-chart.pen', [['digits-chart', [THEME, 'corpus/029-digits-chart/plain.style']]]],
   ['030 newton line', 'corpus/030-newton-line/newton-line.pen', [['newton-line', [THEME, 'corpus/030-newton-line/plain.style']]]],
+  ['031 newton zoom', 'corpus/031-newton-zoom/newton-zoom.pen', [['newton-zoom', [THEME, 'corpus/031-newton-zoom/plain.style']]]],
   ['Explainer: limaçon', 'lab/explainer/limacon.pen', [
     ['explainer', [THEME, 'corpus/dark.style', 'lab/explainer/limacon.style', 'lab/explainer/caption.style']]]],
 ].map(([name, pen, looks]) => {

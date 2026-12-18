@@ -252,7 +252,13 @@ export class PencilFigure extends HTMLElement {
       ready: () => !!this.#player && this.isConnected,
       running: () => this.#clock.read(),
       paint: () => this.#paint(),
-      settle: (now) => this.#layer.tick(now),
+      settle: (now) => {
+        const settling = this.#layer.tick(now);
+        // A view on its way somewhere is drawn again, whether or not the clock runs.
+        if (!this.#installed || !this.#player?.moving()) return settling;
+        this.#frames.invalidate();
+        return true;
+      },
       woke: (now) => {
         this.#layer.last = now - 1000 / 60;
       },
@@ -1318,6 +1324,8 @@ export class PencilFigure extends HTMLElement {
     const dpr = window.devicePixelRatio || 1;
     this.#layer.dpr = dpr;
     try {
+      // A reader who asked for less motion gets a view where it's asked at once, as their labels are.
+      this.#player.set_still(this.#layer.still);
       this.#layer.update(JSON.parse(this.#player.draw(this.#time, dpr)));
     } catch (error) {
       if (this.#gpu.recoverable(error)) {

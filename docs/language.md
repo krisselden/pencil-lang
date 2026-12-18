@@ -175,6 +175,36 @@ range still counts whole numbers (see Collections).
 - `up: z`: which axis stands up when the view is level, `y` (with nothing said) or `z`. With `up: z` the plane is the floor
   and `z` is a height over it.
 
+#### A view that moves
+
+A `fit` view is worked out afresh for each frame, so when what it fits jumps, as when a step changes, so does the view.
+A sheet can have it travel there instead, as a CSS `transition` shows a change to a value that's still exact:
+
+```
+style panel { transition: 2.2; transition_out: 0.8 }
+```
+
+- **What the view is asked to show doesn't change:** it's still what `fit` says for the time and the params. The
+  transition is how getting there is shown, so it's a sheet's, and a figure reads the same with or without it.
+- **The way there is the path of van Wijk and Nuij,** which pulls back while it travels and closes in at the end, so the
+  most stays in sight. Between two views of one place it only zooms.
+- **It takes as long as the way is,** 0.26 seconds for each unit of the path's length (a zoom of about four times is one unit),
+  and never under half a second, so a short hop is quick and a deep zoom takes its time. `transition` is the longest it
+  takes. A move to a wider view starts at once and settles, and `transition_out` is the longest that takes: going out
+  there's nothing to follow, and a reader who asked to start again shouldn't wait.
+- **A reader's change starts a move from the view on screen,** whatever set the param: a control, a key or an action. A
+  handle's drag doesn't, since a `fit` leaves out what a handle sets. A second change while the view is on its way starts from where it has got to. A reader who asked their
+  system for less motion gets the new view at once.
+- **A beat's change starts a move at the beat's time.** A view that jumps where a beat starts or ends leaves from
+  there, so the view at any time is worked out from that time alone: seeking into a move shows what playing to it
+  shows, and a video is the same. A jump at any other time isn't looked for, and stays a jump.
+- **Marks read the view that's shown,** so what reads `view.width` follows the move, as a grid that fades with zoom does.
+- **Every change to what's fitted starts a move,** as every change to a value starts a CSS transition. A view that
+  should stay locked to something a reader drags declares no transition.
+- **It's each panel's own:** `style panel.closeup { transition: 2.2 }` moves one panel's view and leaves the others'.
+
+`031-newton-zoom` steps a `sequence` by a param and its view follows.
+
 A viewport says what part of the plane the figure shows, and not how big it's drawn. That depends on where it's drawn, so it's
 a sheet's: `style figure { width: 640px; height: 400px }` (see Styles). The same figure can be 16:9 in a video's sheet and fit a
 page's column in another's.
@@ -1121,6 +1151,8 @@ style panel.closeup { span: 2; height: 320px }
 | `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. Its `width` is its column's, and its `height` its row's, so two panels that share one and disagree are an error. A figure without panels is sized by `style figure`, and these in its sheets are an error. |
 | | `span` | How many columns the panel takes, a whole number, as CSS's `grid-column: span 2`. Defaults to 1. Its `width` is each column's, so it's that many widths wide with the gaps between them, and the columns it spans have to be one width. That departs from CSS, where a spanning item's `width` is its own box, so that `style panel { width }` holds for every panel. It starts where the panel before it ends, and a row without room for it is an error, where CSS would leave a hole. A figure without panels has no columns to span. |
 | | `pad` | How much room a `fit` leaves around what it fits, as a fraction of its size. Defaults to 0.1, and wins over the viewport's. |
+| | `transition` | In seconds, the longest the panel's view takes to get to a new window when what it shows jumps (see A view that moves). Without one, or with `transition: 0`, it's there at once, and `transition: none` takes back an earlier rule's. A time has no unit here, as a beat's length has none, where CSS writes `2.2s`. |
+| | `transition_out` | In seconds, the longest a move to a wider view takes. Defaults to the `transition`, and can't be longer. |
 | | `stroke` | The color of the panel's frame, or `none` for no frame. |
 | | `border` | In `px`, how wide the frame is. It lies inside the panel's edge, as a CSS border does, so the panel keeps its size, and it's drawn over the marks. Without a `border`, or with `border: 0`, there's no frame, and the panel still draws its paper. `border: none` takes back an earlier rule's. A frame at least half as wide as the panel fills it. |
 | | `radius` | In `px`, how round the panel's corners are. Outside them is clear, and so are the marks that run there. `radius: 0` is square, and `radius: none` takes back an earlier rule's. |

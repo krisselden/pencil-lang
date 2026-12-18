@@ -133,7 +133,7 @@ fn a_figure_without_panels_is_one_panel() {
     let err = compose(doc, &["style panel { frame: 1px }"]).unwrap_err();
     assert!(
         err.message
-            .contains("`panel` takes `pad`, `stroke`, `border` and `radius`, not `frame`"),
+            .contains("`panel` takes `pad`, `stroke`, `border`, `radius`, `transition` and `transition_out`, not `frame`"),
         "{err}"
     );
     // Its size is the figure's, and a panel's would be another figure's.
@@ -165,7 +165,7 @@ fn a_panel_rule_for_the_frame_is_checked() {
         ("style panel { border: q }", "unknown name `q`"),
         (
             "style panel { frame: 2px }",
-            "`border` and `radius`, not `frame`",
+            "`border`, `radius`, `transition` and `transition_out`, not `frame`",
         ),
     ] {
         let err = compose(&format!("param q in 0..1\n{PANELS}"), &[LAID, rule]).unwrap_err();
@@ -219,4 +219,20 @@ fn a_video_and_a_card_lay_it_on_the_paper_as_its_tone_shows_it() {
 fn a_file_holds_what_the_canvas_premultiplied_straight() {
     let straight = frame::straight(&[100, 50, 0, 128, 0, 0, 0, 0, 242, 240, 235, 255]);
     assert_eq!(straight, [199, 100, 0, 128, 0, 0, 0, 0, 242, 240, 235, 255]);
+}
+
+/// A view's `transition` is each panel's own, as its frame is.
+#[test]
+fn a_transition_is_one_panels() {
+    let one = "style panel.right { transition: 2; transition_out: 0.5 }";
+    let composition = compose(PANELS, &[LAID, one]).unwrap();
+    let timing = |k: usize| composition.panels[k].figure.scene.viewport.transition;
+    assert_eq!(timing(0), None);
+    assert_eq!(
+        timing(1),
+        Some(pencil_core::zoom::Transition {
+            longest: 2.0,
+            out: 0.5
+        })
+    );
 }

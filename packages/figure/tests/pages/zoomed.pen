@@ -1,0 +1,11 @@
+// A ring a tenth the size at each step, three along, which the view fits, and a point at the
+// origin a reader can drag, which says where the view is: its handle is wherever the origin is drawn.
+doc zoomed
+param k "step" = 0 in 0..2 step 1
+param b = 0 in -1..1
+let c = (3·k, 0)
+curve ring = circle(c, c + (10^(-k), 0))
+viewport { fit: ring, pad: 0 }
+let Q = (b, 0)
+dot Q
+handle Q sets b = pointer.x

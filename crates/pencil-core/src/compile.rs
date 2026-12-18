@@ -5489,6 +5489,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     pad: optional(pad, "a viewport's pad")
                         .map_err(&fail)?
                         .unwrap_or(0.1),
+                    transition: None,
                 };
                 fit_names = fit.clone();
                 let v = &scene.viewport;

@@ -8309,3 +8309,81 @@ fn taut_string_is_two_tangents_and_the_arc_between_them() {
         assert!(best - length < 1e-3, "{length} against {best} from {a:?}");
     }
 }
+
+fn newton_zoom() -> pencil_core::Figure {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("031-newton-zoom/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    build(&square_read("031-newton-zoom/newton-zoom.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn newton_zoom_ir_matches_golden() {
+    let figure = newton_zoom();
+    let actual = golden_text(&figure.scene.to_json());
+    let golden =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/031-newton-zoom/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// The guesses, put back from the root, are Newton's for x² − 2 from 2.8, the old rule of
+/// averaging a guess with 2 over it. While the figure holds, its view is the step's triangle with
+/// its room around it. And the view gets from each to the next without a jump: it's where it was
+/// when a beat starts, on its way a little later, and there before the beat is over.
+#[test]
+fn newton_zoom_moves_its_view_from_each_step_to_the_next() {
+    use pencil_core::frame::{Inputs, view_for, window};
+    let figure = newton_zoom();
+    let (w, h) = (480, 320);
+    let shown = |time: f64| window(&view_for(&figure, &Inputs::at(time), w, h).unwrap());
+    let root = 2f64.sqrt();
+    let mut x = 2.8;
+    // The window that holds a step's triangle with 0.3 of its size around it, at the frame's shape.
+    let mut steps = Vec::new();
+    for _ in 0..4 {
+        let next = (x + 2.0 / x) / 2.0;
+        let (a, b) = (x - root, next - root);
+        let height = a * (a + 2.0 * root) / 4.0;
+        let (wide, tall) = ((a - b) * 1.6, height * 1.6);
+        let width = wide.max(tall * w as f64 / h as f64);
+        steps.push([(a + b) / 2.0, height / 2.0, width]);
+        x = next;
+    }
+    let near = |a: [f64; 3], b: [f64; 3]| {
+        ((a[0] - b[0]).hypot(a[1] - b[1]) / b[2]).max((a[2] / b[2]).ln().abs()) < 1e-9
+    };
+    assert!(steps[0][2] / steps[3][2] > 2000.0, "{steps:?}");
+    // Held: before the first beat, and at the end of each.
+    for (time, step) in [(0.0, 0), (0.6, 0), (2.2, 1), (4.6, 2), (7.0, 3), (8.2, 3)] {
+        assert!(near(shown(time), steps[step]), "{time}: {:?}", shown(time));
+    }
+    // Each beat's move: no jump as it starts, and not there at once.
+    for (start, to) in [(0.6, 1), (3.0, 2), (5.4, 3), (8.2, 0)] {
+        // The way out leaves at full speed, so it's looked at very near its start.
+        let (before, after) = (shown(start - 1e-5), shown(start + 1e-5));
+        let apart = ((before[0] - after[0]).hypot(before[1] - after[1]) / before[2])
+            .max((before[2] / after[2]).ln().abs());
+        assert!(apart < 1e-3, "{start}: {before:?} then {after:?}");
+        assert!(!near(shown(start + 0.25), steps[to]), "{start}");
+    }
+    // The way back out to the first step takes the sheet's 0.8 seconds and no longer.
+    assert!(!near(shown(8.2 + 0.7), steps[0]));
+    assert!(near(shown(8.2 + 0.8), steps[0]));
+    // A reader who holds the step gets its view from the frame: the move from what was on
+    // screen is their page's.
+    for (k, step) in steps.iter().enumerate() {
+        let held = Inputs {
+            time: 6.0,
+            params: vec![("k".to_string(), k as f64)],
+        };
+        assert!(near(
+            window(&view_for(&figure, &held, w, h).unwrap()),
+            *step
+        ));
+    }
+}

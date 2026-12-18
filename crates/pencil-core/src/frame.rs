@@ -442,6 +442,23 @@ pub fn view_for(
             ..view.clone()
         });
     }
+    let own = own_view(figure, inputs, aspect)?;
+    let Some(transition) = &view.transition else {
+        return Ok(own);
+    };
+    match moved(figure, inputs, aspect, transition, window(&own))? {
+        Some([x, y, w]) => Ok(Viewport {
+            x: [x - w / 2.0, x + w / 2.0],
+            y: [y - w * aspect / 2.0, y + w * aspect / 2.0],
+            ..own
+        }),
+        None => Ok(own),
+    }
+}
+
+/// The window a figure asks for at a moment: its viewport's, or what that fits.
+fn own_view(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport, Error> {
+    let view = &figure.scene.viewport;
     if view.fit.is_empty() && view.fit_curves.is_empty() && view.fit_families.is_empty() {
         return Ok(equal_scales(view, aspect));
     }
@@ -457,6 +474,92 @@ pub fn view_for(
     };
     let env = eval::frame_env(figure, &held)?;
     fit_window(view, &env, aspect)
+}
+
+/// How near a beat's edge the view is asked for on each side of it, in seconds, to see whether it
+/// jumps there.
+const BESIDE: f64 = 1e-6;
+
+/// Where a view with a `transition` is on its way to `to`, if a beat made it jump and it isn't
+/// there yet. A move starts where a beat starts or ends, which is a time the figure knows, so
+/// the view at any time is worked out from that time alone, and seeking into a move shows what
+/// playing to it does. A jump anywhere else isn't looked for.
+fn moved(
+    figure: &Figure,
+    inputs: &Inputs,
+    aspect: f64,
+    transition: &crate::zoom::Transition,
+    to: crate::zoom::Window,
+) -> Result<Option<crate::zoom::Window>, Error> {
+    use crate::compile::BEAT_PARAM;
+    use crate::zoom::{Flight, differ};
+    // A reader who holds `beat` steps it, and that move is the host's, from what's on screen.
+    let scene = &figure.scene;
+    if inputs.params.iter().any(|(id, _)| id == BEAT_PARAM) {
+        return Ok(None);
+    }
+    let Some(Expr::App(head, windows)) = scene
+        .bindings
+        .iter()
+        .find(|b| b.id == BEAT_PARAM)
+        .map(|b| &b.expr)
+    else {
+        return Ok(None);
+    };
+    if head != "Timeline" {
+        return Ok(None);
+    }
+    let mut edges: Vec<f64> = windows[1..]
+        .iter()
+        .filter_map(|e| match e {
+            Expr::Num(at) if *at <= inputs.time => Some(*at),
+            _ => None,
+        })
+        .collect();
+    edges.dedup();
+    // Only as far back as a move could still be under way, one into the next.
+    let mut first = edges.len();
+    let mut later = inputs.time;
+    while first > 0 && later - edges[first - 1] < transition.longest {
+        first -= 1;
+        later = edges[first];
+    }
+    let asked = |time: f64| -> Result<crate::zoom::Window, Error> {
+        let at = Inputs {
+            time: time.max(0.0),
+            params: inputs.params.clone(),
+        };
+        Ok(window(&own_view(figure, &at, aspect)?))
+    };
+    let mut flight: Option<Flight> = None;
+    for &edge in &edges[first..] {
+        let (before, after) = (asked(edge - BESIDE)?, asked(edge + BESIDE)?);
+        if !differ(before, after) {
+            continue;
+        }
+        // From where the view is: on its way still, or where it was asked to be.
+        let from = flight.and_then(|f| f.at(edge, before)).unwrap_or(before);
+        flight = Some(Flight::new(from, after, edge, transition));
+    }
+    Ok(flight.and_then(|f| f.at(inputs.time, to)))
+}
+
+/// These inputs with a window for the frame to show in place of its own, as a host does while a
+/// view is on its way somewhere.
+pub fn showing(inputs: &Inputs, window: Option<crate::zoom::Window>) -> Inputs {
+    let mut inputs = inputs.clone();
+    if let Some(window) = window {
+        inputs
+            .params
+            .retain(|(id, _)| !SHOWN_VIEW.contains(&id.as_str()));
+        inputs.params.extend(
+            SHOWN_VIEW
+                .iter()
+                .zip(window)
+                .map(|(id, v)| (id.to_string(), v)),
+        );
+    }
+    inputs
 }
 
 /// A view as a window: its center and its width.
@@ -3130,6 +3233,149 @@ mod tests {
         assert!(own.x[1] - own.x[0] < 5.0);
         assert!(prepare(&f, &Inputs::at(0.0), 200, 100, 1.0).unwrap().shown[1]);
         assert!(!prepare(&f, &shown, 200, 100, 1.0).unwrap().shown[1]);
+    }
+
+    /// A circle a tenth the size and three along at each beat, the second starting while a move
+    /// to the first could still be under way, and a last beat back to the start.
+    const STEPPED: &str = "viewport { fit: c, pad: 0 }
+         pause 1
+         beat one for 3
+         pause 1
+         beat two for 0.25
+         beat three for 4
+         pause 2
+         beat back for 2
+         let k = mod(ceil(beat), 4)
+         curve c = circle((3·k, 0), (3·k + 10^(-k), 0))";
+    const MOVES: &str = "style panel { transition: 2; transition_out: 0.8 }";
+
+    fn stepped_window(k: f64) -> crate::zoom::Window {
+        [3.0 * k, 0.0, 2.0 * 10f64.powf(-k)]
+    }
+
+    fn near(a: crate::zoom::Window, b: crate::zoom::Window) -> bool {
+        a.iter()
+            .zip(b)
+            .all(|(a, b)| (a - b).abs() < 1e-9 * b.abs().max(1.0))
+    }
+
+    #[test]
+    fn a_view_with_a_transition_moves_from_a_beats_time() {
+        use crate::zoom::{Path, Transition, ease};
+        let plain = build(STEPPED, &[]).unwrap();
+        let moving = build(STEPPED, &[MOVES]).unwrap();
+        let at = |f: &Figure, time: f64| window(&view_for(f, &Inputs::at(time), 200, 200).unwrap());
+        // With no transition the view is where it's asked to be, at once.
+        assert!(near(at(&plain, 1.0), stepped_window(0.0)));
+        assert!(near(at(&plain, 1.001), stepped_window(1.0)));
+        // With one it leaves when the beat starts, from where it was.
+        assert!(near(at(&moving, 0.5), stepped_window(0.0)));
+        assert!(near(at(&moving, 1.0), stepped_window(0.0)));
+        let path = Path::new(stepped_window(0.0), stepped_window(1.0));
+        let timing = Transition {
+            longest: 2.0,
+            out: 0.8,
+        };
+        let takes = timing.duration(&path);
+        assert!((0.5..2.0).contains(&takes), "by its length: {takes}");
+        for part in [0.1, 0.5, 0.9] {
+            let shown = at(&moving, 1.0 + part * takes);
+            let expected = path.at(ease(false, part));
+            assert!(near(shown, expected), "{part}: {shown:?} for {expected:?}");
+        }
+        // And it's there when its time is up, and stays.
+        assert!(near(at(&moving, 1.0 + takes), stepped_window(1.0)));
+        assert!(near(at(&moving, 4.5), stepped_window(1.0)));
+    }
+
+    #[test]
+    fn a_move_that_meets_another_starts_from_where_the_view_is() {
+        use crate::zoom::{Path, Transition};
+        let moving = build(STEPPED, &[MOVES]).unwrap();
+        let at = |time: f64| window(&view_for(&moving, &Inputs::at(time), 200, 200).unwrap());
+        let timing = Transition {
+            longest: 2.0,
+            out: 0.8,
+        };
+        // The move to the second circle starts at 5 and the third's beat at 5.25, before it's
+        // there.
+        let second = timing.duration(&Path::new(stepped_window(1.0), stepped_window(2.0)));
+        assert!(second > 0.25);
+        let (before, after) = (at(5.25 - 1e-4), at(5.25 + 1e-4));
+        let apart = (before[0] - after[0]).hypot(before[1] - after[1]) / before[2];
+        assert!(
+            apart < 1e-2,
+            "no jump on the way: {before:?} then {after:?}"
+        );
+        assert!(
+            crate::zoom::differ(before, stepped_window(2.0)),
+            "not there yet"
+        );
+        // It ends at the third, and the way back out is quicker than the sheet's longest.
+        assert!(near(at(5.25 + 2.0), stepped_window(3.0)));
+        assert!(near(at(11.25), stepped_window(3.0)));
+        assert!(crate::zoom::differ(at(11.25 + 0.7), stepped_window(0.0)));
+        assert!(near(at(11.25 + 0.8), stepped_window(0.0)));
+    }
+
+    #[test]
+    fn a_reader_who_holds_the_beat_gets_the_view_asked_for() {
+        // Their move is the host's, from what's on screen, so the frame's own is where it ends.
+        let moving = build(STEPPED, &[MOVES]).unwrap();
+        let held = Inputs {
+            time: 1.2,
+            params: vec![("beat".to_string(), 1.0)],
+        };
+        let v = window(&view_for(&moving, &held, 200, 200).unwrap());
+        assert!(near(v, stepped_window(1.0)), "{v:?}");
+    }
+
+    #[test]
+    fn a_transition_is_a_time_in_seconds() {
+        let sheet = |s: &str| build(STEPPED, &[s]).map(|f| f.scene.viewport.transition);
+        let timing = |longest, out| Some(crate::zoom::Transition { longest, out });
+        assert_eq!(
+            sheet("style panel { transition: 2 }").unwrap(),
+            timing(2.0, 2.0)
+        );
+        assert_eq!(sheet(MOVES).unwrap(), timing(2.0, 0.8));
+        // A way out can't take longer than the longest.
+        assert_eq!(
+            sheet("style panel { transition: 1; transition_out: 3 }").unwrap(),
+            timing(1.0, 1.0)
+        );
+        // `none` takes back an earlier rule's, as in CSS, and no time is no move.
+        let none = "style panel { transition: none; transition_out: none }";
+        assert_eq!(
+            build(STEPPED, &[MOVES, none])
+                .unwrap()
+                .scene
+                .viewport
+                .transition,
+            None
+        );
+        assert_eq!(sheet("style panel { transition: 0 }").unwrap(), None);
+        for (rule, says) in [
+            (
+                "transition: 2px",
+                "`transition` is a time in seconds, with no unit, as a beat's length is",
+            ),
+            (
+                "transition_out: 1",
+                "`transition_out` is how long a `transition` takes to a wider view, and this sheet has no `transition`",
+            ),
+            (
+                "transition: -1",
+                "a view's `transition` can't take less than no time",
+            ),
+            (
+                "transition: time",
+                "a view's `transition` must be constant, and it uses `time`",
+            ),
+        ] {
+            let error = sheet(&format!("style panel {{ {rule} }}")).unwrap_err();
+            assert_eq!(error.message, says, "{rule}");
+        }
     }
 
     #[test]

@@ -68,8 +68,16 @@ pub const PROPERTIES: [&str; 28] = [
     "kind",
 ];
 /// What `style panel` takes: a panel's size and pad, and its frame.
-pub const PANEL_PROPERTIES: [&str; 7] = [
-    "width", "height", "span", "pad", "stroke", "border", "radius",
+pub const PANEL_PROPERTIES: [&str; 9] = [
+    "width",
+    "height",
+    "span",
+    "pad",
+    "stroke",
+    "border",
+    "radius",
+    "transition",
+    "transition_out",
 ];
 pub const COLORS: [&str; 2] = ["white", "black"];
 /// The tags that say what kind of mark something is.
@@ -400,6 +408,10 @@ pub struct PanelStyle {
     pub stroke: Option<Expr>,
     pub border: Option<Expr>,
     pub radius: Option<Expr>,
+    /// The longest the view takes to get to a new window, in seconds, and the longest it takes to
+    /// a wider one. Without a `transition` it's there at once.
+    pub transition: Option<Expr>,
+    pub transition_out: Option<Expr>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -1103,6 +1115,8 @@ pub fn resolve_keeping(
                             "pad" => &mut styled.panels.pad,
                             "border" => &mut styled.panels.border,
                             "radius" => &mut styled.panels.radius,
+                            "transition" => &mut styled.panels.transition,
+                            "transition_out" => &mut styled.panels.transition_out,
                             // The frame's color. Like the rest of a panel's, it holds for the whole
                             // figure, so it can't read a param.
                             "stroke" => {
@@ -1137,8 +1151,13 @@ pub fn resolve_keeping(
                                 )));
                             }
                         };
-                        // `border: none` and `radius: none` take back what an earlier rule set.
-                        if matches!(prop.as_str(), "border" | "radius") && is_none(value) {
+                        // `border: none` and `radius: none` take back what an earlier rule set, and
+                        // so does `transition: none`, as in CSS.
+                        if matches!(
+                            prop.as_str(),
+                            "border" | "radius" | "transition" | "transition_out"
+                        ) && is_none(value)
+                        {
                             *slot = None;
                             continue;
                         }
@@ -1148,7 +1167,14 @@ pub fn resolve_keeping(
                         if prop == "span" && has_head(value, "Pixels") {
                             return Err(at("`span` is how many columns, with no unit".into()));
                         }
-                        let unit = !matches!(prop.as_str(), "pad" | "span") && !nothing;
+                        // A time is in seconds with no unit, as a beat's length is.
+                        let time = matches!(prop.as_str(), "transition" | "transition_out");
+                        if time && has_head(value, "Pixels") {
+                            return Err(at(format!(
+                                "`{prop}` is a time in seconds, with no unit, as a beat's length is"
+                            )));
+                        }
+                        let unit = !matches!(prop.as_str(), "pad" | "span") && !nothing && !time;
                         set_layout(prop, value, unit, slot).map_err(&at)?;
                         if prop == "span" {
                             whole_columns(prop, value).map_err(&at)?;

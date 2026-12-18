@@ -611,9 +611,13 @@ each one changes the language or the frame's order, so they come before more fig
    - **Distortion spends that budget fast (Kris, 2026-11-06):** a view stretched far out of square, to fit more range, looked wrong in a way
      that took him a moment to name, and he thinks excess translation made a zoom confusing around the same time. Prefer equal scales,
      and treat a stretch as a decision.
-   - **Views (not built in Pencil, chosen in `lab/zoom`, committed on the site):** the site moves between a step's views along the van Wijk and Nuij path
-     (`src/lib/zoom.ts`, used by `NewtonDoyle`). The `beat` param can carry this: a fraction between two beats
-     is a point on the path between their two `fit` views, so a page tweens the param, and a video binds it. Kris named
+   - **Views (built 2026-12-18, chosen in `lab/zoom`, committed on the site):** the site moves between a step's views along the van Wijk and Nuij path
+     (`src/lib/zoom.ts`, used by `NewtonDoyle`). In Pencil a sheet gives a panel's view a `transition` (`docs/language.md`, A view
+     that moves): the view a frame is asked for stays what `fit` says, and a jump in it is shown as a move along the path, timed by the
+     path's length, from a beat's time in a video and from the view on screen for a reader. `031-newton-zoom` is the corpus figure. It
+     draws every step all the time, which is the lab's "subject held" at its simplest: nothing appears as a move starts. It measures
+     from its root, because marks lose their places once a view far from the origin is narrower than single precision resolves, and it
+     stops at four steps, because a traced curve isn't drawn in a view 10⁻⁷ wide. `NewtonDoyle` needs both (#65). Kris named
      auto-framing with interpolated zoom as a long struggle, and the lab ports the two figures he pointed to. In both, the
      camera's path is right, and what's wrong is what moves with it: the camera is interpolated, and the subject isn't.
      - **Slider drags (`DoyleFlower`), chosen: the view locked to the circles.** On the site, the circles change on each step while
