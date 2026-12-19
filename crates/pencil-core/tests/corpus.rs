@@ -8493,3 +8493,299 @@ fn newton_zoom_keeps_its_marks_in_place_at_its_deepest() {
     let off = from("fourth_tangent", on_it);
     assert!(off < 0.25, "{off} px off a line from far outside the frame");
 }
+
+fn newton_doyle() -> pencil_core::Composition {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("032-newton-doyle/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    pencil_core::compose(&square_read("032-newton-doyle/newton-doyle.pen"), &sheets).unwrap()
+}
+
+#[test]
+fn newton_doyle_ir_matches_golden() {
+    let composition = newton_doyle();
+    let scenes: Vec<_> = composition
+        .panels
+        .iter()
+        .map(|p| p.figure.scene.to_json())
+        .collect();
+    let actual = golden_text(&serde_json::Value::Array(scenes));
+    let golden = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/032-newton-doyle/expected.ir.json");
+    if std::env::var_os("UPDATE_GOLDENS").is_some() {
+        std::fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, std::fs::read_to_string(golden).unwrap());
+}
+
+/// The Doyle system for p = 1 and q = 3 as the site's `doyle.ts` writes it, in real numbers, and
+/// not as the figure does, through `exp` of a complex number: F and G at a skew (μ, ν).
+fn doyle_f(v: C) -> C {
+    use std::f64::consts::PI;
+    let (p, q) = (1.0, 3.0);
+    let n2 = p * p - p * q + q * q;
+    let root3 = 3f64.sqrt();
+    let k2 = |re: f64, im: f64| {
+        let x = ((p + q) * im + root3 * (q - p) * re) * PI / n2;
+        let y = -(root3 * (p - q) * im + (p + q) * re) * PI / n2;
+        let s = 1.0 / (v[0] * v[0] + 1.0);
+        let rho = (v[1] * s * x).exp();
+        let theta = v[1] * v[0] * s * x + y;
+        (rho * rho - 2.0 * rho * theta.cos() + 1.0) / (rho + 1.0).powi(2)
+    };
+    let (k1, kw, kw1) = (k2(1.0, 0.0), k2(-0.5, root3 / 2.0), k2(0.5, root3 / 2.0));
+    [kw - kw1, k1 - kw1]
+}
+
+/// Its gradients, ∇F and ∇G, by central differences, as the site takes them.
+fn doyle_grads(v: C) -> [C; 2] {
+    let h = 1e-6;
+    let (xp, xm) = (doyle_f([v[0] + h, v[1]]), doyle_f([v[0] - h, v[1]]));
+    let (yp, ym) = (doyle_f([v[0], v[1] + h]), doyle_f([v[0], v[1] - h]));
+    [
+        [(xp[0] - xm[0]) / (2.0 * h), (yp[0] - ym[0]) / (2.0 * h)],
+        [(xp[1] - xm[1]) / (2.0 * h), (yp[1] - ym[1]) / (2.0 * h)],
+    ]
+}
+
+/// A step's two ends, as the figure has them: the point it leaves and the one it lands on.
+fn doyle_ends(env: &pencil_core::eval::Env) -> [C; 2] {
+    let at = |name: &str| {
+        [
+            env.get(&format!("{name}.x")).unwrap(),
+            env.get(&format!("{name}.y")).unwrap(),
+        ]
+    };
+    [at("from"), at("to")]
+}
+
+fn doyle_step(k: f64) -> pencil_core::frame::Inputs {
+    pencil_core::frame::Inputs {
+        time: 0.0,
+        params: vec![("k".to_string(), k)],
+    }
+}
+
+/// The figure's points are Newton's for the site's system, each step solved by Cramer's rule
+/// from gradients taken another way, and they land on a point where both equations hold.
+#[test]
+fn newton_doyle_steps_are_newtons_and_land_on_the_spiral() {
+    use pencil_core::eval::frame_env;
+    let composition = newton_doyle();
+    let plane = panel(&composition, "plane");
+    let mut v = [0.0, 1.0];
+    let mut misses = Vec::new();
+    for k in 0..5 {
+        let env = frame_env(plane, &doyle_step(k as f64)).unwrap();
+        let [from, to] = doyle_ends(&env);
+        assert!(near(from, v, 1e-12), "step {k} leaves {from:?}, not {v:?}");
+        let [f, g] = doyle_f(from);
+        let [df, dg] = doyle_grads(from);
+        let det = df[0] * dg[1] - df[1] * dg[0];
+        let next = [
+            from[0] - (f * dg[1] - df[1] * g) / det,
+            from[1] - (df[0] * g - f * dg[0]) / det,
+        ];
+        // The site's differences are good to about 1e-9 of a gradient, and a step is that much
+        // of its own length off.
+        let length = (next[0] - from[0]).hypot(next[1] - from[1]);
+        assert!(
+            near(to, next, 1e-7 * length + 1e-15),
+            "step {k} lands {to:?}, not {next:?}"
+        );
+        misses.push(f.hypot(g));
+        v = to;
+    }
+    // The misses fall faster each step, from 0.17 to 2e-8 at the last point a step leaves, and
+    // the point it lands on is the spiral's as near as these numbers go.
+    assert!(misses[0] > 0.1 && misses[4] < 1e-7, "{misses:?}");
+    assert!(misses.windows(2).all(|m| m[1] < m[0] / 4.0), "{misses:?}");
+    let [f, g] = doyle_f(v);
+    assert!(f.hypot(g) < 1e-14, "{f} {g}");
+    // The answer the views are sized around is that point.
+    let env = frame_env(plane, &doyle_step(4.0)).unwrap();
+    let root = [env.get("mu").unwrap(), env.get("nu").unwrap()];
+    assert!(near(root, v, 1e-13), "{root:?} {v:?}");
+}
+
+/// What a step draws, in the plane and on each surface, is where the mathematics puts it, at
+/// the first step and at the last, which is a view some 10⁻⁹ across, and with the surfaces
+/// turned by a reader.
+#[test]
+fn newton_doyle_draws_each_step_in_place() {
+    use pencil_core::eval::frame_env;
+    use pencil_core::frame::{Inputs, device, dot_slot, prepare, view_for};
+    use pencil_core::stroke::FLOATS_PER_SEGMENT;
+    let composition = newton_doyle();
+    let layer_of = |figure: &pencil_core::Figure, id: &str| {
+        figure
+            .scene
+            .marks
+            .iter()
+            .zip(&figure.styles.marks)
+            .take_while(|(mark, _)| mark.id != id)
+            .filter(|(mark, style)| style.stroke_is_line(&mark.form))
+            .count()
+    };
+    // How far a place is from the nearest of a stroke's segments, in device pixels.
+    let off = |stroke: &[f32], p: (f64, f64)| {
+        stroke
+            .chunks(FLOATS_PER_SEGMENT)
+            .map(|s| {
+                let (ax, ay, bx, by) = (s[0] as f64, s[1] as f64, s[2] as f64, s[3] as f64);
+                let (dx, dy) = (bx - ax, by - ay);
+                let t = (((p.0 - ax) * dx + (p.1 - ay) * dy) / (dx * dx + dy * dy)).clamp(0.0, 1.0);
+                (p.0 - ax - t * dx).hypot(p.1 - ay - t * dy)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
+    let (turn, tilt) = (1.2, 0.5);
+    for k in [0, 4] {
+        let case = format!("step {k}");
+        // The plane.
+        let plane = panel(&composition, "plane");
+        let at = doyle_step(k as f64);
+        let env = frame_env(plane, &at).unwrap();
+        let [from, to] = doyle_ends(&env);
+        let root = [env.get("mu").unwrap(), env.get("nu").unwrap()];
+        let (w, h) = (1600, 840);
+        let view = view_for(plane, &at, w, h).unwrap();
+        let wide = view.x[1] - view.x[0];
+        // The view is the step and the answer, with as much again each side of them.
+        let spread = |i: usize| {
+            let all = [from[i], to[i], root[i]];
+            all.iter().cloned().fold(f64::MIN, f64::max)
+                - all.iter().cloned().fold(f64::MAX, f64::min)
+        };
+        let fitted = (3.0 * spread(0)).max(3.0 * spread(1) * w as f64 / h as f64);
+        assert!(
+            (wide / fitted - 1.0).abs() < 1e-9,
+            "{case}: {wide} for {fitted}"
+        );
+        if k == 4 {
+            assert!(wide < 1e-6, "{wide}");
+        }
+        let prepared = prepare(plane, &at, w, h, 2.0).unwrap();
+        let px = |p: C| device(p[0], p[1], &view, w, h);
+        let pixel = wide / w as f64;
+        // Each tangent plane's line goes through the next point, and along it the plane is at
+        // height 0: f + ∇f·d = 0, to a twentieth of a pixel's worth of height.
+        let [f, g] = doyle_f(from);
+        let [df, dg] = doyle_grads(from);
+        for (id, value, grad) in [("line_F", f, df), ("line_G", g, dg)] {
+            let stroke = &prepared.strokes[layer_of(plane, id)];
+            assert!(
+                off(stroke, px(to)) < 0.05,
+                "{case} {id}: {}",
+                off(stroke, px(to))
+            );
+            let steep = grad[0].hypot(grad[1]);
+            let mut checked = 0;
+            for s in stroke.chunks(FLOATS_PER_SEGMENT) {
+                for end in [[s[0], s[1]], [s[2], s[3]]] {
+                    let x = view.x[0] + end[0] as f64 / w as f64 * wide;
+                    let y = view.y[1] - end[1] as f64 / h as f64 * (view.y[1] - view.y[0]);
+                    let height = value + grad[0] * (x - from[0]) + grad[1] * (y - from[1]);
+                    // A stroke's ends are single precision, which is a few hundredths of a
+                    // pixel in a frame this size.
+                    assert!(
+                        height.abs() < 0.1 * steep * pixel + 1e-6 * steep * wide,
+                        "{case} {id}: {height} at ({x}, {y})"
+                    );
+                    checked += 1;
+                }
+            }
+            assert!(checked >= 2, "{case} {id}");
+        }
+        // Each zero curve is where its function is zero, to a quarter of a pixel, and at the
+        // last step both go through the answer.
+        for (id, which) in [("zero_F", 0), ("zero_G", 1)] {
+            let stroke = &prepared.strokes[layer_of(plane, id)];
+            assert!(stroke.len() >= FLOATS_PER_SEGMENT, "{case} {id}");
+            for s in stroke.chunks(FLOATS_PER_SEGMENT) {
+                let x = view.x[0] + s[0] as f64 / w as f64 * wide;
+                let y = view.y[1] - s[1] as f64 / h as f64 * (view.y[1] - view.y[0]);
+                let grad = doyle_grads([x, y])[which];
+                let away = doyle_f([x, y])[which].abs() / grad[0].hypot(grad[1]) / pixel;
+                assert!(away < 0.3, "{case} {id}: {away} px at ({x}, {y})");
+            }
+            if k == 4 {
+                assert!(off(stroke, px(root)) < 0.3, "{case} {id}");
+            }
+        }
+
+        // Each surface, turned.
+        for (name, which) in [("height_F", 0), ("height_G", 1)] {
+            let surface = panel(&composition, name);
+            let turned = Inputs {
+                time: 0.0,
+                params: vec![
+                    ("k".to_string(), k as f64),
+                    ("turn".to_string(), turn),
+                    ("tilt".to_string(), tilt),
+                ],
+            };
+            let env = frame_env(surface, &turned).unwrap();
+            let lift = env.get(["lift_F", "lift_G"][which]).unwrap();
+            // The scale of heights: the surface climbs 0.6 for each 1 across at the answer.
+            let steep = doyle_grads(root)[which];
+            assert!(
+                (lift * steep[0].hypot(steep[1]) - 0.6).abs() < 1e-6,
+                "{lift}"
+            );
+            let (w, h) = (800, 660);
+            let view = view_for(surface, &turned, w, h).unwrap();
+            let prepared = prepare(surface, &turned, w, h, 2.0).unwrap();
+            // Where a view with z up draws a point, as the site's `wire3d.ts` has it.
+            let px = |p: [f64; 3]| {
+                let across = p[0] * turn.cos() - p[1] * turn.sin();
+                let away = p[0] * turn.sin() + p[1] * turn.cos();
+                device(across, p[2] * tilt.cos() + away * tilt.sin(), &view, w, h)
+            };
+            let dot = |id: &str| {
+                let n = surface
+                    .scene
+                    .marks
+                    .iter()
+                    .filter(|m| matches!(m.form, pencil_core::ir::Form::Dot(_)))
+                    .position(|m| m.id == id)
+                    .unwrap_or_else(|| panic!("no dot `{id}`"));
+                let slot = dot_slot(n) * 4;
+                (
+                    prepared.geometry[slot] as f64,
+                    prepared.geometry[slot + 1] as f64,
+                )
+            };
+            let height = lift * doyle_f(from)[which];
+            for (id, place) in [
+                ("base", [from[0], from[1], 0.0]),
+                ("landing", [to[0], to[1], 0.0]),
+                ("top", [from[0], from[1], height]),
+            ] {
+                let (got, want) = (dot(id), px(place));
+                // In the frame, and where the point is.
+                assert!(
+                    want.0 > 0.0 && want.0 < w as f64 && want.1 > 0.0 && want.1 < h as f64,
+                    "{case} {name} {id}: {want:?} is out of the frame"
+                );
+                assert!(
+                    (got.0 - want.0).hypot(got.1 - want.1) < 0.05,
+                    "{case} {name} {id}: {got:?} for {want:?}"
+                );
+            }
+            // The zero curve is on the floor: at the last step it goes through the answer, and
+            // the plane's line through the next point.
+            let zero = &prepared.strokes[layer_of(surface, ["zero_F", "zero_G"][which])];
+            assert!(zero.len() >= FLOATS_PER_SEGMENT, "{case} {name}");
+            if k == 4 {
+                let miss = off(zero, px([root[0], root[1], 0.0]));
+                assert!(miss < 0.3, "{case} {name}: {miss}");
+            }
+            let line = &prepared.strokes[layer_of(surface, ["line_F", "line_G"][which])];
+            let miss = off(line, px([to[0], to[1], 0.0]));
+            assert!(miss < 0.05, "{case} {name}: {miss}");
+        }
+    }
+}

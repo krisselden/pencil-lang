@@ -1,0 +1,38 @@
+// The site's look: F in the accent and G in green, each surface and its zero curve in the strong
+// shade, and its tangent plane and that plane's line in the soft one.
+style panels { columns: 2; gap: 12px; title: 24px }
+style panel { width: 400px; height: 330px }
+style panel.plane { span: 2; height: 420px }
+// Each view moves to the step's, taking as long as the way there is, and gets back out fast.
+style panel { transition: 2.2; transition_out: 0.8 }
+
+// A level's lines come in as its cells grow past 8 px and are full at 90: they get wider from
+// nothing, so none appears all at once.
+style .grid { stroke: muted; width: 0.75px·smoothstep(log(8), log(90), log(c·self.scale)) }
+style .wires { width: 1px·smoothstep(log(16), log(60), log(c·self.scale)) }
+style wires_mu.height_F, wires_nu.height_F { stroke: accent }
+style wires_mu.height_G, wires_nu.height_G { stroke: green }
+
+style steps { stroke: muted; width: 1.5px; dash: 5px; gap: 4px }
+style zero_F { stroke: accent; width: 3.5px }
+style zero_G { stroke: green; width: 3.5px }
+style line_F { stroke: accent; width: 2.5px; opacity: 0.5 }
+style line_G { stroke: green; width: 2.5px; opacity: 0.5 }
+style step { stroke: ink; width: 3px }
+style from { fill: paper_color; stroke: ink; width: 1.5px; radius: 4.5px }
+style to { fill: ink; radius: 4.5px }
+
+style .planes { width: 1.5px; fill_opacity: 0.16; opacity: 0.5 }
+style tangent.height_F { stroke: accent; fill: accent }
+style tangent.height_G { stroke: green; fill: green }
+style .sheets { width: 0.75px; opacity: 0.4 }
+style sheet.height_F { stroke: accent }
+style sheet.height_G { stroke: green }
+style rise { stroke: ink; width: 2px }
+style base { fill: paper_color; stroke: ink; width: 1.5px; radius: 4.5px }
+style landing { fill: ink; radius: 4.5px }
+style top.height_F { fill: accent; radius: 4.5px }
+style top.height_G { fill: green; radius: 4.5px }
+
+style spot { digits: 10 }
+style miss { digits: 1 }

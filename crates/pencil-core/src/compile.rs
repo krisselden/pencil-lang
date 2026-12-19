@@ -2402,8 +2402,26 @@ fn field_form(
     exact: bool,
 ) -> Result<Form, Error> {
     let mut locals = Locals::new();
-    for v in vars {
-        locals.insert(v.clone(), Val::Scalar(Expr::sym(v)));
+    let turn = lowerer.turn;
+    if !exact && (turn.up_z || turn.yaw || turn.pitch) {
+        // An implicit curve is in the plane z = 0, and a turned view draws that plane's point
+        // (x, y) at M·(x, y), where M's columns are where it draws (1, 0, 0) and (0, 1, 0). The
+        // curve is traced where it's drawn, so its field reads the plane's point under each
+        // place on the page, M⁻¹·(X, Y), and its gradient is the page's. Seen edge on, M has no
+        // inverse, the field has no value, and nothing is drawn.
+        let (zero, one) = (num(0.0), num(1.0));
+        let [ax, ay] = projected(&one, &zero, &zero, turn);
+        let [bx, by] = projected(&zero, &one, &zero, turn);
+        let det = sub(mul(ax.clone(), by.clone()), mul(bx.clone(), ay.clone()));
+        let (px, py) = (Expr::sym(&vars[0]), Expr::sym(&vars[1]));
+        let x = div(sub(mul(by, px.clone()), mul(bx, py.clone())), det.clone());
+        let y = div(sub(mul(ax, py), mul(ay, px)), det);
+        locals.insert(vars[0].clone(), Val::Scalar(x));
+        locals.insert(vars[1].clone(), Val::Scalar(y));
+    } else {
+        for v in vars {
+            locals.insert(v.clone(), Val::Scalar(Expr::sym(v)));
+        }
     }
     let field = lowerer.scalar(field, &locals)?;
     // A field is evaluated per pixel, but whether a value exists is decided once per frame.
@@ -5552,6 +5570,11 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 Expr::sym(format!("{name}.r")),
             ],
             Some(Val::Point(x, y)) => [x, y, num(0.0)],
+            // A point in space, where the view draws it.
+            Some(Val::Point3(x, y, z)) => {
+                let [x, y] = projected(&x, &y, &z, lowerer.turn);
+                [x, y, num(0.0)]
+            }
             _ => {
                 return Err(Error::new(format!(
                     "`fit: {name}` needs a point, circle or parametric curve named `{name}`"

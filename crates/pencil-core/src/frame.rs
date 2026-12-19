@@ -431,8 +431,28 @@ pub fn polygon_distance(geometry: &[f32], region: usize, px: f64, py: f64) -> (f
 
 /// The world window for a frame. A `fit` viewport bounds its marks at the values they'd
 /// have with no handle dragged, so dragging a point doesn't rescale the figure under the
-/// pointer, while other params, such as a slider's, still can.
+/// pointer, while other params, such as a slider's, still can. A reader's turn of the view
+/// moves the window with the middle of what it fits, and leaves its size.
 pub fn view_for(
+    figure: &Figure,
+    inputs: &Inputs,
+    width: u32,
+    height: u32,
+) -> Result<Viewport, Error> {
+    let aspect = height as f64 / width as f64;
+    let view = unturned(figure, inputs, width, height)?;
+    let [dx, dy] = turned_by(figure, inputs, aspect)?;
+    Ok(Viewport {
+        x: [view.x[0] + dx, view.x[1] + dx],
+        y: [view.y[0] + dy, view.y[1] + dy],
+        ..view
+    })
+}
+
+/// The window a frame shows before a reader's turn of the view moves it: what's asked for, or
+/// where a move has got to. A host that shows a view on its way gives and takes this one, so a
+/// turn neither starts a move nor is lost during one.
+pub fn unturned(
     figure: &Figure,
     inputs: &Inputs,
     width: u32,
@@ -462,23 +482,54 @@ pub fn view_for(
     }
 }
 
-/// The window a figure asks for at a moment: its viewport's, or what that fits.
-fn own_view(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport, Error> {
-    let view = &figure.scene.viewport;
-    if view.fit.is_empty() && view.fit_curves.is_empty() && view.fit_families.is_empty() {
-        return Ok(equal_scales(view, aspect));
-    }
+/// Whether a view fits anything.
+fn fits(view: &Viewport) -> bool {
+    !(view.fit.is_empty() && view.fit_curves.is_empty() && view.fit_families.is_empty())
+}
+
+/// These inputs without the params a handle has taken over, or only those a mark's handle has.
+fn unheld(figure: &Figure, inputs: &Inputs, keep_turn: bool) -> Inputs {
     let handles = &figure.scene.handles;
-    let held = Inputs {
+    Inputs {
         time: inputs.time,
         params: inputs
             .params
             .iter()
-            .filter(|(id, _)| !handles.iter().any(|h| h.sets(id)))
+            .filter(|(id, _)| !handles.iter().any(|h| h.sets(id) && !(keep_turn && h.view)))
             .cloned()
             .collect(),
+    }
+}
+
+/// How far a reader's turn of the view has carried the middle of what a `fit` view fits, across
+/// and up the page. A fitted view is sized as if nothing were dragged, and a view turns about
+/// the origin, which what's fitted can be far from: without this a turn would swing the figure
+/// out of its frame. With it the figure turns about its own middle.
+fn turned_by(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<[f64; 2], Error> {
+    let view = &figure.scene.viewport;
+    if !fits(view) || !figure.scene.handles.iter().any(|h| h.view) {
+        return Ok([0.0, 0.0]);
+    }
+    let (level, turned) = (unheld(figure, inputs, false), unheld(figure, inputs, true));
+    if level.params == turned.params {
+        return Ok([0.0, 0.0]);
+    }
+    let middle = |inputs: &Inputs| -> Result<[f64; 2], Error> {
+        let env = eval::frame_env(figure, inputs)?;
+        let [x, y, _] = window(&fit_window(view, &env, aspect)?);
+        Ok([x, y])
     };
-    let env = eval::frame_env(figure, &held)?;
+    let (was, is) = (middle(&level)?, middle(&turned)?);
+    Ok([is[0] - was[0], is[1] - was[1]])
+}
+
+/// The window a figure asks for at a moment: its viewport's, or what that fits.
+fn own_view(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport, Error> {
+    let view = &figure.scene.viewport;
+    if !fits(view) {
+        return Ok(equal_scales(view, aspect));
+    }
+    let env = eval::frame_env(figure, &unheld(figure, inputs, false))?;
     fit_window(view, &env, aspect)
 }
 
@@ -2538,6 +2589,119 @@ mod tests {
 
     fn value(values: &[(String, f64)], name: &str) -> f64 {
         values.iter().find(|(n, _)| n == name).unwrap().1
+    }
+
+    /// Where a view with z up draws a point, as the site's `wire3d.ts` does it.
+    fn wire3d(p: [f64; 3], yaw: f64, pitch: f64) -> (f64, f64) {
+        let across = p[0] * yaw.cos() - p[1] * yaw.sin();
+        let away = p[0] * yaw.sin() + p[1] * yaw.cos();
+        (across, p[2] * pitch.cos() + away * pitch.sin())
+    }
+
+    #[test]
+    fn an_implicit_curve_is_on_the_floor_of_a_turned_view() {
+        // The circle of radius 2 about (1, 0.5) in the plane, seen from a turned and tilted
+        // view: its field is zero where the view draws each of its points, and not beside them.
+        let f = build(
+            "viewport { x: -4..4, y: -3..3, up: z, yaw: turn, pitch: tilt }
+             param turn = 0.7 in -π..π
+             param tilt = 0.5 in 0.1..1.45
+             curve round = implicit (x, y): (x - 1)² + (y - 0.5)² = 4",
+            &[],
+        )
+        .unwrap();
+        let crate::ir::Form::Field {
+            vars, field, grad, ..
+        } = &f.scene.marks[0].form
+        else {
+            panic!("a field");
+        };
+        for (turn, tilt) in [(0.7, 0.5), (-2.1, 1.2), (0.0, 1.45)] {
+            let inputs = held(&[("turn", turn), ("tilt", tilt)]);
+            let mut env = eval::frame_env(&f, &inputs).unwrap();
+            let mut at = |p: [f64; 3], across: f64| {
+                let (x, y) = wire3d(p, turn, tilt);
+                env.set(&vars[0], x + across);
+                env.set(&vars[1], y);
+                (
+                    eval::real(field, &env).unwrap(),
+                    eval::real(&grad[0], &env).unwrap(),
+                )
+            };
+            for k in 0..12 {
+                let a = k as f64 * 0.5;
+                let p = [1.0 + 2.0 * a.cos(), 0.5 + 2.0 * a.sin(), 0.0];
+                let (on, slope) = at(p, 0.0);
+                assert!(on.abs() < 1e-12, "{turn} {tilt} {a}: {on}");
+                // The gradient is the page's: a step across the page changes the field by it.
+                let h = 1e-6;
+                let (beside, _) = at(p, h);
+                assert!(
+                    (beside / h - slope).abs() < 1e-4 * (1.0 + slope.abs()),
+                    "{beside} {slope}"
+                );
+                let (inside, _) = at([1.0 + 1.5 * a.cos(), 0.5 + 1.5 * a.sin(), 0.0], 0.0);
+                assert!(inside < -1.0, "{inside}");
+            }
+        }
+        // A view that isn't turned keeps the field as it's written.
+        let flat = build("curve round = implicit (x, y): x² + y² = 4", &[]).unwrap();
+        let crate::ir::Form::Field { field, .. } = &flat.scene.marks[0].form else {
+            panic!("a field");
+        };
+        assert!(!format!("{field:?}").contains("view."));
+    }
+
+    /// A view that fits points in space far from the origin, and that a reader turns.
+    const FAR: &str = "viewport { fit: A B C, pad: 0.5, up: z, yaw: turn, pitch: tilt }
+        param turn = -0.5 in -π..π
+        param tilt = 0.9 in 0.1..1.45
+        param s = 1 in 0..2
+        let A = (40, 30, 0)
+        let B = (40 + s, 30, 0)
+        let C = (40, 30 + s, s / 2)
+        dot A, B, C
+        handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch";
+
+    #[test]
+    fn a_fitted_view_turns_about_what_it_fits() {
+        let f = build(FAR, &[]).unwrap();
+        let points = |s: f64| {
+            [
+                [40.0, 30.0, 0.0],
+                [40.0 + s, 30.0, 0.0],
+                [40.0, 30.0 + s, s / 2.0],
+            ]
+        };
+        let holds = |view: &Viewport, turn: f64, tilt: f64, s: f64| {
+            points(s).iter().all(|p| {
+                let (x, y) = wire3d(*p, turn, tilt);
+                view.x[0] < x && x < view.x[1] && view.y[0] < y && y < view.y[1]
+            })
+        };
+        // A fit takes points in space, where the view draws them.
+        let own = view_for(&f, &Inputs::at(0.0), 400, 300).unwrap();
+        assert!(holds(&own, -0.5, 0.9, 1.0));
+        assert!(own.x[1] - own.x[0] < 4.0, "{:?}", own.x);
+        // Turned by a reader, the points are 50 from the origin and would swing far out of a
+        // window 3 wide. They stay in it, and it keeps its size.
+        for (turn, tilt) in [(1.2, 0.5), (3.0, 1.4), (-2.0, 0.2)] {
+            let inputs = held(&[("turn", turn), ("tilt", tilt)]);
+            let view = view_for(&f, &inputs, 400, 300).unwrap();
+            assert!(holds(&view, turn, tilt, 1.0), "{turn} {tilt}: {view:?}");
+            assert!((view.x[1] - view.x[0] - (own.x[1] - own.x[0])).abs() < 1e-12);
+            // What a host flies between is the window before the turn, so a turn isn't a move.
+            let before = unturned(&f, &inputs, 400, 300).unwrap();
+            assert_eq!(before.x, own.x);
+            assert_eq!(before.y, own.y);
+            // A window a host shows in place of the frame's own is turned with it too.
+            let shown = showing(&inputs, Some(window(&own)));
+            assert_eq!(view_for(&f, &shown, 400, 300).unwrap().x, view.x);
+        }
+        // A slider's change still refits it.
+        let wider = view_for(&f, &held(&[("s", 2.0), ("turn", 1.2)]), 400, 300).unwrap();
+        assert!(holds(&wider, 1.2, 0.9, 2.0));
+        assert!(wider.x[1] - wider.x[0] > own.x[1] - own.x[0]);
     }
 
     #[test]

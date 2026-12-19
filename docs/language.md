@@ -171,7 +171,8 @@ range still counts whole numbers (see Collections).
 - `x`, `y`: a fixed world window, as `-2..2` or `0 ± 2`. It always has one scale for both axes, so at a different shape it shows more, rather than stretching.
   Its bounds are constants (see Constants), so they can't read `time` or a param. To follow something that moves, `fit` it.
 - `fit: a b c`: bounds these points and circles each frame instead of a fixed window, ignoring
-  any param a handle has taken over, so a drag doesn't rescale the figure under the pointer.
+  any param a handle has taken over, so a drag doesn't rescale the figure under the pointer. A point in space is
+  bounded where the view draws it.
 - `pad: 0.04`: extra space around a `fit`, as a fraction of its size. A constant (see Constants).
 - `yaw: 0.45·roll`: how far the view is turned about its vertical axis, for points in space (see Points in space). It can
   read params and `time`, so a view can turn as a figure plays.
@@ -860,6 +861,12 @@ with distance.
 - **The view turns about the origin,** so a figure puts its middle there. `corpus/024-level-curve` draws a patch around
   1 at `(w.x - 1, w.y, …)`. The window, `x` and `y`, is across and up the page, in the same units, and has to hold the
   figure however it's turned.
+- **A `fit` view a reader turns stays on what it fits.** It keeps the size it has with nothing dragged, and moves with the
+  middle of what it fits as the view turns, so the figure turns about itself wherever it is. `corpus/032-newton-doyle`
+  fits a step of Newton's method around a point that's nowhere near the origin, in a view under a millionth across.
+- **An implicit curve is in the plane z = 0.** A turned view draws it there: on the floor, with `up: z`. It's traced
+  where it's drawn, so it's as close to the curve in pixels as in any view, and a view that sees the plane edge on
+  doesn't draw it. An `sdf` is a distance on the page, and isn't turned.
 - **`handle view` lets a reader turn it.** `handle view sets turn = pointer.yaw, tilt = pointer.pitch` makes the whole
   panel a handle: a drag that doesn't start on a mark's handle turns the view, and sets the params the viewport's `yaw` and
   `pitch` read. `pointer.yaw` and `pointer.pitch` are the turn the drag asks for: what the view had when the drag took
@@ -886,7 +893,7 @@ with distance.
 - **Nothing is hidden behind anything.** Marks are drawn in the order they're written, as in the plane. Where strokes of one
   curve or one collection overlap, the one with more ink shows, so a faded far side never dims a near side that crosses it.
 
-`corpus/013-tube` and `corpus/024-level-curve` are the examples. The second draws its surface twice, before a plane
+`corpus/013-tube`, `corpus/024-level-curve` and `corpus/032-newton-doyle` are the examples. The second draws its surface twice, before a plane
 and after it, with `opacity` reading `self.z`, so the plane covers what's below it and not what's above. Not built:
 `self.z` on segments, polygons and single dots, a color that follows depth, drawing by depth, and a view with
 perspective.

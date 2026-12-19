@@ -610,6 +610,25 @@ export const DEMOS: Demo[] = [
     ],
   },
   {
+    id: 'newton-doyle',
+    tier: 'aside',
+    number: '032',
+    title: 'Newton’s method on two equations',
+    about:
+      'The two equations that make a Doyle spiral’s circles touch, solved for the skew (μ, ν) by Newton’s method from the plain grid. Above is the plane of (μ, ν), with the curve where each equation holds. Below are the two equations as surfaces over that plane, each with its tangent plane at the step’s point. Each tangent plane meets height 0 in a line, and the two lines cross at the next point. Every view closes in on what’s left of the step, to under a millionth across, and the surfaces flatten into their planes. Drag either surface to turn both.',
+    label:
+      'Three panels. In the first, two curves cross, and from a point two straight lines cross at the next point, joined to it by an arrow. In the other two, a surface drawn as a mesh over a floor, with a flat patch touching it above the point.',
+    folder: 'corpus/032-newton-doyle',
+    looks: [
+      {
+        pen: 'corpus/032-newton-doyle/newton-doyle.pen',
+        sheets: [THEME, 'corpus/032-newton-doyle/plain.style'],
+        dark: [DARK],
+        playground: 'newton-doyle',
+      },
+    ],
+  },
+  {
     id: 'explainer',
     tier: 'primary',
     number: 'Lab',

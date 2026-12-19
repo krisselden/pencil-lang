@@ -124,6 +124,24 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        its tangent, and the figure shows no y values for the stretch to mislead.
      - **Found:** a group used `as s0` can't have its marks named in a beat, `show s0_tangent`, so the steps are
        `first` to `fourth`. Not looked into.
+   - **Started 2026-12-18: `NewtonDoyle` as `corpus/032-newton-doyle`** (issue #7): the plane of (μ, ν) over two
+     surfaces, the heights F and G, each with its tangent plane at the step's point. The system and Newton's steps are
+     `028-doyle-flower`'s. What's left is in the issue.
+     - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
+       that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
+       cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for
+       each 1 across where it crosses zero at the answer. So nothing is cut off, a document doesn't read the view that's
+       shown, and the surface is seen flattening into its plane at a true scale.
+     - **Two changes in the core for it** (`docs/decisions.md`, 2026-12-18): a `fit` view a reader turns stays on what
+       it fits, and an implicit curve is drawn in the plane z = 0 of a turned view, so each surface has its zero curve
+       on the floor.
+     - **The grid and the surfaces' lines belong to the plane,** at the multiples of each power of ten around the
+       answer, ten levels in one collection. A level's lines get wider from nothing as its cells grow, by `self.scale`,
+       since an `opacity` can't read the view: thin lines read as faint ones, and none appears all at once.
+     - **The step's marks change at once** when the step does, and the views then move. Going in, the new step is in
+       sight from the start. Coming out it isn't until the view gets there, in under a second. The site holds whichever
+       step is in frame on the way (`lab/zoom`, "subject held"), which a sheet's `show` could do by `view.width`.
+     - **Not checked by Kris:** against the site's, and whether the surfaces read as well without the box.
    - **Ported 2026-12-16: `DigitsChart` as `corpus/029-digits-chart`** (issue #7). Nothing new in the language. How far
      off each step is, its digits, the least any earlier step was off by and how many steps were taken are all terms of
      the one `sequence` that takes the steps, and the bars are checked against the site's loop run by hand. The last
@@ -152,8 +170,8 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        drag and the keys turn it in Chromium and WebKit, and in Chromium's phone a touch on the panel turns it and
        doesn't scroll the page.
        **Not checked:** on a real phone, and by Kris, how it feels to turn.
-   - **Next:** `NewtonDoyle`, whose two views turn together, which shared params give it, and which needs Newton's
-     steps (issue #1) and a polygon cut off at a box.
+   - **Started 2026-12-18:** `NewtonDoyle`, as `corpus/032-newton-doyle` (below, with the figures of `doyle-spiral-solve`).
+     Its two surfaces turn together, which shared params give it.
 2. **The host: what a page and a build do with a figure.** Designed on 2026-11-14 ("The host" below). Built: the compiled
    figure, `pencil build`, the `poster` statement, the element's poster, `<source>` children and `compiled` attribute, and
    (2026-11-15) the element as a package, `@pencil-lang/figure` in `packages/figure`, with the Astro integration and

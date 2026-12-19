@@ -713,7 +713,8 @@ impl Player {
                 continue;
             };
             let [_, _, w, h] = composition.rect_px(i, config.width, config.height);
-            let asked = frame::window(&frame::view_for(&panel.figure, &inputs, w, h)?);
+            // Before a turn of the view moves it: a turn isn't a move to somewhere else.
+            let asked = frame::window(&frame::unturned(&panel.figure, &inputs, w, h)?);
             match view.asked {
                 Some(was) if changed && !*still && zoom::differ(was, asked) => {
                     let from = view.shown.unwrap_or(was);
