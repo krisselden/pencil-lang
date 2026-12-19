@@ -1,0 +1,216 @@
+{
+  "build": "ab619f34aff7c3aa",
+  "figure": "newton-zoom.pfig",
+  "hash": "d6632a8406ce6a5a",
+  "info": {
+    "actions": [],
+    "beatLengths": [
+      1.6,
+      1.6,
+      1.6,
+      2.2,
+      0.8
+    ],
+    "beats": [
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": 12.4,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": "step",
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "k",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "k",
+        "max": 4.0,
+        "min": 0.0,
+        "reads": [
+          "beat"
+        ],
+        "step": 1.0
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "beat",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "beat",
+        "max": 5.0,
+        "min": 0.0,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "about",
+        "room": [
+          6.533555555555555,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      480.0,
+      320.0
+    ],
+    "timeDriven": [
+      "beat",
+      "one",
+      "two",
+      "three",
+      "four",
+      "back",
+      "k",
+      "guess.x",
+      "top.x",
+      "top.y",
+      "landed.x"
+    ],
+    "usesTime": true,
+    "viewport": {
+      "height": 320.0,
+      "width": 480.0,
+      "x": [
+        -2.0,
+        2.0
+      ],
+      "y": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 320,
+        "scale": 1,
+        "src": "newton-zoom.png",
+        "webp": "newton-zoom.webp",
+        "width": 480
+      },
+      {
+        "height": 640,
+        "scale": 2,
+        "src": "newton-zoom-2x.png",
+        "webp": "newton-zoom-2x.webp",
+        "width": 960
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "beat": [
+        0.0,
+        5.0
+      ],
+      "k": [
+        0.0,
+        4.0
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "about",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑥",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 0.7377777777777776
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "2.800000000",
+              "top": -0.5,
+              "x": 1.6635555555555555
+            }
+          ]
+        },
+        "math": true,
+        "text": "$x = 2.800000000$",
+        "width": 6.533555555555555,
+        "words": "x = 2.800000000"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "beat": 0.0,
+      "k": 0.0
+    }
+  },
+  "sources": [
+    "corpus/031-newton-zoom/newton-zoom.pen",
+    "corpus/theme.style",
+    "corpus/031-newton-zoom/plain.style",
+    "corpus/dark.style"
+  ]
+}

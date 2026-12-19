@@ -1,0 +1,30 @@
+// The same figure for a phone, after `plain.style`: still the strip over a pair, as the blog keeps
+// its facets, with panels about as big as a phone draws them, so a pixel here is about a pixel
+// there. The site's drawing scales down on a phone and its labels don't, so lines, points and
+// heads are about half as big here, and labels and how far they sit are as they were.
+style panels { columns: 2; gap: 8px; title: 20px }
+style panel { width: 168px; height: 168px·340/360 }
+style panel.steps { height: (2·168px + 8px)/2.5 }
+style title { size: 0.7em }
+// The formulas are too long beside a title at this size.
+style formula { fill: none }
+
+style real_axis, imag_axis, log_real { width: 0.75px }
+style unit, log_imag, turn_lines { width: 0.75px; dash: 5px; gap: 4px }
+style power_dots, log_powers { radius: 2.25px }
+style z { radius: 3.75px; width: 2.25px }
+
+style first_real, first_imag, real_steps, imag_steps, modulus, log_step, log_first_run, log_first_rise {
+  head: 7px
+}
+style first_real, first_imag, log_first_run, log_first_rise { width: 1.5px }
+style real_steps, imag_steps { width: 1px }
+style chain_line, spiral, log_line { width: 1px }
+
+style rings, log_rings { width: 0.5px }
+style chain_circles { width: 0.75px + 0.5px·max(0, 1 - abs(p)) }
+style modulus, log_step { width: 1.25px }
+style tangent, angle_arc { width: 0.75px }
+style lengths, directions, log_lengths, log_angles { radius: 1.5px }
+style log_runs, log_rises { width: 0.75px }
+style log_z { radius: 3.5px }

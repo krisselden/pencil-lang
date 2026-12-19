@@ -1,0 +1,10 @@
+// Newton's steps on the site's paper.
+style figure { width: 520px; height: 420px }
+
+style circle { stroke: red; width: 1.5px }
+style hyperbola { stroke: blue; width: 1.5px }
+style steps { stroke: muted; width: 1px }
+style landings { fill: ink; radius: 3px }
+style ring { stroke: accent; width: 2px }
+style start { fill: accent; radius: 5px }
+style name_start { fill: muted }
