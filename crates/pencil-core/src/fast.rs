@@ -13,6 +13,7 @@ use std::rc::Rc;
 
 use crate::eval::{self, Env};
 use crate::ir::Expr;
+use crate::range::Range;
 
 #[derive(Clone, Debug)]
 pub enum Node {
@@ -367,6 +368,10 @@ pub struct Tape {
     /// Where the steps that read the loop's variables start. The ones before are `settle`'s.
     varying: usize,
     outs: Vec<u32>,
+    /// What each step can be over a block of the loop's variables, as `bound` last left it, and
+    /// whether it got to the end.
+    ranges: Vec<Range>,
+    bounded: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -432,6 +437,8 @@ impl Tape {
             steps,
             varying,
             outs: outs.iter().map(|out| place[*out as usize]).collect(),
+            ranges: Vec::new(),
+            bounded: false,
         };
         tape.settle(&slots.values);
         Some(tape)
@@ -441,6 +448,8 @@ impl Tape {
     /// `values` are the slots', as `Slots::values` gives them.
     pub fn settle(&mut self, values: &[f64]) {
         self.work(0, self.varying, values);
+        self.ranges.clear();
+        self.bounded = false;
     }
 
     /// Works the expressions out at the variables' values now.
@@ -451,6 +460,41 @@ impl Tape {
     /// What the last `run` made of the expression at this place in `nodes`.
     pub fn out(&self, index: usize) -> f64 {
         self.values[self.outs[index] as usize]
+    }
+
+    /// Bounds every step over a block of the loop's variables, for `range` to read: `block` has
+    /// the least and the most of each of `variables`, in their order. False where a step can't
+    /// be bounded there, and then nothing is known of the block. What doesn't read the variables
+    /// is the one number `settle` made of it. Keep in step with `work`: each rule here is for the
+    /// arithmetic that does there.
+    pub fn bound(&mut self, variables: &[u32], block: &[[f64; 2]]) -> bool {
+        let (steps, varying) = (&self.steps, self.varying);
+        if self.ranges.len() != steps.len() {
+            // What `settle` made is one number each, until it's settled again.
+            self.ranges.clear();
+            for i in 0..steps.len() {
+                let settled = Range::point(self.values[i]).filter(|_| i < varying);
+                self.ranges.push(settled.unwrap_or(Range::NONE));
+            }
+        }
+        self.bounded = false;
+        for (i, step) in steps.iter().enumerate().skip(varying) {
+            let found = &self.ranges[..i];
+            let v = |r: u32| Some(found[r as usize]).filter(|r| r.lo <= r.hi);
+            let Some(range) = step.range(v, variables, block) else {
+                return false;
+            };
+            self.ranges[i] = range;
+        }
+        self.bounded = true;
+        true
+    }
+
+    /// What the last `bound` made of the expression at this place in `nodes`. None if it's not a
+    /// number.
+    pub fn range(&self, index: usize) -> Option<Range> {
+        let out = self.ranges.get(self.outs[index] as usize).copied();
+        out.filter(|r| self.bounded && r.lo <= r.hi)
     }
 
     /// Keep in step with `run`.
@@ -499,6 +543,50 @@ impl Tape {
 }
 
 impl Step {
+    /// This step's range over a block, from the ranges of what it reads. None where it has none
+    /// that's known: the inverse functions and a tangent aren't bounded yet.
+    fn range(
+        self,
+        v: impl Fn(u32) -> Option<Range>,
+        variables: &[u32],
+        block: &[[f64; 2]],
+    ) -> Option<Range> {
+        match self {
+            Step::Num(n) => Range::point(n),
+            Step::Slot(slot) => {
+                let which = variables.iter().position(|v| *v == slot)?;
+                Range::between(block[which][0], block[which][1], which)
+            }
+            Step::Negate(a) => v(a)?.negate(),
+            Step::Add(a, b) => v(a)?.plus(v(b)?),
+            Step::Subtract(a, b) => v(a)?.subtract(v(b)?),
+            Step::Multiply(a, b) => v(a)?.multiply(v(b)?),
+            Step::Divide(a, b) => v(a)?.divide(v(b)?),
+            Step::Power(a, b) => v(a)?.power(v(b)?, eval::power),
+            Step::Square(a) => v(a)?.square(),
+            Step::Min(a, b) => v(a)?.min(v(b)?),
+            Step::Max(a, b) => v(a)?.max(v(b)?),
+            Step::Mod(a, b) => {
+                let (x, y) = (v(a)?, v(b)?);
+                x.subtract(y.multiply(x.divide(y)?.floor()?)?)
+            }
+            Step::Sqrt(a) => v(a)?.sqrt(),
+            Step::Sin(a) => v(a)?.sin(),
+            Step::Cos(a) => v(a)?.cos(),
+            Step::Floor(a) => v(a)?.floor(),
+            Step::Exp(a) => v(a)?.exp(),
+            Step::Ln(a) => v(a)?.ln(),
+            Step::Abs(a) => v(a)?.abs(),
+            Step::Sign(a) => v(a)?.sign(),
+            Step::Clamp(x, lo, hi) => v(x)?.max(v(lo)?)?.min(v(hi)?),
+            Step::Mix(a, b, t) => {
+                let (a, b) = (v(a)?, v(b)?);
+                a.plus(b.subtract(a)?.multiply(v(t)?)?)
+            }
+            Step::Arctan2(..) | Step::Tan(_) | Step::Arccos(_) => None,
+        }
+    }
+
     /// What tells this step from every other: which it is, and what it reads.
     fn key(self) -> [u64; 4] {
         let kind = {
@@ -644,6 +732,26 @@ impl Program {
 
     pub fn out(&self, group: usize, index: usize) -> f64 {
         self.tapes[group].out(index)
+    }
+
+    /// Whether `bound` has a rule for every step of a group, so that it can say something of it
+    /// somewhere.
+    pub fn bounds(&self, group: usize) -> bool {
+        let tape = &self.tapes[group];
+        tape.steps[tape.varying..]
+            .iter()
+            .all(|s| !matches!(s, Step::Arctan2(..) | Step::Tan(_) | Step::Arccos(_)))
+    }
+
+    /// Bounds a group over a block of the loop's variables, the least and the most of each in
+    /// their order, for `range` to read. False where it can't be bounded there.
+    pub fn bound(&mut self, group: usize, block: &[[f64; 2]]) -> bool {
+        self.tapes[group].bound(&self.variables, block)
+    }
+
+    /// What the last `bound` of a group made of the expression at this place in it.
+    pub fn range(&self, group: usize, index: usize) -> Option<Range> {
+        self.tapes[group].range(index)
     }
 }
 
@@ -813,6 +921,90 @@ mod tests {
                 want_x.to_bits(),
                 "x again at {t}"
             );
+        }
+    }
+
+    /// A tape's range over a block holds what the tape makes of every point of it, and where
+    /// the range says a part of the block is to one side of zero, the tape's values there are.
+    #[test]
+    fn a_tapes_range_holds_what_it_makes_of_a_block() {
+        let mut env = Env::new(0.0);
+        env.set("a", 0.75);
+        env.set("b", -2.0);
+        let blocks = [
+            [[0.2, 0.9], [-0.4, 0.3]],
+            [[1.5, 1.75], [2.0, 2.25]],
+            [[-3.0, -2.9], [0.6, 0.61]],
+            [[0.5, 0.5 + 1e-9], [1.0, 1.0 + 1e-9]],
+        ];
+        let bounded = [
+            "x² + y² - 1.5625",
+            "exp(a·x)·cos(b + y)² + sqrt(a² + x²) / (1 + y²) - 2",
+            // |e^z - 1|² / (|e^z| + 1)², as a Doyle spiral's field has it, z being x + i·y.
+            "((exp(x)·cos(y) - 1)² + (exp(x)·sin(y))²) / (sqrt((exp(x)·cos(y))² + (exp(x)·sin(y))²) + 1)² - 0.3",
+            "clamp(a·y, -1, 1) + abs(b)·x - sin(a·x)^3 + min(x, y)",
+            "mix(x, y, 0.3)·ln(x² + 2) - max(x·y, a)",
+            "(x + y)^0.5 - 1",
+        ];
+        let mut told = 0;
+        for source in bounded {
+            let e = parse_expression(source).unwrap();
+            let mut program = Program::new(&[&[&e]], &["x", "y"], &env)
+                .unwrap_or_else(|| panic!("{source} isn't a tape"));
+            assert!(program.bounds(0), "{source}");
+            for block in blocks {
+                if !program.bound(0, &block) {
+                    continue;
+                }
+                let range = program.range(0, 0).unwrap();
+                let quarter = [
+                    [block[0][0], (block[0][0] + block[0][1]) / 2.0],
+                    [(block[1][0] + block[1][1]) / 2.0, block[1][1]],
+                ];
+                let sides = [range.sided(&block, &block), range.sided(&block, &quarter)];
+                told += sides.iter().flatten().count();
+                for i in 0..=8 {
+                    for j in 0..=8 {
+                        let at = |k: usize, n: i32| {
+                            block[k][0] + (block[k][1] - block[k][0]) * f64::from(n) / 8.0
+                        };
+                        let p = [at(0, i).min(block[0][1]), at(1, j).min(block[1][1])];
+                        program.set(0, p[0]);
+                        program.set(1, p[1]);
+                        program.run(0);
+                        let v = program.out(0, 0);
+                        assert!(
+                            range.lo <= v && v <= range.hi,
+                            "{source} at {p:?}: {v} not in {range:?}"
+                        );
+                        let within = [true, i <= 4 && j >= 4];
+                        for (side, within) in sides.iter().zip(within) {
+                            if let (Some(negative), true) = (side, within) {
+                                assert_eq!(v < 0.0, *negative, "{source} at {p:?}: {v}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            told > 12,
+            "a sign was told of {told} blocks and quarters only"
+        );
+        // A root has no range where what's under it reaches zero, nor a quotient across a zero
+        // of what divides, and a tangent has none anywhere yet.
+        for (source, block, can) in [
+            ("(x + y)^0.5 - 1", [[-1.0, 1.0], [-1.0, 1.0]], true),
+            ("1 / (x - y)", [[0.0, 1.0], [0.5, 0.6]], true),
+            ("floor(x) + y", [[0.5, 1.5], [0.0, 1.0]], true),
+            ("tan(x) - y", [[0.1, 0.2], [0.0, 1.0]], false),
+            ("arccos(x) - y", [[0.1, 0.2], [0.5, 1.0]], false),
+        ] {
+            let e = parse_expression(source).unwrap();
+            let mut program = Program::new(&[&[&e]], &["x", "y"], &env)
+                .unwrap_or_else(|| panic!("{source} isn't a tape"));
+            assert_eq!(program.bounds(0), can, "{source}");
+            assert!(!program.bound(0, &block), "{source}");
         }
     }
 

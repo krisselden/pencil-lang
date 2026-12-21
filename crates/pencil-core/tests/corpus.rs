@@ -8873,3 +8873,83 @@ fn newton_doyle_draws_each_step_in_place() {
         }
     }
 }
+
+/// A trace works its field out only where a block of its grid might hold a zero, which it tells
+/// from the field's range over the block. That changes nothing a frame draws: every figure
+/// here, at several moments and both sizes, is what it is with every corner of every grid
+/// worked out, to the bit.
+#[test]
+fn telling_blocks_apart_changes_no_figure() {
+    use pencil_core::frame::Inputs;
+    let mut figures = 0;
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
+    let mut dirs: Vec<_> = std::fs::read_dir(&corpus)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .collect();
+    dirs.sort();
+    for dir in dirs {
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        files.sort();
+        let ends = |path: &std::path::Path, with: &str| path.extension().is_some_and(|e| e == with);
+        // The theme, and the figure's plain sheet or else its first.
+        let sheet = files
+            .iter()
+            .find(|f| f.ends_with("plain.style"))
+            .or_else(|| files.iter().find(|f| ends(f, "style")));
+        let mut sheets = vec![std::fs::read_to_string(corpus.join("theme.style")).unwrap()];
+        sheets.extend(sheet.map(|f| std::fs::read_to_string(f).unwrap()));
+        let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+        for pen in files.iter().filter(|f| ends(f, "pen")) {
+            let source = std::fs::read_to_string(pen).unwrap();
+            let Ok(composition) = pencil_core::compose(&source, &sheets) else {
+                continue;
+            };
+            figures += 1;
+            for (t, [width, height]) in [(0.0, [812, 810]), (1.7, [375, 812]), (4.3, [812, 810])] {
+                let draw = || {
+                    // A figure that has drawn nothing, so that nothing is kept between the two.
+                    pencil_core::compose(&source, &sheets)
+                        .unwrap()
+                        .prepare(
+                            &Inputs::at(t),
+                            width,
+                            height,
+                            1.0,
+                            None,
+                            &pencil_core::terms::Estimate,
+                        )
+                        .unwrap()
+                };
+                let (blocks, whole) = (draw(), pencil_core::trace::with_whole_grid(draw));
+                for (panel, (a, b)) in blocks.iter().zip(&whole).enumerate() {
+                    let case = format!("{} at {t}, {width} wide, panel {panel}", pen.display());
+                    let bits = |strokes: &[Vec<f32>]| -> Vec<Vec<u32>> {
+                        strokes
+                            .iter()
+                            .map(|s| s.iter().map(|v| v.to_bits()).collect())
+                            .collect()
+                    };
+                    assert_eq!(
+                        bits(&a.prepared.strokes),
+                        bits(&b.prepared.strokes),
+                        "{case}: strokes"
+                    );
+                    assert_eq!(
+                        bits(&a.prepared.inks),
+                        bits(&b.prepared.inks),
+                        "{case}: inks"
+                    );
+                    assert_eq!(a.prepared.geometry, b.prepared.geometry, "{case}: geometry");
+                    assert_eq!(a.prepared.labels, b.prepared.labels, "{case}: labels");
+                }
+            }
+            drop(composition);
+        }
+    }
+    assert!(figures >= 30, "only {figures} figures were drawn");
+}

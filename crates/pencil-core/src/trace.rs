@@ -31,6 +31,7 @@ use crate::error::Error;
 use crate::eval::{self, Env};
 use crate::fast;
 use crate::ir::{Expr, Viewport};
+use crate::range::Range;
 use crate::stroke::CELL_PX;
 
 const NEWTON_STEPS: usize = 3;
@@ -65,6 +66,30 @@ const BUDGET: usize = 12;
 /// zeros and crossings. The budget keeps this much for each such part waiting to be looked at,
 /// or what such parts have cost so far if that's more, so the work done once it's spent is small.
 const PART: usize = 24;
+/// The side, in cells, of the blocks the grid is first looked at in, to tell where the field has
+/// no zero before working it out at every corner. A block that can't be told is halved each way,
+/// down to single cells.
+const BLOCK: u32 = 16;
+/// The smallest block that's given a range of its own, where the one in hand can't tell its
+/// sign: a range costs about what a few corners do, and a smaller block has fewer than that
+/// to save.
+const LEAST: u32 = 4;
+
+thread_local! {
+    /// Whether a trace made on this thread works its field out at every corner of its grid.
+    static WHOLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with every trace it makes working its field out at every corner of its grid, and
+/// not only where a block of it might hold a zero. For tests, which hold the two to the same
+/// trace: a figure has no use for it.
+#[doc(hidden)]
+pub fn with_whole_grid<T>(f: impl FnOnce() -> T) -> T {
+    let before = WHOLE.replace(true);
+    let made = f();
+    WHOLE.set(before);
+    made
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Polyline {
@@ -239,6 +264,17 @@ impl<'a> Field<'a> {
         ])
     }
 
+    /// The field's range over a block, from one of its corners to the opposite one, without
+    /// working it out there. None where it has none that's known: there's no tape, or the field
+    /// can't be bounded in the block, as across a pole or a jump.
+    fn bound(&mut self, lo: [f64; 2], hi: [f64; 2]) -> Option<Range> {
+        let program = self.program.as_mut()?;
+        if !program.bound(0, &[[lo[0], hi[0]], [lo[1], hi[1]]]) {
+            return None;
+        }
+        program.range(0, 0)
+    }
+
     /// Newton steps along the gradient, which is safe where the curve crosses zero.
     fn project(&mut self, mut p: [f64; 2]) -> Result<[f64; 2], Error> {
         for _ in 0..NEWTON_STEPS {
@@ -304,6 +340,115 @@ impl<'a> Field<'a> {
             }
         }
         Ok(None)
+    }
+}
+
+/// A field's range over a block, and the block it's over: each variable's least and most.
+type Held = (Range, [[f64; 2]; 2]);
+
+/// The cells of the grid the field is known to keep one sign all over, so that a corner with
+/// only such cells round it needn't be worked out.
+///
+/// A block has no zero where the field's range over it (`range`) is all to one side of zero.
+/// The range holds what a tape makes of every point of the block, rounding and all, so that
+/// is the sign of the value any corner in it would be given, and its sign is all the rest of
+/// a trace reads of such a corner: an edge between two of them doesn't change sign, a cell
+/// among them has no crossing, and a part of such a cell that a split neighbour has looked at
+/// again has none either. So a trace comes out as it did, to the bit.
+///
+/// A range is a line across its block and how far the field can be from the line, so it says
+/// as much of any part of the block, at no cost. A block that isn't to one side is quartered,
+/// each quarter is asked of the range in hand, and only one that can't be told by it, and is
+/// big enough to be worth it, is bounded again, which leaves a quarter as much unsaid.
+struct Proving<'f, 'a> {
+    field: &'f mut Field<'a>,
+    grid: &'f Grid,
+    /// Each cell: 1 where the field is known not to be negative, -1 where it's known to be, and
+    /// 0 where it isn't known.
+    sided: Vec<i8>,
+}
+
+impl Proving<'_, '_> {
+    fn mark(&mut self, [i0, j0, i1, j1]: [u32; 4], negative: bool) {
+        for j in j0..j1 {
+            let row = (j * self.grid.cells[0]) as usize;
+            self.sided[row + i0 as usize..row + i1 as usize].fill(if negative { -1 } else { 1 });
+        }
+    }
+
+    /// Marks the cells of a block, from the corner `(i0, j0)` to `(i1, j1)`, that the field is
+    /// known to keep its sign in. `held` is the range of a block this one is part of.
+    fn prove(&mut self, at: [u32; 4], mut held: Option<Held>) {
+        let [i0, j0, i1, j1] = at;
+        let (w, h) = (i1 - i0, j1 - j0);
+        if w == 0 || h == 0 {
+            return;
+        }
+        // The corners between them are between these two, since a corner's place only grows
+        // with its count, in floats as well.
+        let lo = self.grid.at((i0 * FINE, j0 * FINE));
+        let hi = self.grid.at((i1 * FINE, j1 * FINE));
+        let block = [[lo[0], hi[0]], [lo[1], hi[1]]];
+        if let Some((range, whole)) = &held
+            && let Some(negative) = range.sided(whole, &block)
+        {
+            return self.mark(at, negative);
+        }
+        if w.max(h) >= LEAST {
+            held = self.field.bound(lo, hi).map(|range| (range, block));
+            if let Some((range, _)) = &held
+                && (range.lo > 0.0 || range.hi < 0.0)
+            {
+                return self.mark(at, range.hi < 0.0);
+            }
+        }
+        // With no range in hand, a quarter has to be big enough to be given its own.
+        if (w == 1 && h == 1) || (held.is_none() && w.max(h) < 2 * LEAST) {
+            return;
+        }
+        let (im, jm) = (i0 + w / 2, j0 + h / 2);
+        for quarter in [
+            [i0, j0, im, jm],
+            [im, j0, i1, jm],
+            [i0, jm, im, j1],
+            [im, jm, i1, j1],
+        ] {
+            self.prove(quarter, held);
+        }
+    }
+
+    /// The field at every corner of the grid, row by row. Where every cell round a corner keeps
+    /// one sign, the corner is given that sign and the field isn't worked out there.
+    fn values(mut self) -> Result<Vec<f64>, Error> {
+        let [nx, ny] = self.grid.cells;
+        for j0 in (0..ny).step_by(BLOCK as usize) {
+            for i0 in (0..nx).step_by(BLOCK as usize) {
+                self.prove([i0, j0, (i0 + BLOCK).min(nx), (j0 + BLOCK).min(ny)], None);
+            }
+        }
+        let across = (nx + 1) as usize;
+        let mut needed = vec![false; across * (ny as usize + 1)];
+        for j in 0..ny as usize {
+            for i in 0..nx as usize {
+                if self.sided[j * nx as usize + i] == 0 {
+                    for corner in [0, 1, across, across + 1] {
+                        needed[j * across + i + corner] = true;
+                    }
+                }
+            }
+        }
+        let mut values = Vec::with_capacity(needed.len());
+        for j in 0..=ny {
+            for i in 0..=nx {
+                values.push(if needed[values.len()] {
+                    self.field.at(self.grid.at((i * FINE, j * FINE)))?
+                } else {
+                    // Any cell round it says which.
+                    f64::from(self.sided[(j.min(ny - 1) * nx + i.min(nx - 1)) as usize])
+                });
+            }
+        }
+        Ok(values)
     }
 }
 
@@ -524,12 +669,23 @@ struct Tracer<'a> {
 impl<'a> Tracer<'a> {
     fn new(mut field: Field<'a>, grid: Grid) -> Result<Self, Error> {
         let [nx, ny] = grid.cells;
-        let mut values = Vec::with_capacity(((nx + 1) * (ny + 1)) as usize);
-        for j in 0..=ny {
-            for i in 0..=nx {
-                values.push(field.at(grid.at((i * FINE, j * FINE)))?);
+        let corners = ((nx + 1) * (ny + 1)) as usize;
+        let values = if WHOLE.get() || !field.program.as_ref().is_some_and(|p| p.bounds(0)) {
+            let mut values = Vec::with_capacity(corners);
+            for j in 0..=ny {
+                for i in 0..=nx {
+                    values.push(field.at(grid.at((i * FINE, j * FINE)))?);
+                }
             }
-        }
+            values
+        } else {
+            let proving = Proving {
+                field: &mut field,
+                grid: &grid,
+                sided: vec![0; (nx * ny) as usize],
+            };
+            proving.values()?
+        };
         let value = |i: u32, j: u32| values[(j * (nx + 1) + i) as usize];
         // Only an edge that changes sign costs anything more.
         let (mut poles, mut zeros) = (BTreeSet::new(), HashMap::default());
@@ -2636,6 +2792,9 @@ mod tests {
     fn a_trace_that_does_not_stray_costs_what_the_grid_does() {
         use std::f64::consts::TAU;
         let view = [[-2.0, 2.0], [-2.0, 2.0]];
+        // With the whole grid worked out, so that the two are told apart by what's past it.
+        let worked =
+            |curve: &str, view, size, shift| with_whole_grid(|| worked(curve, view, size, shift));
         let (d, plain) = worked("x² + y² = 1.5625", view, [1633, 1633], [0.0, 0.0]);
         let points: usize = d.lines.iter().map(|l| l.points.len()).sum();
         assert_eq!((plain.splits, plain.bends), (0, 0), "{plain:?}");
@@ -2667,8 +2826,11 @@ mod tests {
         let view = [[-2.0, 2.0], [-2.0, 2.0]];
         let each = |curve: &str| {
             let mut corners = 0;
-            let (d, work) = inspect(curve, view, [812, 812], [0.0, 0.0], Some(0), |t| {
-                corners = t.values.len();
+            // Every corner is worked out, to take them from the count.
+            let (d, work) = with_whole_grid(|| {
+                inspect(curve, view, [812, 812], [0.0, 0.0], Some(0), |t| {
+                    corners = t.values.len();
+                })
             });
             let points: usize = d.lines.iter().map(|l| l.points.len()).sum();
             (d, (work.evals - corners) as f64 / points as f64)
@@ -2839,5 +3001,119 @@ mod tests {
             }
         }
         assert_near(&d, &samples, "a sine and a cosine");
+    }
+
+    fn bits(lines: &[Polyline]) -> Vec<(Vec<[u64; 2]>, bool)> {
+        lines
+            .iter()
+            .map(|l| {
+                (
+                    l.points.iter().map(|p| p.map(f64::to_bits)).collect(),
+                    l.closed,
+                )
+            })
+            .collect()
+    }
+
+    /// Curves of every kind the tests above trace: plain ones, tips, close arms, double points,
+    /// poles, jumps, kinks, fields with no value in places, and detail past the grid.
+    const KINDS: [(&str, [[f64; 2]; 2]); 22] = [
+        ("x² + y² = 1.5625", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("x² + y² = 100", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("(x² + y² - 1.5625)^3 = 0", [[-2.0, 2.0], [-2.0, 2.0]]),
+        (
+            "(x² + y² - 1.5625)·abs(x² + y² - 1.5625) = 0",
+            [[-2.0, 2.0], [-2.0, 2.0]],
+        ),
+        ("x·y = 0.0001", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("x·y = 0", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("y = 0.5·sin(3·x)", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("y = sin(30·x)", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("sin(80·x) = y", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("sin(30·x)·sin(30·y) = 0", [[-2.0, 2.0], [-2.0, 2.0]]),
+        (
+            "sin(x + y) - cos(x·y) + 1 = 0",
+            [[-10.0, 10.0], [-10.0, 10.0]],
+        ),
+        ("y = tan(x)", [[-5.0, 5.0], [-5.0, 5.0]]),
+        ("y = 1/x", [[-3.0, 3.0], [-3.0, 3.0]]),
+        ("1/sin(x)² = y + 2", [[-51.0, 51.0], [-51.0, 51.0]]),
+        ("y = floor(x)", [[-3.0, 3.0], [-3.0, 3.0]]),
+        ("y = sign(x)·sqrt(abs(x))", [[-3.0, 3.0], [-3.0, 3.0]]),
+        (
+            "sign(y - sin(30·x))·abs(y - sin(30·x))^(1/3) = 0",
+            [[-2.0, 2.0], [-2.0, 2.0]],
+        ),
+        ("y² = x³", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("y = sqrt(x)", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("y = ln(x)·exp(-x)", [[-1.0, 6.0], [-3.0, 3.0]]),
+        ("abs(x) + abs(y) = 1.2", [[-2.0, 2.0], [-2.0, 2.0]]),
+        ("exp(x)·cos(y) = 1 + floor(x)", [[-3.0, 3.0], [-6.0, 6.0]]),
+    ];
+
+    /// Telling where a field has no zero from its bounds over blocks of the grid changes nothing
+    /// a trace finds: it's the trace that working the field out at every corner makes, to the
+    /// bit, at every size and wherever the grid sits on the curve.
+    #[test]
+    fn a_trace_is_what_every_corner_gives() {
+        for (curve, view) in KINDS {
+            for (size, shift) in [
+                ([375, 812], [0.0, 0.0]),
+                ([812, 810], [0.31, 0.77]),
+                ([1633, 919], [0.5, 0.5]),
+            ] {
+                let (skipped, _) = worked(curve, view, size, shift);
+                let (whole, _) = with_whole_grid(|| worked(curve, view, size, shift));
+                assert_eq!(
+                    bits(&skipped.lines),
+                    bits(&whole.lines),
+                    "{curve} at {size:?}, shifted {shift:?}"
+                );
+            }
+        }
+    }
+
+    /// The same of a view closed in on a crossing, where the field is within rounding of zero
+    /// all over the frame, and of one far out.
+    #[test]
+    fn a_trace_is_what_every_corner_gives_at_any_scale() {
+        let root = [0.5f64.sqrt(), 0.5f64.sqrt()];
+        for curve in ["x² + y² = 1", "x·y = 0.5", "sin(x) = sin(y)·cos(x) + x - y"] {
+            for power in [-14, -11, -7, -3, 0, 3, 6] {
+                let r = 10f64.powi(power);
+                let view = [[root[0] - r, root[0] + r], [root[1] - r, root[1] + r]];
+                let (skipped, _) = worked(curve, view, [812, 810], [0.2, 0.6]);
+                let (whole, _) = with_whole_grid(|| worked(curve, view, [812, 810], [0.2, 0.6]));
+                assert_eq!(
+                    bits(&skipped.lines),
+                    bits(&whole.lines),
+                    "{curve}, {r} either side"
+                );
+            }
+        }
+    }
+
+    /// Away from the curve the field isn't worked out: a circle's grid costs a fraction of its
+    /// corners. A field that can't be bounded, as one with a tangent in it can't yet, costs what
+    /// it did.
+    #[test]
+    fn a_field_is_worked_out_where_the_curve_may_be() {
+        let view = [[-2.0, 2.0], [-2.0, 2.0]];
+        let grid = |curve: &str| {
+            let mut corners = 0;
+            let (_, work) = inspect(curve, view, [1633, 1633], [0.0, 0.0], Some(0), |t| {
+                corners = t.values.len();
+            });
+            let (_, whole) =
+                with_whole_grid(|| inspect(curve, view, [1633, 1633], [0.0, 0.0], Some(0), |_| {}));
+            (work.evals as f64, whole.evals as f64, corners as f64)
+        };
+        let (skipped, whole, corners) = grid("x² + y² = 1.5625");
+        assert!(
+            whole >= corners && whole - skipped > 0.8 * corners,
+            "{skipped} of {whole}"
+        );
+        let (skipped, whole, _) = grid("x² + y² + 0·tan(x) = 1.5625");
+        assert_eq!(skipped, whole);
     }
 }

@@ -50,7 +50,7 @@ cd site && pnpm install && pnpm build   # the pencil-lang.dev site into site/dis
 ## Layout
 
 - `crates/pencil-core`: parser, IR, symbolic derivatives, styles, tracing, strokes, CPU oracle,
-  WGSL emitter, `svg` (a frame as vector graphics, from what a frame prepares for the renderers), `formula` (a label's mathematics, `$…$`, laid out from the math font's metrics, which `build.rs` reads from the package's fonts), and `compiled` (a Composition as bytes, stamped with a hash of the core's source by `build.rs`).
+  WGSL emitter, `range` (what a field can be over a block of the plane, which is how a trace tells where it needn't work the field out), `svg` (a frame as vector graphics, from what a frame prepares for the renderers), `formula` (a label's mathematics, `$…$`, laid out from the math font's metrics, which `build.rs` reads from the package's fonts), and `compiled` (a Composition as bytes, stamped with a hash of the core's source by `build.rs`).
 - `crates/pencil-render`: wgpu pipeline shared by the native and browser paths.
 - `crates/pencil-cli`: the `pencil` command, including `check` (GPU against the oracle) and
   `video`.

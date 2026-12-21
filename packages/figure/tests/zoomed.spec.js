@@ -101,8 +101,9 @@ test.describe('a view with a transition', () => {
     await page.mouse.move(middle.x + box.width / 10, middle.y, { steps: 4 });
     await page.mouse.up();
     await expect.poll(() => onFigure(page, (f) => f.value('b'))).toBeCloseTo(0.2, 1);
-    // A drag moves no view: the handle's param isn't what the view fits.
-    expect(await origin(page)).toBeCloseTo(0.1, 2);
+    // A drag moves no view: the handle's param isn't what the view fits. The handle is drawn in
+    // the frame after its value changes, so it's waited for.
+    await expect.poll(() => origin(page)).toBeCloseTo(0.1, 2);
   });
 });
 

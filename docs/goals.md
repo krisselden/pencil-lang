@@ -144,8 +144,34 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        - **A frame's values are worked out once,** and kept under the inputs they came from: a frame asked for them
          twice a panel, and a host asks again for its views and labels. A traced mark's field is resolved once too,
          and given each frame's values.
-       - **What's left is the trace:** `F` at every corner of a grid 6 device pixels a cell, twice in the plane and
-         once under each surface, which is over half of a frame. The issue has what could be tried.
+       - **A trace works its field out only where the curve may be, 2026-12-21.** It was `F` at every corner of a grid
+         6 device pixels a cell, twice in the plane and once under each surface: 39,182 corners for a curve that
+         crosses a few hundred cells. Now the grid is looked at in blocks of 16 cells, and a block whose field is
+         known to keep one sign has no corner worked out. That's known from the field's range over the block
+         (`range.rs`), which holds every value the tape's floats make there, so the trace is the one every corner
+         gives, to the bit: tests hold every figure here and curves of every kind to that, at three sizes, and from
+         10⁻¹⁴ either side of a crossing to 10⁶.
+         - **A plain interval can't tell.** `F` is `|c - 1|² / (|c| + 1)²` less another like it, and an interval
+           forgets that the top and bottom rise together: each step's range is within 1.9 times what it is until the
+           quotient, which is 12 to 20 times too wide, and their difference tells nothing at any size of block. Nor
+           does the gradient's range, with the mean value theorem: tried first, and it left 34,410 of the 39,182.
+         - **So a range is also a line across the block,** `mid + along·ε ± rest` (affine arithmetic, with the two
+           variables). What two values share cancels, and what's left is what bends, a quarter as much for a block
+           half the size. A line says as much of any part of its block, so a quarter is asked of the range in hand
+           before it's given its own.
+         - **What it saves depends on the view.** Zoomed in, as every step after the first is, a trace works the
+           field out at 360 to 860 corners and takes 0.4 to 0.7 ms where it took 6.1. At the first step's view, some
+           2 across, `F`'s parts vary by a third over a block, a range is tight only at 4 cells, and a trace is
+           10,210 corners and 2,319 ranges: 4.4 ms. A frame, natively at 1624×1620 and 2×, with every corner worked
+           out and now: 23.4 ms and 11.7 while the views move; 26.0 and 25.3, 26.8 and 14.8, 35.9 and 23.4 at steps
+           0, 2 and 4 with nothing changing; 38.1 and 36.9, 40.6 and 28.9, 64.6 and 51.9 while the surfaces turn. On
+           the page, in a headless Chromium at 701×699 and 2×, the work in a frame while a step's views move was 33
+           to 44 ms and is 22 to 34, by step.
+         - **Not bounded yet:** a tangent, an arccosine and `arg`. A field with one is worked out everywhere, as before.
+       - **What's left:** while the views move, the grids, some 4,900 curves a frame looked at where a few dozen
+         show, are about two thirds of a frame. At the first step's wide view the traces are still over half of one.
+         And a frame is prepared whole whatever changed: a turn of the surfaces samples their wires again, and traces
+         the plane's curves again though nothing of the plane changed.
      - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
        that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for

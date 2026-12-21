@@ -22,6 +22,7 @@ pub mod nearest;
 pub mod parse;
 pub mod place;
 pub mod presence;
+pub mod range;
 pub mod stroke;
 pub mod style;
 pub mod suggest;
