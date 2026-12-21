@@ -226,6 +226,12 @@ impl Range {
         }
     }
 
+    /// How much of the value's spread over the block each variable accounts for, as the line
+    /// has it: what tells which of them to halve.
+    pub fn leans(&self) -> [f64; 2] {
+        self.form.along.map(f64::abs)
+    }
+
     /// The largest size a value has.
     pub fn mag(self) -> f64 {
         self.lo.abs().max(self.hi.abs())

@@ -168,10 +168,39 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
            the page, in a headless Chromium at 701×699 and 2×, the work in a frame while a step's views move was 33
            to 44 ms and is 22 to 34, by step.
          - **Not bounded yet:** a tangent, an arccosine and `arg`. A field with one is worked out everywhere, as before.
-       - **What's left:** while the views move, the grids, some 4,900 curves a frame looked at where a few dozen
-         show, are about two thirds of a frame. At the first step's wide view the traces are still over half of one.
-         And a frame is prepared whole whatever changed: a turn of the surfaces samples their wires again, and traces
-         the plane's curves again though nothing of the plane changed.
+       - **A grid's curves are sampled only where they may show, 2026-12-21.** The grids are 4,860 curves a frame,
+         at ten scales, where a view shows a few dozen: the level whose cells it can tell apart, and a line or two of
+         each coarser one. Each was sampled at 65 points to find that it's off the frame. What's drawn is the same to
+         the bit: tests hold every figure here, with each param at its least, middle and most, to what sampling
+         every curve draws.
+         - **A level that's too thin to draw is one question.** Where nothing but the curve's point reads the
+           collection's last variable, its `with` names, width and range are worked out once for the run of curves
+           that variable counts, and not for each of them.
+         - **A run of curves is one point of two variables,** the curve's parameter and the variable that counts
+           the run, and its range over a block of the two (`range.rs`) says of many curves at once that a stretch
+           of each is off the frame. A curve is left out when each of its 32 first stretches is past an edge by
+           more than its stroke reaches, and they needn't be past the same edge: a far line of a turned surface
+           crosses the page at a slant, and is past none all the way along. A run is given 64 blocks at most.
+         - **And what's the same as last frame is kept:** a curve's trace while nothing it reads changes, as the
+           plane's are while a surface turns, and each of a frame's values that reads nothing an input moved, which
+           were all worked out again, Newton's steps and their gradients among them, more than once a frame.
+         - **What it gave,** natively at 1624×1620 and 2×, before and after: a frame while the surfaces turn, 36.9,
+           28.9 and 51.9 ms at steps 0, 2 and 4, is 18.2, 16.6 and 21.7; while the views move, 11.7 is 9.1, and
+           in views a ten-thousandth across 11.6 is 5.4. The plane's two grids were 1 ms each and are 0.3.
+           On the page, in a headless Chromium at 701×699 and 2×, the work in a frame while a surface is dragged
+           round was 47, 36 and 68 ms at steps 0, 2 and 4 and is 27, 27 and 32, and while a step's views move it
+           was 22 to 34 and is 19 to 32.
+       - **What's left,** by what a sample of a turning frame says:
+         - **A turn samples the surfaces' lines again,** which is about two fifths of its frame: their points in space
+           are where they were, and only the view they're drawn through has turned. Keeping the points before the
+           view, and running only the view's part of the tape, should leave a turn near what a still frame costs.
+           Not tried.
+         - **The coarsest three levels of a surface's lines are still sampled,** some 180 a collection, for nothing.
+           `abs(exp(z))` is worked out as a square root of two squares, whose range is loose over a block wide
+           enough to tell of them, and has none where both parts cross zero. Written as `exp(real(z))` it should
+           be tighter, and so should a trace's blocks at the first step's wide view. Not tried, and it changes what
+           a figure works out in its last bits.
+         - **A collection's point is resolved again every frame,** a tenth of a frame while the views move.
      - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
        that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for

@@ -149,6 +149,216 @@ impl ArcProgram {
         }
         true
     }
+
+    /// Whether the curve is known to stay past one edge of the frame, by more than `reach` device
+    /// pixels, all the way along `range`: the test `push_line` makes of a line's points, made of
+    /// the curve's range (`range.rs`), which holds every point a sampling of it could find. False
+    /// where that can't be told.
+    fn past_an_edge(
+        &mut self,
+        range: [f64; 2],
+        view: &Viewport,
+        width: u32,
+        height: u32,
+        reach: f64,
+    ) -> bool {
+        if EVERY_CURVE.get() {
+            return false;
+        }
+        let Some(tape) = &mut self.tape else {
+            return false;
+        };
+        let block = [[range[0].min(range[1]), range[0].max(range[1])]];
+        if !tape.bound(&[self.var], &block) {
+            return false;
+        }
+        let (Some(x), Some(y)) = (tape.range(0), tape.range(1)) else {
+            return false;
+        };
+        // A device coordinate rises or falls with its own, so the range's ends are its ends.
+        let ends = [
+            frame::device(x.lo, y.lo, view, width, height),
+            frame::device(x.hi, y.hi, view, width, height),
+        ];
+        let (least, most) = (
+            [ends[0].0.min(ends[1].0), ends[0].1.min(ends[1].1)],
+            [ends[0].0.max(ends[1].0), ends[0].1.max(ends[1].1)],
+        );
+        let frame = [width as f64, height as f64];
+        (0..2).any(|axis| -most[axis] > reach || least[axis] - frame[axis] > reach)
+    }
+}
+
+/// How many blocks of one run of a collection's curves are given a range before the rest are left
+/// to be sampled: what a run costs where nothing can be told of it.
+const FAMILY_BLOCKS: usize = 64;
+
+/// A run of a collection's curves, the ones its last variable counts through, as one point of
+/// two variables: the curve's parameter and that variable. A range of it over a block of the two
+/// says of many curves at once that a stretch of each stays off the frame, which is most of a
+/// grid at every scale: its coarse levels have a line or two in a view, of a hundred each.
+struct Family {
+    slots: fast::Slots,
+    vars: [u32; 2],
+    tape: fast::Tape,
+    /// The names that differ from one run to the next, which `bind` reads again.
+    locals: Vec<(String, u32)>,
+}
+
+impl Family {
+    /// `locals` are the collection's other variables and its `with` names, none of which reads
+    /// `count`, the last variable. None where the point isn't a tape's to work out.
+    fn new<'a>(
+        arc: &Arc,
+        env: &Env,
+        locals: impl Iterator<Item = &'a String>,
+        count: &str,
+    ) -> Option<Self> {
+        let mut slots = fast::Slots::new();
+        let locals = locals
+            .map(|name| (name.clone(), slots.variable(name)))
+            .collect();
+        let vars = [slots.variable(&arc.var), slots.variable(count)];
+        let x = fast::compile(&arc.point[0], &mut slots, env)?;
+        let y = fast::compile(&arc.point[1], &mut slots, env)?;
+        let tape = fast::Tape::new(&[&x, &y], &slots, &vars)?;
+        Some(Self {
+            slots,
+            vars,
+            tape,
+            locals,
+        })
+    }
+
+    /// Takes this run's values. False if one has none, and then nothing is told of the run.
+    fn bind(&mut self, env: &Env) -> bool {
+        for (name, slot) in &self.locals {
+            match env.get(name) {
+                Some(value) => self.slots.set(*slot, value),
+                None => return false,
+            }
+        }
+        self.tape.settle(self.slots.values());
+        true
+    }
+
+    /// Which of the curves counted `from..=to` are known to draw nothing, each over `range` of its
+    /// parameter, in a stroke that reaches `reach` device pixels from its line as `push_spots`
+    /// has it.
+    ///
+    /// A curve's samples start `INITIAL_INTERVALS` stretches apart and every chord of it is within
+    /// one of those, so a stretch whose range is past one edge of the frame by more than the
+    /// reach has no chord that `within` keeps. A curve all of whose stretches are, draws nothing.
+    /// The stretches needn't be past the same edge, which is what tells of a line that crosses a
+    /// turned view's corner far off. Blocks are halved in whichever variable their range leans
+    /// on more, while they're bigger than the frame and what's left of `FAMILY_BLOCKS` allows.
+    #[allow(clippy::too_many_arguments)]
+    fn empties(
+        &mut self,
+        range: [f64; 2],
+        from: i64,
+        to: i64,
+        view: &Viewport,
+        width: u32,
+        height: u32,
+        reach: f64,
+    ) -> Vec<bool> {
+        let many = (to - from + 1) as usize;
+        let mut known = vec![0usize; many];
+        let frame = [width as f64, height as f64];
+        let scale = [
+            (frame[0] / (view.x[1] - view.x[0])).abs(),
+            (frame[1] / (view.y[1] - view.y[0])).abs(),
+        ];
+        // A block: curves `[0]..[1]` of the run and first stretches `[2]..[3]`, each up to its end.
+        let mut blocks = std::collections::VecDeque::from([[0, many, 0, INITIAL_INTERVALS]]);
+        let mut left = FAMILY_BLOCKS;
+        while let Some(at) = blocks.pop_front() {
+            if left == 0 {
+                break;
+            }
+            left -= 1;
+            let ends = [
+                first_param(range[0], range[1], at[2]),
+                first_param(range[0], range[1], at[3]),
+            ];
+            let block = [
+                [ends[0].min(ends[1]), ends[0].max(ends[1])],
+                [
+                    (from + at[0] as i64) as f64,
+                    (from + at[1] as i64 - 1) as f64,
+                ],
+            ];
+            let found = match self.tape.bound(&self.vars, &block) {
+                true => self.tape.range(0).zip(self.tape.range(1)),
+                false => None,
+            };
+            let mut leans = [1.0, 1.0];
+            if let Some((x, y)) = found {
+                // A device coordinate rises or falls with its own, so the range's ends are its.
+                let ends = [
+                    frame::device(x.lo, y.lo, view, width, height),
+                    frame::device(x.hi, y.hi, view, width, height),
+                ];
+                let (least, most) = (
+                    [ends[0].0.min(ends[1].0), ends[0].1.min(ends[1].1)],
+                    [ends[0].0.max(ends[1].0), ends[0].1.max(ends[1].1)],
+                );
+                // As `within` has an edge: a chord with both ends past it has nothing kept.
+                if (0..2).any(|k| most[k] + reach < 0.0 || least[k] > frame[k] + reach) {
+                    for count in &mut known[at[0]..at[1]] {
+                        *count += at[3] - at[2];
+                    }
+                    continue;
+                }
+                // One no bigger than the frame and what's around it has little left to tell.
+                if (0..2).all(|k| most[k] - least[k] <= frame[k] + 2.0 * reach) {
+                    continue;
+                }
+                let (x, y) = (x.leans(), y.leans());
+                leans = [0, 1].map(|v| x[v] * scale[0] + y[v] * scale[1]);
+            }
+            let (curves, stretches) = (at[1] - at[0], at[3] - at[2]);
+            let by_stretch = match (curves > 1, stretches > 1) {
+                (true, true) => leans[0] >= leans[1],
+                (false, true) => true,
+                (true, false) => false,
+                (false, false) => continue,
+            };
+            if by_stretch {
+                let middle = at[2] + stretches / 2;
+                blocks.push_back([at[0], at[1], at[2], middle]);
+                blocks.push_back([at[0], at[1], middle, at[3]]);
+            } else {
+                let middle = at[0] + curves / 2;
+                blocks.push_back([at[0], middle, at[2], at[3]]);
+                blocks.push_back([middle, at[1], at[2], at[3]]);
+            }
+        }
+        known.iter().map(|k| *k == INITIAL_INTERVALS).collect()
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many curves this thread has sampled, for tests of what a collection leaves out.
+    static SAMPLED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+thread_local! {
+    /// Whether a collection made on this thread samples every one of its curves.
+    static EVERY_CURVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Runs `f` with every collection it draws sampling each of its curves, and not only those that
+/// might reach the frame. For tests, which hold the two to the same strokes: a figure has no use
+/// for it.
+#[doc(hidden)]
+pub fn with_every_curve<T>(f: impl FnOnce() -> T) -> T {
+    let before = EVERY_CURVE.replace(true);
+    let made = f();
+    EVERY_CURVE.set(before);
+    made
 }
 
 /// The points every sampling of a curve starts from, whatever the view: its first samples, and
@@ -186,6 +396,15 @@ fn sample_within(
     )
 }
 
+/// The parameter at a curve's first sample `i`, of the `INITIAL_INTERVALS + 1` its range starts
+/// with. Each from the nearer bound, so a range from 1e17 still ends at its own end.
+fn first_param(lo: f64, hi: f64, i: usize) -> f64 {
+    match 2 * i <= INITIAL_INTERVALS {
+        true => lo + (hi - lo) * i as f64 / INITIAL_INTERVALS as f64,
+        false => hi - (hi - lo) * (INITIAL_INTERVALS - i) as f64 / INITIAL_INTERVALS as f64,
+    }
+}
+
 /// `sample_within`, with the curve's point already resolved.
 #[allow(clippy::too_many_arguments)]
 fn sample_with(
@@ -199,6 +418,8 @@ fn sample_with(
     frame_only: bool,
     flatness: f64,
 ) -> Result<Sampled, Error> {
+    #[cfg(test)]
+    SAMPLED.set(SAMPLED.get() + 1);
     let (lo, hi) = (
         eval::real(&arc.range[0], env)?,
         eval::real(&arc.range[1], env)?,
@@ -291,11 +512,7 @@ fn sample_with(
     let mut complete = first.is_some();
     let mut stack = Vec::new();
     let mut previous = first;
-    // Each from the nearer bound, so a range from 1e17 still ends at its own end.
-    let param = |i: usize| match 2 * i <= INITIAL_INTERVALS {
-        true => lo + (hi - lo) * i as f64 / INITIAL_INTERVALS as f64,
-        false => hi - (hi - lo) * (INITIAL_INTERVALS - i) as f64 / INITIAL_INTERVALS as f64,
-    };
+    let param = |i: usize| first_param(lo, hi, i);
     for i in 1..=INITIAL_INTERVALS {
         let t = param(i);
         let p = at(Some(i), t)?;
@@ -704,7 +921,7 @@ pub fn build(
                 let exprs = arc.point.iter().chain(&arc.range);
                 let exprs = exprs.chain(lets.iter().map(|(_, e)| e));
                 let exprs = exprs.chain(vars.iter().flat_map(|(_, range)| range));
-                frame::kept_key(exprs, env, &[])
+                figure.kept.key(i, exprs, env, &[])
             });
             let mut firsts = match &key {
                 Some(key) => figure.kept.take_firsts(i, key),
@@ -720,9 +937,44 @@ pub fn build(
                 .width
                 .as_ref()
                 .filter(|_| style.head.is_none() && !style.width_varies_along());
-            for_each(vars, &mut local, &mut count, &mut |env| {
-                let at = index * FIRSTS;
-                index += 1;
+            // And with it, how far the stroke reaches from its curve, which says whether a curve
+            // that's known to stay off the frame could draw anything. One whose style reads a
+            // depth it hasn't got is left to say so.
+            let even = style.head.is_none()
+                && !style.width_varies_along()
+                && (!style.reads_depth() || arc.depth.is_some());
+            // What a run of the last variable's curves has alike, where nothing but the curve's
+            // point reads that variable: whether there's anything to draw of them, and which are
+            // known to stay off the frame. Worked out at a run's first curve, as that curve
+            // would have.
+            enum Run {
+                Nothing,
+                Some(Vec<bool>),
+                Any,
+            }
+            let (outer, last) = match vars.split_last() {
+                Some((last, outer)) => (outer, Some(last)),
+                None => (&vars[..], None),
+            };
+            let reads = |e: &Expr, name: &str| {
+                let mut found = false;
+                e.visit_syms(&mut |s| found |= s == name);
+                found
+            };
+            let alike = !EVERY_CURVE.get()
+                && last.is_some_and(|(var, _)| {
+                    let exprs = lets.iter().map(|(_, e)| e).chain(&arc.range);
+                    !exprs.chain(width_first).any(|e| reads(e, var))
+                });
+            // A stroke that's the same all along, and reads nothing where it is, has only its
+            // width to work out, so one that's known to draw nothing can be left out whole.
+            let plain = even
+                && style.ink().is_none()
+                && !style.reads_depth()
+                && style.dash.is_none()
+                && style.trim.is_none();
+            let mut family: Option<Option<Family>> = None;
+            let mut one = |env: &mut Env, at: usize, index: usize| -> Result<(), Error> {
                 if instance(lets, shape, env)?.is_none() {
                     return Ok(());
                 }
@@ -756,6 +1008,21 @@ pub fn build(
                     own = ArcProgram::new(&arc, env, std::iter::empty());
                     &mut own
                 };
+                if even {
+                    let wide = match &style.width {
+                        Some(w) => pixels(w, env)?,
+                        None => DEFAULT_STROKE_WIDTH * dpr,
+                    };
+                    // As `push_line` has it.
+                    let reach = wide.max(0.0) + 2.0;
+                    let range = [
+                        eval::real(&arc.range[0], env)?,
+                        eval::real(&arc.range[1], env)?,
+                    ];
+                    if resolved.past_an_edge(range, view, width, height, reach) {
+                        return Ok(());
+                    }
+                }
                 let kept = (key.is_some() && index <= FIRSTS_KEPT).then(|| {
                     if firsts.len() < at + FIRSTS {
                         firsts.resize(at + FIRSTS, UNKNOWN);
@@ -785,6 +1052,81 @@ pub fn build(
                         &mut layer_inks,
                         &mut colors,
                     )?;
+                }
+                Ok(())
+            };
+            for_each(outer, &mut local, &mut 0, &mut |env| {
+                let Some((var, range)) = last else {
+                    count += 1;
+                    index += 1;
+                    return one(env, 0, index);
+                };
+                let Some((from, to)) = whole_numbers(range, env)? else {
+                    return Ok(());
+                };
+                let mut run = None;
+                for n in from..=to {
+                    count += 1;
+                    if count > MANY_LIMIT {
+                        return Err(too_many());
+                    }
+                    let at = index * FIRSTS;
+                    index += 1;
+                    if alike && run.is_none() {
+                        env.set(var, n as f64);
+                        run = Some((|| {
+                            if instance(lets, shape, env)?.is_none() {
+                                return Ok(Run::Nothing);
+                            }
+                            if let Some(w) = width_first
+                                && pixels(w, env)? <= 0.0
+                            {
+                                return Ok(Run::Nothing);
+                            }
+                            let mut along = [0.0; 2];
+                            for (k, bound) in arc.range.iter().enumerate() {
+                                match eval::real(bound, env) {
+                                    Ok(v) => along[k] = v,
+                                    Err(e) if e.absent => return Ok(Run::Nothing),
+                                    Err(e) => return Err(e),
+                                }
+                            }
+                            // A run too long to draw is left to say so, a curve at a time.
+                            let countable = to
+                                .checked_sub(from)
+                                .is_some_and(|more| more < MANY_LIMIT as i64);
+                            if !plain || !countable {
+                                return Ok(Run::Any);
+                            }
+                            let names = outer
+                                .iter()
+                                .map(|(v, _)| v)
+                                .chain(lets.iter().map(|(v, _)| v));
+                            let family =
+                                family.get_or_insert_with(|| Family::new(arc, env, names, var));
+                            let Some(family) = family.as_mut() else {
+                                return Ok(Run::Any);
+                            };
+                            if !family.bind(env) {
+                                return Ok(Run::Any);
+                            }
+                            let wide = match &style.width {
+                                Some(w) => pixels(w, env)?,
+                                None => DEFAULT_STROKE_WIDTH * dpr,
+                            };
+                            // As `push_spots` has it.
+                            let reach = (wide / 2.0).max(0.0) + size[0].max(size[1]);
+                            let empty = family.empties(along, from, to, view, width, height, reach);
+                            Ok(Run::Some(empty))
+                        })()?);
+                    }
+                    match &run {
+                        Some(Run::Nothing) => continue,
+                        Some(Run::Some(empty)) if empty[(n - from) as usize] => continue,
+                        _ => {}
+                    }
+                    env.set(var, n as f64);
+                    one(env, at, index)?;
                 }
                 Ok(())
             })?;
@@ -902,20 +1244,36 @@ pub fn build(
         let frame_only = !style.needs_arc_length();
         let lines = match &traced[i] {
             Some(lines) => lines.clone(),
-            None => lines_kept(
-                &mark.form,
-                env,
-                view,
-                width,
-                height,
-                frame_only,
-                if matches!(mark.form, Form::Field { .. }) {
+            None => {
+                let reach = if matches!(mark.form, Form::Field { .. }) {
                     half_width(style, env, dpr)?
                 } else {
                     0.0
-                },
-                Some((&*figure.kept, i)),
-            )?,
+                };
+                let kept = Some((&*figure.kept, i));
+                let trace = || {
+                    lines_kept(
+                        &mark.form, env, view, width, height, frame_only, reach, kept,
+                    )
+                };
+                match &mark.form {
+                    // A trace is the same while nothing it reads changes, as it is in one panel
+                    // while another is turned. The last number tells it from a measured curve's.
+                    Form::Field {
+                        field,
+                        grad,
+                        line: None,
+                        ..
+                    } => {
+                        let (w, h) = (f64::from(width), f64::from(height));
+                        let frame = [view.x[0], view.x[1], view.y[0], view.y[1], w, h, reach, 1.0];
+                        let exprs = [field, &grad[0], &grad[1]];
+                        let key = figure.kept.key(i, exprs, env, &frame);
+                        figure.kept.trace(i, key, trace)?
+                    }
+                    _ => trace()?,
+                }
+            }
         };
         for line in lines {
             // Ticks say two lengths are equal, so they wait for the stroke to reach its middle.
@@ -1299,26 +1657,36 @@ pub fn for_each(
     let Some(((var, range), rest)) = vars.split_first() else {
         *count += 1;
         if *count > MANY_LIMIT {
-            return Err(Error::new(format!(
-                "a collection has over {MANY_LIMIT} instances"
-            )));
+            return Err(too_many());
         }
         return each(env);
     };
-    let bound = |e: &Expr, env: &Env| match eval::real(e, env) {
-        Ok(v) => Ok(Some(v)),
-        Err(e) if e.absent => Ok(None),
-        Err(e) => Err(e),
-    };
-    let (Some(lo), Some(hi)) = (bound(&range[0], env)?, bound(&range[1], env)?) else {
+    let Some((lo, hi)) = whole_numbers(range, env)? else {
         return Ok(());
     };
-    let (lo, hi) = (lo.ceil() as i64, hi.floor() as i64);
     for i in lo..=hi {
         env.set(var, i as f64);
         for_each(rest, env, count, each)?;
     }
     Ok(())
+}
+
+fn too_many() -> Error {
+    Error::new(format!("a collection has over {MANY_LIMIT} instances"))
+}
+
+/// The whole numbers a collection's variable counts through, both ends included. None for a
+/// range that doesn't exist this frame.
+fn whole_numbers(range: &[Expr; 2], env: &Env) -> Result<Option<(i64, i64)>, Error> {
+    let bound = |e: &Expr| match eval::real(e, env) {
+        Ok(v) => Ok(Some(v)),
+        Err(e) if e.absent => Ok(None),
+        Err(e) => Err(e),
+    };
+    let (Some(lo), Some(hi)) = (bound(&range[0])?, bound(&range[1])?) else {
+        return Ok(None);
+    };
+    Ok(Some((lo.ceil() as i64, hi.floor() as i64)))
 }
 
 /// One instance's numbers.
@@ -1866,18 +2234,28 @@ fn push_line(
             return Ok(0.0);
         }
     }
-    let mut env = env.clone();
+    // The line's own values, for what its style reads along it: where along it a spot is, and
+    // how deep. They're a copy of `env`, made when something is first worked out there, since a
+    // stroke that's the same all along reads nothing, and a grid is thousands of those.
+    let mut own: Option<Env> = None;
+    let mut along_now = 0.0;
+    fn reading<'a>(own: &'a mut Option<Env>, env: &Env, along_now: f64) -> &'a mut Env {
+        let own = own.get_or_insert_with(|| env.clone());
+        own.set(SELF_T, along_now);
+        own
+    }
     let mut spot = |at: [f64; 2], run: f64, param: f64| -> Result<Spot, Error> {
-        env.set(SELF_T, run / total);
+        along_now = run / total;
         if let (true, Some(along)) = (by_depth, along) {
-            env.set(along.var, param);
-            let z = eval::real(along.depth, &env)?;
-            env.set(SELF_Z, z);
+            let own = reading(&mut own, env, along_now);
+            own.set(along.var, param);
+            let z = eval::real(along.depth, own)?;
+            own.set(SELF_Z, z);
         }
         // What doesn't read where along the stroke it is, is the first spot's at every spot.
         let width = match (&style.width, even_width) {
             (_, Some(width)) => width,
-            (Some(w), None) => pixels(w, &env)?,
+            (Some(w), None) => pixels(w, reading(&mut own, env, along_now))?,
             (None, None) => DEFAULT_STROKE_WIDTH * dpr,
         };
         if even {
@@ -1885,7 +2263,9 @@ fn push_line(
         }
         let inked = match (ink, even_ink) {
             (_, Some(inked)) => inked,
-            (Some(ink), None) => eval::real(ink, &env)?.clamp(0.0, 1.0),
+            (Some(ink), None) => {
+                eval::real(ink, reading(&mut own, env, along_now))?.clamp(0.0, 1.0)
+            }
             (None, None) => 1.0,
         };
         if even_inked {
@@ -1944,12 +2324,12 @@ fn push_line(
     let (mut on, mut period) = (0.0, 0.0);
     // A dash of no length is no dashing, so `dash: 0` draws solid, as `dash: none` does.
     let dash = match &style.dash {
-        Some(dash) => Some(pixels(dash, &env)?).filter(|d| *d > 0.0),
+        Some(dash) => Some(pixels(dash, reading(&mut own, env, along_now))?).filter(|d| *d > 0.0),
         None => None,
     };
     if let Some(dash) = dash {
         let gap = match &style.gap {
-            Some(gap) => pixels(gap, &env)?,
+            Some(gap) => pixels(gap, reading(&mut own, env, along_now))?,
             None => dash,
         };
         (on, period) = (dash, dash + gap);
@@ -2262,7 +2642,7 @@ mod tests {
         use crate::build;
         use crate::eval::Frame;
         use crate::frame::{Inputs, prepare};
-        use crate::stroke::FLOATS_PER_SEGMENT;
+        use crate::stroke::{FLOATS_PER_SEGMENT, SAMPLED, with_every_curve};
 
         fn with(n: f64) -> Inputs {
             Inputs {
@@ -2534,6 +2914,107 @@ mod tests {
             let f = build(doc, &["style d { fill: black }"]).unwrap();
             let err = prepare(&f, &Inputs::at(0.0), 10, 10, 1.0).unwrap_err();
             assert!(err.message.contains("instances"), "{err}");
+        }
+
+        /// A frame's strokes as bits, and how many curves were sampled for them.
+        fn drawn(doc: &str, sheet: &str, every: bool) -> (Vec<Vec<u32>>, usize) {
+            let f = build(doc, &[sheet]).unwrap();
+            let before = SAMPLED.get();
+            let draw = || prepare(&f, &Inputs::at(0.0), 400, 400, 1.0).unwrap();
+            let p = if every {
+                with_every_curve(draw)
+            } else {
+                draw()
+            };
+            let bits = |s: &Vec<f32>| s.iter().map(|v| v.to_bits()).collect();
+            (p.strokes.iter().map(bits).collect(), SAMPLED.get() - before)
+        }
+
+        /// A grid at every scale is a thousand lines each way, and a view shows a few dozen: the
+        /// level whose cells it can tell apart, and a line or two of each coarser one. Only
+        /// those are sampled, in a view two across and in one a millionth of that, and what's
+        /// drawn is what sampling every line draws, to the bit.
+        #[test]
+        fn a_grid_at_every_scale_samples_the_lines_a_view_may_show() {
+            let sheet = "style across, up { stroke: black;
+                             width: 0.75px·smoothstep(log(8), log(90), log(c·self.scale)) }";
+            for half in [1.0, 0.03, 1e-4, 2e-7] {
+                let (x, y) = (0.2222213, 0.9001307);
+                let doc = format!(
+                    "viewport {{ x: {}..{}, y: {}..{} }} style figure {{ width: 400px }}
+                     let at = ({x}, {y})
+                     curves across = parametric (t): (c·(round(at.x / c) + m), at.y + 60·c·t)
+                       for t in -1..1 for j in 0..9, m in -60..60 with c = 10^(-j)
+                     curves up = parametric (t): (at.x + 60·c·t, c·(round(at.y / c) + m))
+                       for t in -1..1 for j in 0..9, m in -60..60 with c = 10^(-j)",
+                    x - half,
+                    x + half,
+                    y - half,
+                    y + half
+                );
+                let (some, sampled) = drawn(&doc, sheet, false);
+                let (all, every) = drawn(&doc, sheet, true);
+                assert_eq!(some, all, "a view {half} either way");
+                let lines = |strokes: &[Vec<u32>]| strokes.iter().map(Vec::len).sum::<usize>();
+                assert!(lines(&some) > 0, "a view {half} either way draws nothing");
+                // Each line that's sampled is one a frame's width of the frame, at most.
+                assert!(
+                    sampled <= 260 && 3 * sampled <= every,
+                    "a view {half} either way: {sampled} lines sampled, of {every}"
+                );
+            }
+        }
+
+        /// The lines of a surface in a turned view cross the page at a slant, so a far one is
+        /// past no one edge of the frame all the way along, and it's told stretch by stretch.
+        /// What's drawn is what sampling every line draws.
+        #[test]
+        fn a_turned_surfaces_far_lines_are_left_out() {
+            let sheet = "style wires { stroke: black;
+                             width: 1px·smoothstep(log(16), log(60), log(c·self.scale)) }";
+            for (half, yaw) in [(0.5, 0.6), (1e-3, -2.1), (1e-5, 0.6), (1e-5, 1.3)] {
+                let (x, y) = (0.2222213, 0.9001307);
+                let doc = format!(
+                    "let at = ({x}, {y})
+                     fn on(v) = (v.x, v.y, 0.3·sin(3·v.x)·cos(2·v.y))
+                     let low = on((at.x - {half}, at.y - {half}))
+                     let high = on((at.x + {half}, at.y + {half}))
+                     viewport {{ fit: low high, pad: 1, up: z, yaw: {yaw}, pitch: 0.9 }}
+                     style figure {{ width: 400px }}
+                     curves wires = parametric (t): on((c·(round(at.x / c) + m), at.y + 30·c·t))
+                       for t in -1..1 for j in 0..7, m in -30..30 with c = 10^(-j)"
+                );
+                let (some, sampled) = drawn(&doc, sheet, false);
+                let (all, every) = drawn(&doc, sheet, true);
+                assert_eq!(some, all, "a view {half} either way, turned {yaw}");
+                assert!(some.iter().any(|s| !s.is_empty()), "{half}: nothing drawn");
+                assert!(
+                    2 * sampled <= every,
+                    "a view {half} either way, turned {yaw}: {sampled} sampled, of {every}"
+                );
+            }
+        }
+
+        /// A run of curves is told apart only where nothing but the curve's point reads the
+        /// variable that counts them. Where a `with` name does, or the range, each is looked at
+        /// by itself, and it's the same frame.
+        #[test]
+        fn a_run_whose_names_read_its_count_is_drawn_curve_by_curve() {
+            let sheet = "style lines { stroke: black; width: 1px }";
+            for lines in [
+                "(d, 5·t) for t in -1..1 for j in 0..2, m in -40..40 with d = m·10^(-j)",
+                "(m·10^(-j), t) for t in -1..m / 8 for j in 0..2, m in -40..40",
+                "(m / 10, 5·t) for t in -1..1 for m in -40..40",
+            ] {
+                let doc = format!(
+                    "viewport {{ x: -1..1, y: -1..1 }} style figure {{ width: 400px }}
+                     curves lines = parametric (t): {lines}"
+                );
+                let (some, _) = drawn(&doc, sheet, false);
+                let (all, _) = drawn(&doc, sheet, true);
+                assert_eq!(some, all, "{lines}");
+                assert!(some.iter().any(|s| !s.is_empty()), "{lines}: nothing drawn");
+            }
         }
 
         #[test]

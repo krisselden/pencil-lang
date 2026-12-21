@@ -473,20 +473,63 @@ pub fn frame_env(figure: &Figure, inputs: &Inputs) -> Result<Env, Error> {
             key.extend([i as u64, value.to_bits()]);
         }
     }
-    figure.kept.env(key, || {
-        scene_env(&figure.scene, inputs, Some(&figure.solved))
+    figure.kept.env(key, |near| {
+        let scene = &figure.scene;
+        let near = near.map(|(before, moved)| Near {
+            before,
+            moved: moved
+                .iter()
+                .map(|i| &*scene.bindings[*i as usize].id)
+                .collect(),
+            reads: figure.kept.reads(scene),
+        });
+        scene_env_near(scene, inputs, Some(&figure.solved), near)
     })
 }
 
+/// The values a scene had at the same time under other inputs, for `scene_env_near`.
+struct Near<'a> {
+    before: &'a Env,
+    /// The bindings whose values aren't what they were: the inputs that differ, to start with.
+    moved: Vec<&'a str>,
+    /// The names each binding reads.
+    reads: &'a [Vec<String>],
+}
+
 pub fn scene_env(scene: &Scene, inputs: &Inputs, memo: Option<&Solved>) -> Result<Env, Error> {
+    scene_env_near(scene, inputs, memo, None)
+}
+
+/// `scene_env`, taking from `near` each value that reads nothing that has moved since: while a
+/// reader turns a view or drags a point, most of a figure's values are what they were, and a
+/// value can be a long sum.
+fn scene_env_near<'a>(
+    scene: &'a Scene,
+    inputs: &Inputs,
+    memo: Option<&Solved>,
+    mut near: Option<Near<'a>>,
+) -> Result<Env, Error> {
     let mut env = Env::new(inputs.time);
     // A system's unknowns are bindings in a row, and one solve answers them all.
     let mut answer: Option<Result<Vec<f64>, Error>> = None;
-    for binding in &scene.bindings {
-        let value = match (
-            inputs.params.iter().find(|(id, _)| *id == binding.id),
-            &binding.expr,
-        ) {
+    for (place, binding) in scene.bindings.iter().enumerate() {
+        let input = inputs.params.iter().find(|(id, _)| *id == binding.id);
+        let a_solve = matches!(&binding.expr, Expr::App(head, _) if head == "Solved");
+        if let Some(near) = &near
+            && input.is_none()
+            && !a_solve
+            && !scene.params.iter().any(|p| p.id == binding.id)
+            && !near.reads[place]
+                .iter()
+                .any(|name| near.moved.contains(&name.as_str()))
+        {
+            match near.before.get(&binding.id) {
+                Some(value) => env.set(&binding.id, value),
+                None => env.set_absent(&binding.id),
+            }
+            continue;
+        }
+        let value = match (input, &binding.expr) {
             (Some((_, value)), _) => Ok(*value),
             (None, Expr::App(head, args)) if head == "Solved" => {
                 let [Expr::Num(system), Expr::Num(k)] = args.as_slice() else {
@@ -513,6 +556,13 @@ pub fn scene_env(scene: &Scene, inputs: &Inputs, memo: Option<&Solved>) -> Resul
             Ok(value) => env.set(&binding.id, value),
             Err(e) if e.absent => env.set_absent(&binding.id),
             Err(e) => return Err(e),
+        }
+        // What comes out the same has moved nothing that reads it.
+        if let Some(near) = &mut near {
+            let same = |env: &Env| env.get(&binding.id).map(f64::to_bits);
+            if same(&env) != same(near.before) {
+                near.moved.push(&binding.id);
+            }
         }
     }
     Ok(env)

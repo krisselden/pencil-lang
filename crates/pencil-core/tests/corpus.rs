@@ -8925,7 +8925,9 @@ fn telling_blocks_apart_changes_no_figure() {
                         )
                         .unwrap()
                 };
-                let (blocks, whole) = (draw(), pencil_core::trace::with_whole_grid(draw));
+                // Every corner of a trace, and every curve of a collection.
+                let whole = || pencil_core::stroke::with_every_curve(draw);
+                let (blocks, whole) = (draw(), pencil_core::trace::with_whole_grid(whole));
                 for (panel, (a, b)) in blocks.iter().zip(&whole).enumerate() {
                     let case = format!("{} at {t}, {width} wide, panel {panel}", pen.display());
                     let bits = |strokes: &[Vec<f32>]| -> Vec<Vec<u32>> {
@@ -8952,4 +8954,125 @@ fn telling_blocks_apart_changes_no_figure() {
         }
     }
     assert!(figures >= 30, "only {figures} figures were drawn");
+}
+
+/// What a figure keeps from one frame for the next changes nothing it draws: its values that read
+/// nothing an input moved, a curve's trace while nothing it reads changes, a collection's first
+/// points. And a collection leaves out only curves that would have drawn nothing. Every figure
+/// here, with each of its params at its least, its middle and its most, drawn after another
+/// frame, is what a figure that has drawn nothing draws with every curve sampled.
+#[test]
+fn what_a_figure_keeps_changes_no_frame() {
+    use pencil_core::frame::Inputs;
+    let mut figures = 0;
+    let mut moved = 0;
+    let corpus = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus");
+    let mut dirs: Vec<_> = std::fs::read_dir(&corpus)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.is_dir())
+        .collect();
+    dirs.sort();
+    for dir in dirs {
+        let mut files: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        files.sort();
+        let ends = |path: &std::path::Path, with: &str| path.extension().is_some_and(|e| e == with);
+        let sheet = files
+            .iter()
+            .find(|f| f.ends_with("plain.style"))
+            .or_else(|| files.iter().find(|f| ends(f, "style")));
+        let mut sheets = vec![std::fs::read_to_string(corpus.join("theme.style")).unwrap()];
+        sheets.extend(sheet.map(|f| std::fs::read_to_string(f).unwrap()));
+        let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+        for pen in files.iter().filter(|f| ends(f, "pen")) {
+            let source = std::fs::read_to_string(pen).unwrap();
+            let Ok(kept) = pencil_core::compose(&source, &sheets) else {
+                continue;
+            };
+            figures += 1;
+            // Each param's id and range, wherever the figure's description lists one.
+            fn found(value: &serde_json::Value, params: &mut Vec<(String, [f64; 2])>) {
+                match value {
+                    serde_json::Value::Object(map) => {
+                        for (key, value) in map {
+                            let listed = value.as_array().filter(|_| key == "params");
+                            for p in listed.into_iter().flatten() {
+                                let range = [p["min"].as_f64(), p["max"].as_f64()];
+                                if let (Some(id), [Some(lo), Some(hi)]) = (p["id"].as_str(), range)
+                                    && !params.iter().any(|(known, _)| known == id)
+                                {
+                                    params.push((id.to_string(), [lo, hi]));
+                                }
+                            }
+                            found(value, params);
+                        }
+                    }
+                    serde_json::Value::Array(values) => {
+                        values.iter().for_each(|value| found(value, params));
+                    }
+                    _ => {}
+                }
+            }
+            let mut params = Vec::new();
+            found(&kept.info(), &mut params);
+            // A frame with no param set, and then each param at three values, the rest left.
+            let mut frames = vec![Inputs::at(0.7)];
+            for (id, [lo, hi]) in params.iter().take(4) {
+                for value in [*lo, (lo + hi) / 2.0, *hi] {
+                    let mut inputs = Inputs::at(0.7);
+                    inputs.params.push((id.clone(), value));
+                    frames.push(inputs);
+                }
+            }
+            let draw = |composition: &pencil_core::Composition, inputs: &Inputs| {
+                composition.prepare(inputs, 640, 600, 2.0, None, &pencil_core::terms::Estimate)
+            };
+            for inputs in &frames {
+                let fresh = pencil_core::trace::with_whole_grid(|| {
+                    pencil_core::stroke::with_every_curve(|| {
+                        draw(&pencil_core::compose(&source, &sheets).unwrap(), inputs)
+                    })
+                });
+                let after = draw(&kept, inputs);
+                let case = format!("{} with {:?}", pen.display(), inputs.params);
+                let (fresh, after) = match (fresh, after) {
+                    (Ok(fresh), Ok(after)) => (fresh, after),
+                    // A value a figure can't be drawn at is one it can't be drawn at either way.
+                    (Err(a), Err(b)) => {
+                        assert_eq!(a.to_string(), b.to_string(), "{case}");
+                        continue;
+                    }
+                    (a, b) => panic!("{case}: {:?} and {:?}", a.err(), b.err()),
+                };
+                moved += usize::from(!inputs.params.is_empty());
+                for (panel, (a, b)) in after.iter().zip(&fresh).enumerate() {
+                    let case = format!("{case}, panel {panel}");
+                    let bits = |strokes: &[Vec<f32>]| -> Vec<Vec<u32>> {
+                        strokes
+                            .iter()
+                            .map(|s| s.iter().map(|v| v.to_bits()).collect())
+                            .collect()
+                    };
+                    assert_eq!(
+                        bits(&a.prepared.strokes),
+                        bits(&b.prepared.strokes),
+                        "{case}: strokes"
+                    );
+                    assert_eq!(
+                        bits(&a.prepared.inks),
+                        bits(&b.prepared.inks),
+                        "{case}: inks"
+                    );
+                    assert_eq!(a.prepared.geometry, b.prepared.geometry, "{case}: geometry");
+                    assert_eq!(a.prepared.values, b.prepared.values, "{case}: values");
+                    assert_eq!(a.prepared.labels, b.prepared.labels, "{case}: labels");
+                }
+            }
+        }
+    }
+    assert!(figures >= 30, "only {figures} figures were drawn");
+    assert!(moved >= 60, "only {moved} frames had a param set");
 }

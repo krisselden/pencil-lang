@@ -1460,6 +1460,10 @@ pub struct Kept {
     /// Each traced mark's field and gradient, resolved. They're the mark's own expressions, so
     /// only the values they read change from one frame to the next.
     fields: Mutex<HashMap<usize, fast::Program>>,
+    /// The names a mark's expressions read, for `key`.
+    names: Mutex<HashMap<usize, Vec<String>>>,
+    /// The names each binding reads, for `reads`.
+    reads: std::sync::OnceLock<Vec<Vec<String>>>,
 }
 
 /// How many inputs' values are kept.
@@ -1477,6 +1481,47 @@ impl Kept {
         fields.insert(mark, program);
     }
 
+    /// `kept_key` for a mark's own expressions, which are the same every frame: a field or a
+    /// surface's line is thousands of terms that read a few names, so which names is found once.
+    pub(crate) fn key<'a>(
+        &self,
+        mark: usize,
+        exprs: impl IntoIterator<Item = &'a Expr>,
+        env: &Env,
+        also: &[f64],
+    ) -> Vec<u64> {
+        let mut key: Vec<u64> = also.iter().map(|v| v.to_bits()).collect();
+        let mut names = self.names.lock().unwrap_or_else(|e| e.into_inner());
+        let names = names.entry(mark).or_insert_with(|| {
+            let mut found = Vec::new();
+            for e in exprs {
+                e.visit_syms(&mut |name| {
+                    if !found.iter().any(|known| known == name) {
+                        found.push(name.to_string());
+                    }
+                });
+            }
+            found
+        });
+        key.extend(
+            names
+                .iter()
+                .map(|name| env.get(name).map_or(u64::MAX, f64::to_bits)),
+        );
+        key
+    }
+
+    /// A mark's traced lines under `key`, or `work`'s, which are then kept: a curve that's only
+    /// stroked, which is traced where its stroke is built.
+    pub(crate) fn trace(
+        &self,
+        mark: usize,
+        key: Vec<u64>,
+        work: impl FnOnce() -> Result<Vec<crate::trace::Polyline>, Error>,
+    ) -> Result<Vec<crate::trace::Polyline>, Error> {
+        kept(&self.traces, mark, key, work)
+    }
+
     /// The points kept for a mark's curves under `key`, taken out to be added to, or none.
     pub(crate) fn take_firsts(&self, mark: usize, key: &[u64]) -> Vec<[f64; 2]> {
         let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
@@ -1492,22 +1537,56 @@ impl Kept {
         firsts.insert(mark, (key, points));
     }
 
-    /// The values kept under `key`, or `work`'s, which are then kept.
+    /// The values kept under `key`, or `work`'s, which are then kept. `work` is given the values
+    /// kept last for the same time and the same inputs with other values, if any were, and which
+    /// of the inputs differ, as their places in the key: most of a frame's values read none of
+    /// those, and are what they were.
     pub(crate) fn env(
         &self,
         key: Vec<u64>,
-        work: impl FnOnce() -> Result<Env, Error>,
+        work: impl FnOnce(Option<(&Env, Vec<u64>)>) -> Result<Env, Error>,
     ) -> Result<Env, Error> {
         let mut envs = self.envs.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((_, env)) = envs.iter().find(|(known, _)| *known == key) {
             return Ok(env.clone());
         }
-        let env = work()?;
+        // A key is the time, and then each input's binding and its value.
+        let alike = |known: &[u64]| {
+            known.len() == key.len()
+                && known[0] == key[0]
+                && known[1..]
+                    .chunks(2)
+                    .zip(key[1..].chunks(2))
+                    .all(|(a, b)| a[0] == b[0])
+        };
+        let near = envs.iter().rev().find(|(known, _)| alike(known));
+        let near = near.map(|(known, env)| {
+            let pairs = known[1..].chunks(2).zip(key[1..].chunks(2));
+            let moved = pairs.filter(|(a, b)| a[1] != b[1]).map(|(a, _)| a[0]);
+            (env, moved.collect())
+        });
+        let env = work(near)?;
         if envs.len() == ENVS_KEPT {
             envs.remove(0);
         }
         envs.push((key, env.clone()));
         Ok(env)
+    }
+
+    /// The names each of a scene's bindings reads, found once.
+    pub(crate) fn reads(&self, scene: &Scene) -> &[Vec<String>] {
+        self.reads.get_or_init(|| {
+            let names = |binding: &crate::ir::Binding| {
+                let mut found = Vec::new();
+                binding.expr.visit_syms(&mut |name| {
+                    if !found.iter().any(|known| known == name) {
+                        found.push(name.to_string());
+                    }
+                });
+                found
+            };
+            scene.bindings.iter().map(names).collect()
+        })
     }
 }
 
