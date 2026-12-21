@@ -233,6 +233,28 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for
        each 1 across where it crosses zero at the answer. So nothing is cut off, a document doesn't read the view that's
        shown, and the surface is seen flattening into its plane at a true scale.
+     - **Each surface is drawn over a floor, since 2026-12-21.** Kris, of the surfaces drawn everywhere: a lot of
+       surface is hard to read, the tangent plane's line could barely be seen, there was no ground plane, which is
+       what ties the two views together, and the site's normal helped tie the tangent plane to its point. The
+       floor is a square of the plane around the step and the answer, as the plane's own view is, half as far
+       again each way as they are apart. Each surface's view fits it. On it are the plane's grid, the surface's
+       lines above the grid's, the tangent plane over the same square, the plane's line as heavy as the zero
+       curve, and the plane's normal from the point it touches at. A height still has one scale for every step.
+       The surface's lines come in sooner than the grid's, a faint mesh at 30 across the floor and full at about
+       12, and the floor's own grid is at 0.45 under them: with the grid's weights the floor was heavier than
+       the surface over it.
+       - **A level's lines are the ones on the floor,** counted from its edges, and the finest level is the power
+         of ten with no more than 50 lines across it, where it was 61 lines of each of ten levels around the
+         answer, 30 cells long each way. So a surface is some 110 curves a frame at most, where it was 1,220,
+         and its floor's grid is as many again. Natively a frame in which nothing changes is 2.0, 2.5 and 2.4 ms
+         at steps 0, 2 and 4, where it was 4.7, 5.6 and 8.6, a turning one 11.2, 6.2 and 5.4, where it was 13.1,
+         9.2 and 12.2, and one while the views move 5.1 to 6.1, where it was 8.2. On the page a turning frame is
+         18.2, 11.0 and 9.9 ms, where it was 19.7, 15.6 and 19.0: step 0 is hardly faster, and where its time
+         goes hasn't been looked at.
+       - **The zero curve and the plane's line run on past the floor,** to the panel's edge, where the site cuts
+         both off at its box. There's no surface or plane over them out there. Pencil has no way to cut a mark
+         off at a region: `corpus/024-level-curve` does it for a parametric curve with a square root that has no
+         value outside a square, which an implicit curve can't. Open, on issue 7.
      - **Two changes in the core for it** (`docs/decisions.md`, 2026-12-18): a `fit` view a reader turns stays on what
        it fits, and an implicit curve is drawn in the plane z = 0 of a turned view, so each surface has its zero curve
        on the floor.

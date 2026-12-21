@@ -4,9 +4,9 @@
 // The first panel is the plane of (μ, ν). The two curves are where F is zero and where G is, and
 // they cross at the answer. At the step's point, each surface's tangent plane meets height 0 in a
 // straight line, and the two lines cross at the next point. The other two panels are the
-// surfaces themselves, the height F and the height G over that plane, each with its tangent
-// plane, which is where its line comes from. Every view closes in on what's left of the step, and
-// the surfaces flatten into their planes.
+// surfaces themselves, the height F and the height G over a square of that plane, the floor,
+// each with its tangent plane and the plane's normal: the plane is where its line comes from.
+// Every view closes in on what's left of the step, and the surfaces flatten into their planes.
 doc newton_doyle
 
 let q = 3
@@ -59,14 +59,30 @@ let lift_G = 0.6 / abs(∇G(root))
 fn ground(v) = (v.x, v.y, 0)
 fn on_F(v) = (v.x, v.y, lift_F·F(v))
 fn on_G(v) = (v.x, v.y, lift_G·G(v))
-// Each tangent plane, a step d from the point it touches at.
-fn plane_F(d) = (from.x + d.x, from.y + d.y, lift_F·(f_k + df_k.x·d.x + df_k.y·d.y))
-fn plane_G(d) = (from.x + d.x, from.y + d.y, lift_G·(g_k + dg_k.x·d.x + dg_k.y·d.y))
+// The floor: the square of the plane that each surface is drawn over. It's around the step and
+// the answer, as the plane's own view is, half as far again each way as they are apart.
+let low = (min(min(from.x, to.x), root.x), min(min(from.y, to.y), root.y))
+let high = (max(max(from.x, to.x), root.x), max(max(from.y, to.y), root.y))
+let mid = (low + high) / 2
+let half = 1.5·max(high.x - low.x, high.y - low.y)
+fn floor_at(d) = mid + half·d
+// The finest grid lines that are drawn over it: the power of ten with no more than 50 across.
+let deep = floor(log(25 / half))
+// Each tangent plane, over the floor: its height at v is what F or G would be there if it were as
+// straight as it is at the step's point.
+fn plane_F(v) = (v.x, v.y, lift_F·(f_k + df_k.x·(v.x - from.x) + df_k.y·(v.y - from.y)))
+fn plane_G(v) = (v.x, v.y, lift_G·(g_k + dg_k.x·(v.x - from.x) + dg_k.y·(v.y - from.y)))
+// And each plane's normal, from the point it touches at: up the plane's own slope, and a third
+// of the floor long.
+let slope_F = lift_F·df_k
+let slope_G = lift_G·dg_k
+fn normal_F(n) = on_F(from) + n·(-slope_F.x, -slope_F.y, 1) / sqrt(1 + abs(slope_F)²)
+fn normal_G(n) = on_G(from) + n·(-slope_G.x, -slope_G.y, 1) / sqrt(1 + abs(slope_G)²)
 let base = ground(from)
 let landing = ground(to)
-let goal = ground(root)
-// The patch of each plane that's drawn: far enough each way to reach its line.
-let patch = 1.25·reach
+// A plane's line on the floor runs on past it, as the zero curve does: this far each way is out
+// of any view of the floor, however low it's seen from.
+let far = 30·half
 
 panel plane "The plane of (μ, ν)" {
   viewport { fit: from to root, pad: 1 }
@@ -89,36 +105,59 @@ panel plane "The plane of (μ, ν)" {
 
 panel height_F "height F(μ, ν)" {
   let top = on_F(from)
-  viewport { fit: base landing goal top, pad: 1, up: z, yaw: turn, pitch: tilt }
+  let corner_a = ground(floor_at(-1 - i))
+  let corner_b = ground(floor_at(1 - i))
+  let corner_c = ground(floor_at(1 + i))
+  let corner_d = ground(floor_at(-1 + i))
+  viewport { fit: corner_a corner_b corner_c corner_d top, pad: 0.08, up: z, yaw: turn, pitch: tilt }
   handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
 
-  // The surface, as lines that belong to it, at the same places as the plane's grid.
-  curves wires_mu = parametric (t): on_F((c·(round(root.x / c) + m), root.y + 30·c·t)) for t in -1..1 for j in 0..9, m in -30..30 with c = 10^(-j) tag wires
-  curves wires_nu = parametric (t): on_F((root.x + 30·c·t, c·(round(root.y / c) + m))) for t in -1..1 for j in 0..9, m in -30..30 with c = 10^(-j) tag wires
+  // The floor, with the plane's grid on it, and where the surface crosses it.
+  region floor = corner_a, corner_b, corner_c, corner_d tag floors
+  curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
+  curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
   curve zero_F = implicit (x, y): F((x, y)) = 0
 
-  region tangent = plane_F(patch·(-1 - i)), plane_F(patch·(1 - i)), plane_F(patch·(1 + i)), plane_F(patch·(-1 + i)) tag planes
-  curves sheet = parametric (t): plane_F(patch·(s / 2 + t·i)·d) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
-  segment line_F = ground(to - 1.6·patch·along_F), ground(to + 1.6·patch·along_F)
+  // The surface over the floor, as lines that belong to it, above the grid's.
+  curves wires_mu = parametric (t): on_F((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag wires
+  curves wires_nu = parametric (t): on_F((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag wires
+
+  // The tangent plane over the same floor, and the line it meets the floor's plane in.
+  region tangent = plane_F(floor_at(-1 - i)), plane_F(floor_at(1 - i)), plane_F(floor_at(1 + i)), plane_F(floor_at(-1 + i)) tag planes
+  curves sheet = parametric (t): plane_F(floor_at((s / 2 + t·i)·d)) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
+  segment line_F = ground(to - far·along_F), ground(to + far·along_F)
   segment rise = base, top
   arrow step = base, landing
+  arrow normal = top, normal_F(0.6·half) tag normals
   dot base, landing, top
 }
 
 panel height_G "height G(μ, ν)" {
   let top = on_G(from)
-  viewport { fit: base landing goal top, pad: 1, up: z, yaw: turn, pitch: tilt }
+  let corner_a = ground(floor_at(-1 - i))
+  let corner_b = ground(floor_at(1 - i))
+  let corner_c = ground(floor_at(1 + i))
+  let corner_d = ground(floor_at(-1 + i))
+  viewport { fit: corner_a corner_b corner_c corner_d top, pad: 0.08, up: z, yaw: turn, pitch: tilt }
   handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
 
-  curves wires_mu = parametric (t): on_G((c·(round(root.x / c) + m), root.y + 30·c·t)) for t in -1..1 for j in 0..9, m in -30..30 with c = 10^(-j) tag wires
-  curves wires_nu = parametric (t): on_G((root.x + 30·c·t, c·(round(root.y / c) + m))) for t in -1..1 for j in 0..9, m in -30..30 with c = 10^(-j) tag wires
+  // The floor, with the plane's grid on it, and where the surface crosses it.
+  region floor = corner_a, corner_b, corner_c, corner_d tag floors
+  curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
+  curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
   curve zero_G = implicit (x, y): G((x, y)) = 0
 
-  region tangent = plane_G(patch·(-1 - i)), plane_G(patch·(1 - i)), plane_G(patch·(1 + i)), plane_G(patch·(-1 + i)) tag planes
-  curves sheet = parametric (t): plane_G(patch·(s / 2 + t·i)·d) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
-  segment line_G = ground(to - 1.6·patch·along_G), ground(to + 1.6·patch·along_G)
+  // The surface over the floor, as lines that belong to it, above the grid's.
+  curves wires_mu = parametric (t): on_G((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag wires
+  curves wires_nu = parametric (t): on_G((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag wires
+
+  // The tangent plane over the same floor, and the line it meets the floor's plane in.
+  region tangent = plane_G(floor_at(-1 - i)), plane_G(floor_at(1 - i)), plane_G(floor_at(1 + i)), plane_G(floor_at(-1 + i)) tag planes
+  curves sheet = parametric (t): plane_G(floor_at((s / 2 + t·i)·d)) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
+  segment line_G = ground(to - far·along_G), ground(to + far·along_G)
   segment rise = base, top
   arrow step = base, landing
+  arrow normal = top, normal_G(0.6·half) tag normals
   dot base, landing, top
 }
 
