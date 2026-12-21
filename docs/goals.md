@@ -205,11 +205,18 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
            A frame while the views move keeps the numbers and uses none, and is 9.4 ms where it was 9.1.
          - **It didn't leave a turn what a still frame costs,** as the note before this guessed. What a turn
            still does that a still frame doesn't is below.
-       - **What's left,** by what a sample of a turning frame says:
-         - **Telling which of a surface's lines may show is a third of a turning frame,** and it's asked again
-           each frame, since it's of the view: a run's blocks, each line's own range, and resolving the point
-           for both, which is a tenth of a frame while the views move too. A resolved point could be kept from
-           one frame to the next, as a traced field's is (`Kept::fields`).
+       - **A collection's point is resolved once, 2026-12-21.** It was resolved again every frame, for one curve
+         and for a run of them, though it's the mark's own expressions and only the values they read change. A
+         collection now keeps both (`Kept::points`, a `fast::Program` each, as a traced field's is) and gives
+         them the frame's values. A name that stops having a value leaves no tape, and the point is resolved
+         again when it has one. About a millisecond of every frame, natively: a frame in which nothing changes
+         is 4.7, 5.6 and 8.6 ms at steps 0, 2 and 4, where it was 5.8, 6.5 and 9.3, a turning one 13.1, 9.2 and
+         12.2, where it was 13.8, 10.1 and 13.1, and one while the views move 8.2, where it was 9.4. On the page
+         a turning frame's work is 20, 16 and 19 ms where it was 21, 17 and 20, and a step's is what it was, 18
+         to 32: what's left of a frame there isn't this.
+       - **What's left,** by what a sample of a turning frame said before that last change:
+         - **Telling which of a surface's lines may show is a quarter of a turning frame,** and it's asked again
+           each frame, since it's of the view: a run's blocks, and each line's own range.
          - **The coarsest three levels of a surface's lines are still sampled,** some 180 a collection, for nothing.
            `abs(exp(z))` is worked out as a square root of two squares, whose range is loose over a block wide
            enough to tell of them, and has none where both parts cross zero. Written as `exp(real(z))` it should
@@ -218,6 +225,9 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
          - **A zero curve on a turned floor is traced again each turn,** a sixth of a turning frame: its field
            is read through the view, so the turn is in everything it reads. Traced on the floor and then drawn
            through the view it would be kept, and its corners would be other corners, so not the same to the bit.
+         - **What the page does with a frame beyond preparing it isn't measured.** Natively a frame is prepared
+           in 8 to 13 ms, and the page's work in one is 16 to 32 in a headless Chromium that draws in software,
+           which says nothing of a GPU. A trace from a browser with one would say what's left there.
      - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
        that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for

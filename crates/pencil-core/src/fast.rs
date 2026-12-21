@@ -790,10 +790,12 @@ impl Step {
 /// tracing it.
 #[derive(Debug)]
 pub struct Program {
-    /// Each name read, and its slot. The loop's variables aren't among them.
+    /// Each name read, and its slot. The loop's variables and the locals aren't among them.
     names: Vec<(String, u32)>,
     values: Vec<f64>,
     variables: Vec<u32>,
+    /// The slots of names that are set between loops, as a collection's are for each curve.
+    locals: Vec<u32>,
     tapes: Vec<Tape>,
 }
 
@@ -803,7 +805,6 @@ impl Program {
     pub fn new(groups: &[&[&Expr]], variables: &[&str], env: &Env) -> Option<Program> {
         let mut slots = Slots::new();
         let variables: Vec<u32> = variables.iter().map(|v| slots.variable(v)).collect();
-        let mut tapes = Vec::with_capacity(groups.len());
         let mut resolved = Vec::with_capacity(groups.len());
         for group in groups {
             let nodes: Vec<Node> = group
@@ -812,22 +813,81 @@ impl Program {
                 .collect::<Option<_>>()?;
             resolved.push(nodes);
         }
-        for nodes in &resolved {
-            let nodes: Vec<&Node> = nodes.iter().collect();
-            tapes.push(Tape::new(&nodes, &slots, &variables)?);
+        let groups: Vec<Vec<&Node>> = resolved
+            .iter()
+            .map(|nodes| nodes.iter().collect())
+            .collect();
+        let groups: Vec<&[&Node]> = groups.iter().map(Vec::as_slice).collect();
+        Program::laid(&slots, &groups, &variables, &[])
+    }
+
+    /// `new`, of expressions already resolved into `slots`. `locals` are slots that are neither
+    /// the loop's nor the frame's: `set_local` gives each its value, and then `settle`.
+    pub fn laid(
+        slots: &Slots,
+        groups: &[&[&Node]],
+        variables: &[u32],
+        locals: &[u32],
+    ) -> Option<Program> {
+        let mut tapes = Vec::with_capacity(groups.len());
+        for nodes in groups {
+            tapes.push(Tape::new(nodes, slots, variables)?);
         }
         let names = slots
             .index
             .iter()
-            .filter(|(_, slot)| !variables.contains(slot))
+            .filter(|(_, slot)| !variables.contains(slot) && !locals.contains(slot))
             .map(|(name, slot)| (name.clone(), *slot))
             .collect();
         Some(Program {
             names,
-            values: slots.values,
-            variables,
+            values: slots.values.clone(),
+            variables: variables.to_vec(),
+            locals: locals.to_vec(),
             tapes,
         })
+    }
+
+    /// Gives the local at this place in `locals` its value. `settle` before the next `run`.
+    pub fn set_local(&mut self, local: usize, value: f64) {
+        self.values[self.locals[local] as usize] = value;
+    }
+
+    /// Works out again what doesn't read the loop's variables, after a local changed.
+    pub fn settle(&mut self) {
+        for tape in &mut self.tapes {
+            tape.settle(&self.values);
+        }
+    }
+
+    /// `Tape::stage` for a group, with the late slots by name. A name nothing reads is no slot.
+    pub fn stage(&mut self, group: usize, late: &[&str]) -> Option<usize> {
+        let named = |name: &&str| self.names.iter().find(|(known, _)| known == name);
+        let late: Vec<u32> = late
+            .iter()
+            .filter_map(named)
+            .map(|(_, slot)| *slot)
+            .collect();
+        self.tapes[group].stage(&late)
+    }
+
+    /// How many numbers `early` keeps of a group, if it's staged.
+    pub fn staged(&self, group: usize) -> Option<usize> {
+        let tape = &self.tapes[group];
+        (tape.late < tape.steps.len()).then_some(tape.early.len())
+    }
+
+    /// `Tape::early`, `Tape::run_late` and `Tape::shape` for a group.
+    pub fn early(&self, group: usize, into: &mut [f64]) {
+        self.tapes[group].early(into);
+    }
+
+    pub fn run_late(&mut self, group: usize, early: &[f64]) {
+        self.tapes[group].run_late(&self.values, early);
+    }
+
+    pub fn shape(&self, group: usize) -> u64 {
+        self.tapes[group].shape()
     }
 
     /// Takes another frame's values. False if a name has none there, and then this isn't for it.

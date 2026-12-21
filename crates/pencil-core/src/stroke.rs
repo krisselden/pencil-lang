@@ -101,16 +101,25 @@ pub fn sample_arc_within(
 /// A curve's point, resolved once for every sample of it, and for every instance of a collection
 /// of it: resolving is the cost of many samples, and a collection can be thousands of curves.
 struct ArcProgram {
-    slots: fast::Slots,
-    var: u32,
-    point: [Option<fast::Node>; 2],
-    /// The point laid out to run at one sample after another, where it can be.
-    tape: Option<fast::Tape>,
+    /// The point laid out to run at one sample after another, where it can be: its two
+    /// coordinates, for a loop that sets the curve's parameter. It's all a frame needs of the
+    /// point, so a collection keeps it for the next one.
+    fast: Option<fast::Program>,
+    /// And where it can't, the point as it resolved, for `fast::run` or for `eval`.
+    slow: Option<Slow>,
     /// The names that differ from one instance to the next, which `bind` reads again.
-    locals: Vec<(String, u32)>,
+    locals: Vec<String>,
     /// Where the tape is staged to work a point out again from what it kept before the view's
     /// turn was read: how many numbers it keeps of a point, and the tape's shape.
     staged: Option<(usize, u64)>,
+}
+
+/// A point that isn't a tape's to work out.
+struct Slow {
+    slots: fast::Slots,
+    var: u32,
+    point: [Option<fast::Node>; 2],
+    locals: Vec<u32>,
 }
 
 /// The names a view's turn is read by: what a point in space is drawn through.
@@ -133,29 +142,52 @@ impl ArcProgram {
         locals: impl Iterator<Item = &'a String>,
         late: &[&str],
     ) -> Self {
+        #[cfg(test)]
+        RESOLVED.set(RESOLVED.get() + 1);
         let mut slots = fast::Slots::new();
-        let locals = locals
-            .map(|name| (name.clone(), slots.variable(name)))
-            .collect();
+        let locals: Vec<String> = locals.cloned().collect();
+        let local_slots: Vec<u32> = locals.iter().map(|name| slots.variable(name)).collect();
         let var = slots.variable(&arc.var);
         let point = [
             fast::compile(&arc.point[0], &mut slots, env),
             fast::compile(&arc.point[1], &mut slots, env),
         ];
-        let mut tape = match &point {
-            [Some(x), Some(y)] => fast::Tape::new(&[x, y], &slots, &[var]),
+        let mut fast = match &point {
+            [Some(x), Some(y)] => fast::Program::laid(&slots, &[&[x, y]], &[var], &local_slots),
             _ => None,
         };
-        let late: Vec<u32> = late.iter().filter_map(|name| slots.find(name)).collect();
-        let staged = tape.as_mut().filter(|_| !late.is_empty()).and_then(|tape| {
-            let kept = tape.stage(&late)?;
-            (kept <= STAGED_MOST).then(|| (kept, tape.shape()))
-        });
-        Self {
+        if let Some(program) = fast.as_mut().filter(|_| !late.is_empty()) {
+            program.stage(0, late);
+        }
+        let slow = fast.is_none().then_some(Slow {
             slots,
             var,
             point,
-            tape,
+            locals: local_slots,
+        });
+        Self::of(fast, slow, locals)
+    }
+
+    /// A point's tape from an earlier frame, with this frame's values: what `staged` would make
+    /// of the same curve now. None if a name it reads has no value now, and then it isn't a tape.
+    fn kept<'a>(
+        mut program: fast::Program,
+        env: &Env,
+        locals: impl Iterator<Item = &'a String>,
+    ) -> Option<Self> {
+        program
+            .refresh(env)
+            .then(|| Self::of(Some(program), None, locals.cloned().collect()))
+    }
+
+    fn of(fast: Option<fast::Program>, slow: Option<Slow>, locals: Vec<String>) -> Self {
+        let staged = fast.as_ref().and_then(|program| {
+            let kept = program.staged(0).filter(|kept| *kept <= STAGED_MOST)?;
+            Some((kept, program.shape(0)))
+        });
+        Self {
+            fast,
+            slow,
             locals,
             staged,
         }
@@ -163,14 +195,19 @@ impl ArcProgram {
 
     /// Takes this instance's values. False if one has none, and then this isn't for it.
     fn bind(&mut self, env: &Env) -> bool {
-        for (name, slot) in &self.locals {
-            match env.get(name) {
-                Some(value) => self.slots.set(*slot, value),
-                None => return false,
+        for (k, name) in self.locals.iter().enumerate() {
+            let Some(value) = env.get(name) else {
+                return false;
+            };
+            if let Some(program) = &mut self.fast {
+                program.set_local(k, value);
+            }
+            if let Some(slow) = &mut self.slow {
+                slow.slots.set(slow.locals[k], value);
             }
         }
-        if let Some(tape) = &mut self.tape {
-            tape.settle(self.slots.values());
+        if let Some(program) = &mut self.fast {
+            program.settle();
         }
         true
     }
@@ -190,14 +227,14 @@ impl ArcProgram {
         if EVERY_CURVE.get() {
             return false;
         }
-        let Some(tape) = &mut self.tape else {
+        let Some(program) = &mut self.fast else {
             return false;
         };
         let block = [[range[0].min(range[1]), range[0].max(range[1])]];
-        if !tape.bound(&[self.var], &block) {
+        if !program.bound(0, &block) {
             return false;
         }
-        let (Some(x), Some(y)) = (tape.range(0), tape.range(1)) else {
+        let (Some(x), Some(y)) = (program.range(0, 0), program.range(0, 1)) else {
             return false;
         };
         // A device coordinate rises or falls with its own, so the range's ends are its ends.
@@ -223,11 +260,10 @@ const FAMILY_BLOCKS: usize = 64;
 /// says of many curves at once that a stretch of each stays off the frame, which is most of a
 /// grid at every scale: its coarse levels have a line or two in a view, of a hundred each.
 struct Family {
-    slots: fast::Slots,
-    vars: [u32; 2],
-    tape: fast::Tape,
+    /// The point's two coordinates, for a loop that sets the curve's parameter and the count.
+    program: fast::Program,
     /// The names that differ from one run to the next, which `bind` reads again.
-    locals: Vec<(String, u32)>,
+    locals: Vec<String>,
 }
 
 impl Family {
@@ -239,31 +275,37 @@ impl Family {
         locals: impl Iterator<Item = &'a String>,
         count: &str,
     ) -> Option<Self> {
+        #[cfg(test)]
+        RESOLVED.set(RESOLVED.get() + 1);
         let mut slots = fast::Slots::new();
-        let locals = locals
-            .map(|name| (name.clone(), slots.variable(name)))
-            .collect();
+        let locals: Vec<String> = locals.cloned().collect();
+        let local_slots: Vec<u32> = locals.iter().map(|name| slots.variable(name)).collect();
         let vars = [slots.variable(&arc.var), slots.variable(count)];
         let x = fast::compile(&arc.point[0], &mut slots, env)?;
         let y = fast::compile(&arc.point[1], &mut slots, env)?;
-        let tape = fast::Tape::new(&[&x, &y], &slots, &vars)?;
-        Some(Self {
-            slots,
-            vars,
-            tape,
-            locals,
-        })
+        let program = fast::Program::laid(&slots, &[&[&x, &y]], &vars, &local_slots)?;
+        Some(Self { program, locals })
+    }
+
+    /// A run's tape from an earlier frame, with this frame's values, as `ArcProgram::kept` is.
+    fn kept<'a>(
+        mut program: fast::Program,
+        env: &Env,
+        locals: impl Iterator<Item = &'a String>,
+    ) -> Option<Self> {
+        let locals = locals.cloned().collect();
+        program.refresh(env).then_some(Self { program, locals })
     }
 
     /// Takes this run's values. False if one has none, and then nothing is told of the run.
     fn bind(&mut self, env: &Env) -> bool {
-        for (name, slot) in &self.locals {
+        for (k, name) in self.locals.iter().enumerate() {
             match env.get(name) {
-                Some(value) => self.slots.set(*slot, value),
+                Some(value) => self.program.set_local(k, value),
                 None => return false,
             }
         }
-        self.tape.settle(self.slots.values());
+        self.program.settle();
         true
     }
 
@@ -314,8 +356,8 @@ impl Family {
                     (from + at[1] as i64 - 1) as f64,
                 ],
             ];
-            let found = match self.tape.bound(&self.vars, &block) {
-                true => self.tape.range(0).zip(self.tape.range(1)),
+            let found = match self.program.bound(0, &block) {
+                true => self.program.range(0, 0).zip(self.program.range(0, 1)),
                 false => None,
             };
             let mut leans = [1.0, 1.0];
@@ -368,6 +410,8 @@ impl Family {
 thread_local! {
     /// How many curves this thread has sampled, for tests of what a collection leaves out.
     static SAMPLED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many times this thread has resolved a collection's point, for one curve or a run.
+    static RESOLVED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
     /// How many first points this thread has worked out whole, and how many from what was kept
     /// of them before the view's turn, for tests of what a turn costs.
     static WORKED: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
@@ -468,35 +512,35 @@ fn sample_with(
             complete: true,
         });
     }
-    let ArcProgram {
-        slots,
-        var,
-        point,
-        tape,
-        ..
-    } = program;
+    let ArcProgram { fast, slow, .. } = program;
     // Only what the fast way leaves to `eval` needs its own values to change.
     let mut slow_env: Option<Env> = None;
     // The point at `t`. With a `row`, which is only for a staged tape: from what the row keeps
     // of the point, if it does, and if not the row is given what this run can keep.
     let mut at = |t: f64, row: Option<&mut [f64]>| -> Result<Option<[f64; 2]>, Error> {
-        if let Some(tape) = tape {
+        if let Some(program) = fast {
             match row {
-                Some(row) if row[0] == 1.0 => tape.run_late(slots.values(), &row[1..]),
+                Some(row) if row[0] == 1.0 => program.run_late(0, &row[1..]),
                 row => {
-                    slots.set(*var, t);
-                    tape.run(slots.values());
+                    program.set(0, t);
+                    program.run(0);
                     if let Some(row) = row {
                         row[0] = 1.0;
-                        tape.early(&mut row[1..]);
+                        program.early(0, &mut row[1..]);
                     }
                 }
             }
-            let (x, y) = (tape.out(0), tape.out(1));
+            let (x, y) = (program.out(0, 0), program.out(0, 1));
             // A point at infinity, such as a pole, isn't a point to draw through.
             return Ok((x.is_finite() && y.is_finite()).then_some([x, y]));
         }
-        if let [Some(x), Some(y)] = point {
+        if let Some(Slow {
+            slots,
+            var,
+            point: [Some(x), Some(y)],
+            ..
+        }) = slow
+        {
             slots.set(*var, t);
             match (fast::run(x, slots), fast::run(y, slots)) {
                 // A point at infinity, such as a pole, isn't a point to draw through.
@@ -1000,6 +1044,12 @@ pub fn build(
                 None => frame::Firsts::default(),
             };
             let mut index = 0;
+            // The point as the last frame resolved it, for one curve and for a run of them. The
+            // expressions are the mark's own, so only the values they read have changed.
+            let [mut point_before, mut family_before] = match &key {
+                Some(_) => figure.kept.take_points(i),
+                None => [None, None],
+            };
             // Resolved at the first instance, when its names have values, and used for the rest.
             let mut program: Option<ArcProgram> = None;
             // A width that's the same all along a curve says before it's sampled whether there's
@@ -1067,7 +1117,10 @@ pub fn build(
                     .map(|(v, _)| v)
                     .chain(lets.iter().map(|(v, _)| v));
                 let resolved = program.get_or_insert_with(|| {
-                    let program = ArcProgram::staged(&arc, env, names, turn);
+                    let before = point_before.take();
+                    let program = before
+                        .and_then(|program| ArcProgram::kept(program, env, names.clone()))
+                        .unwrap_or_else(|| ArcProgram::staged(&arc, env, names, turn));
                     // What was kept is for a tape laid out as this one is, or it's no use.
                     let (row, shape) = program
                         .staged
@@ -1196,8 +1249,12 @@ pub fn build(
                                 .iter()
                                 .map(|(v, _)| v)
                                 .chain(lets.iter().map(|(v, _)| v));
-                            let family =
-                                family.get_or_insert_with(|| Family::new(arc, env, names, var));
+                            let family = family.get_or_insert_with(|| {
+                                let before = family_before.take();
+                                before
+                                    .and_then(|program| Family::kept(program, env, names.clone()))
+                                    .or_else(|| Family::new(arc, env, names, var))
+                            });
                             let Some(family) = family.as_mut() else {
                                 return Ok(Run::Any);
                             };
@@ -1226,6 +1283,10 @@ pub fn build(
             })?;
             if let Some(key) = key {
                 figure.kept.keep_firsts(i, key, firsts);
+                // One that no curve asked for this frame is still what the next would resolve.
+                let point = program.and_then(|program| program.fast).or(point_before);
+                let run = family.flatten().map(|family| family.program);
+                figure.kept.keep_points(i, [point, run.or(family_before)]);
             }
             layers.push(segments);
             inks.push(layer_inks);
@@ -2736,7 +2797,7 @@ mod tests {
         use crate::build;
         use crate::eval::Frame;
         use crate::frame::{Inputs, prepare};
-        use crate::stroke::{FLOATS_PER_SEGMENT, SAMPLED, WORKED, with_every_curve};
+        use crate::stroke::{FLOATS_PER_SEGMENT, RESOLVED, SAMPLED, WORKED, with_every_curve};
 
         fn with(n: f64) -> Inputs {
             Inputs {
@@ -3179,6 +3240,59 @@ mod tests {
                     }
                     before = [lift, turn, tilt];
                 }
+            }
+        }
+
+        /// A collection's point is the mark's own expressions, so it's resolved for the first
+        /// frame and given each later frame's values: after a param moves, a view moves, and a
+        /// turn. A name that stops having a value leaves nothing to draw, and no tape, and the
+        /// point is resolved again once it has one. Each frame is what a figure that kept
+        /// nothing draws, to the bit.
+        #[test]
+        fn a_collections_point_is_resolved_once_for_every_frame() {
+            let doc = "param p = 0.5 in -3..3
+                       param turn = 0.4 in -π..π
+                       curve c = circle((0, 0), (2, 0))
+                       let q = intersect(c, line((p, 0), (p, 1)), 1)
+                       let low = (-3, -3, 0)
+                       let high = (3, 3, 1)
+                       viewport { fit: low high, pad: 1, up: z, yaw: turn, pitch: 0.8 }
+                       style figure { width: 400px }
+                       curves wires = parametric (t): (d·m, 3·t, q.y·sin(t + m)·d)
+                         for t in -1..1 for j in 0..2, m in -9..9 with d = 3^(-j)";
+            let sheet = "style wires { stroke: black; width: 1px }";
+            let kept = build(doc, &[sheet]).unwrap();
+            // The param, the turn, the frame's width, and whether the point is resolved.
+            let frames = [
+                (0.5, 0.4, 400, true),
+                (0.5, 0.4, 400, false),
+                (1.5, 0.4, 400, false),
+                (1.5, -2.0, 400, false),
+                (1.0, 1.0, 300, false),
+                // Past the circle, where the line doesn't meet it.
+                (2.5, 1.0, 300, true),
+                (2.5, 1.0, 300, true),
+                (1.0, 1.0, 300, true),
+                (-1.0, 0.0, 300, false),
+            ];
+            for (at, turn, width, resolved) in frames {
+                let inputs = Inputs {
+                    time: 0.0,
+                    params: vec![("p".to_string(), at), ("turn".to_string(), turn)],
+                };
+                let bits = |p: crate::frame::Prepared| -> Vec<Vec<u32>> {
+                    let bits = |s: &Vec<f32>| s.iter().map(|v| v.to_bits()).collect();
+                    p.strokes.iter().map(bits).collect()
+                };
+                let fresh = build(doc, &[sheet]).unwrap();
+                let fresh = bits(prepare(&fresh, &inputs, width, width, 1.0).unwrap());
+                RESOLVED.set(0);
+                let after = bits(prepare(&kept, &inputs, width, width, 1.0).unwrap());
+                let case = format!("p = {at}, turned {turn}, {width} wide");
+                assert_eq!(after, fresh, "{case}");
+                assert_eq!(RESOLVED.get() > 0, resolved, "{case}: {}", RESOLVED.get());
+                let drawn = after.iter().any(|s| !s.is_empty());
+                assert_eq!(drawn, at <= 2.0, "{case}");
             }
         }
 

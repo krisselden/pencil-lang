@@ -1460,6 +1460,8 @@ pub struct Kept {
     /// Each traced mark's field and gradient, resolved. They're the mark's own expressions, so
     /// only the values they read change from one frame to the next.
     fields: Mutex<HashMap<usize, fast::Program>>,
+    /// Each collection of curves' point, resolved: for one curve, and for a run of them.
+    points: Mutex<HashMap<usize, [Option<fast::Program>; 2]>>,
     /// The names a mark's expressions read, for `key`.
     names: Mutex<HashMap<usize, Vec<String>>>,
     /// The names each binding reads, for `reads`.
@@ -1479,6 +1481,17 @@ impl Kept {
     pub(crate) fn keep_field(&self, mark: usize, program: fast::Program) {
         let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
         fields.insert(mark, program);
+    }
+
+    /// A collection's resolved points, taken out to be used.
+    pub(crate) fn take_points(&self, mark: usize) -> [Option<fast::Program>; 2] {
+        let mut points = self.points.lock().unwrap_or_else(|e| e.into_inner());
+        points.remove(&mark).unwrap_or([None, None])
+    }
+
+    pub(crate) fn keep_points(&self, mark: usize, programs: [Option<fast::Program>; 2]) {
+        let mut points = self.points.lock().unwrap_or_else(|e| e.into_inner());
+        points.insert(mark, programs);
     }
 
     /// `kept_key` for a mark's own expressions, which are the same every frame: a field or a
