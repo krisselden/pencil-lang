@@ -190,17 +190,34 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
            On the page, in a headless Chromium at 701×699 and 2×, the work in a frame while a surface is dragged
            round was 47, 36 and 68 ms at steps 0, 2 and 4 and is 27, 27 and 32, and while a step's views move it
            was 22 to 34 and is 19 to 32.
+       - **A turn works a surface's lines out from where they were, 2026-12-21.** Turning a view moves every
+         point of a surface's lines and none of the surface, and a turn worked the surface out again at each
+         first point of each line that's sampled, tens of thousands a frame. A curve's point is a row of steps
+         (`fast::Tape`), and the ones that read the view's turn are now put last (`stage`): a point in space
+         has three numbers before them, or two where a line holds one coordinate still. Those are kept beside
+         each first point, under everything the collection reads but the turn, and a turned frame runs only
+         the last steps from them. The same steps on the same numbers, so what's drawn is the same to the bit,
+         and a test holds a turn, a tilt, a change to the surface and a frame of another size to what a figure
+         that kept nothing draws.
+         - **What it gave:** natively, a frame while the surfaces turn, 18.2, 16.6 and 21.7 ms at steps 0, 2 and
+           4, is 13.8, 10.1 and 13.1, where a frame in which nothing changes is 5.8, 6.5 and 9.3. On the page, as
+           above, the work in a frame while a surface is dragged round was 27, 27 and 32 ms and is 21, 17 and 20.
+           A frame while the views move keeps the numbers and uses none, and is 9.4 ms where it was 9.1.
+         - **It didn't leave a turn what a still frame costs,** as the note before this guessed. What a turn
+           still does that a still frame doesn't is below.
        - **What's left,** by what a sample of a turning frame says:
-         - **A turn samples the surfaces' lines again,** which is about two fifths of its frame: their points in space
-           are where they were, and only the view they're drawn through has turned. Keeping the points before the
-           view, and running only the view's part of the tape, should leave a turn near what a still frame costs.
-           Not tried.
+         - **Telling which of a surface's lines may show is a third of a turning frame,** and it's asked again
+           each frame, since it's of the view: a run's blocks, each line's own range, and resolving the point
+           for both, which is a tenth of a frame while the views move too. A resolved point could be kept from
+           one frame to the next, as a traced field's is (`Kept::fields`).
          - **The coarsest three levels of a surface's lines are still sampled,** some 180 a collection, for nothing.
            `abs(exp(z))` is worked out as a square root of two squares, whose range is loose over a block wide
            enough to tell of them, and has none where both parts cross zero. Written as `exp(real(z))` it should
            be tighter, and so should a trace's blocks at the first step's wide view. Not tried, and it changes what
            a figure works out in its last bits.
-         - **A collection's point is resolved again every frame,** a tenth of a frame while the views move.
+         - **A zero curve on a turned floor is traced again each turn,** a sixth of a turning frame: its field
+           is read through the view, so the turn is in everything it reads. Traced on the floor and then drawn
+           through the view it would be kept, and its corners would be other corners, so not the same to the bit.
      - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
        that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for

@@ -139,6 +139,11 @@ impl Slots {
         self.generation.set(self.generation.get() + 1);
     }
 
+    /// The slot a name was given, if anything compiled so far reads it.
+    pub fn find(&self, name: &str) -> Option<u32> {
+        self.index.get(name).copied()
+    }
+
     /// What a slot holds.
     pub fn get(&self, slot: u32) -> f64 {
         self.values[slot as usize]
@@ -372,6 +377,11 @@ pub struct Tape {
     /// whether it got to the end.
     ranges: Vec<Range>,
     bounded: bool,
+    /// Where the varying steps that read a late slot start, once `stage` has put them last.
+    late: usize,
+    /// The steps before `late` that the ones from it on read, and the outs among them: all that
+    /// `run_late` needs of a `run`.
+    early: Vec<u32>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -439,7 +449,10 @@ impl Tape {
             outs: outs.iter().map(|out| place[*out as usize]).collect(),
             ranges: Vec::new(),
             bounded: false,
+            late: 0,
+            early: Vec::new(),
         };
+        tape.late = tape.steps.len();
         tape.settle(&slots.values);
         Some(tape)
     }
@@ -460,6 +473,96 @@ impl Tape {
     /// What the last `run` made of the expression at this place in `nodes`.
     pub fn out(&self, index: usize) -> f64 {
         self.values[self.outs[index] as usize]
+    }
+
+    /// Puts last the steps that read the `late` slots, which the loop doesn't set but which
+    /// change more often than the rest, as a view's turn does while it's dragged. A `run` then
+    /// works out the same numbers in another order, and `run_late` works out only those steps,
+    /// from what `early` kept of a run at the same variables. Says how many numbers `early`
+    /// keeps, or None where no varying step reads a late slot and there's nothing to stage.
+    pub fn stage(&mut self, late: &[u32]) -> Option<usize> {
+        let count = self.steps.len();
+        // Which steps read a late slot, themselves or through what they read.
+        let mut reads = vec![false; count];
+        for i in 0..count {
+            reads[i] = match self.steps[i] {
+                Step::Slot(slot) => late.contains(&slot),
+                step => step.steps().any(|r| reads[r as usize]),
+            };
+        }
+        if !reads[self.varying..].iter().any(|r| *r) {
+            return None;
+        }
+        // Each step reads only earlier ones, and one that reads no late slot reads none that
+        // does, so the order holds.
+        let mut place: Vec<u32> = (0..count as u32).collect();
+        let mut steps = self.steps[..self.varying].to_vec();
+        for last in [false, true] {
+            if last {
+                self.late = steps.len();
+            }
+            for i in self.varying..count {
+                if reads[i] == last {
+                    place[i] = steps.len() as u32;
+                    steps.push(self.steps[i].moved(&place));
+                }
+            }
+        }
+        self.steps = steps;
+        for out in &mut self.outs {
+            *out = place[*out as usize];
+        }
+        let (varying, from) = (self.varying as u32, self.late as u32);
+        let between = |r: u32| varying <= r && r < from;
+        let late = self.steps[self.late..].iter();
+        let mut early: Vec<u32> = late.flat_map(|step| step.steps()).collect();
+        early.extend(&self.outs);
+        early.retain(|r| between(*r));
+        early.sort_unstable();
+        early.dedup();
+        self.early = early;
+        // The steps that vary have moved, and every one of them is worked out again by a `run`.
+        self.ranges.clear();
+        self.bounded = false;
+        Some(self.early.len())
+    }
+
+    /// What the last `run` left for `run_late`, after `stage`.
+    pub fn early(&self, into: &mut [f64]) {
+        for (kept, at) in into.iter_mut().zip(&self.early) {
+            *kept = self.values[*at as usize];
+        }
+    }
+
+    /// `run`, where `early` is what a run at the same variables kept and nothing but the late
+    /// slots has changed since: only the steps that read those are worked out.
+    pub fn run_late(&mut self, values: &[f64], early: &[f64]) {
+        for (kept, at) in early.iter().zip(&self.early) {
+            self.values[*at as usize] = *kept;
+        }
+        self.work(self.late, self.steps.len(), values);
+    }
+
+    /// A number that's the same for tapes laid out alike, so that what `early` kept of one is
+    /// what `run_late` reads in another. It's worked out for every frame, so it's a cheap one.
+    pub fn shape(&self) -> u64 {
+        let mut shape = 0xcbf2_9ce4_8422_2325u64;
+        let mut mix = |n: u64| {
+            shape = (shape ^ n)
+                .wrapping_mul(0x0000_0100_0000_01b3)
+                .rotate_left(23)
+        };
+        for step in &self.steps {
+            let (kind, reads) = step.reads();
+            mix(kind);
+            reads.into_iter().for_each(&mut mix);
+        }
+        mix(self.varying as u64);
+        mix(self.late as u64);
+        for at in self.early.iter().chain(&self.outs) {
+            mix(u64::from(*at));
+        }
+        shape
     }
 
     /// Bounds every step over a block of the loop's variables, for `range` to read: `block` has
@@ -596,33 +699,54 @@ impl Step {
             kind.hash(&mut hasher);
             hasher.finish()
         };
-        let reads = match self {
-            Step::Num(n) => [n.to_bits(), 0, 0],
-            Step::Slot(a)
-            | Step::Negate(a)
-            | Step::Square(a)
-            | Step::Sqrt(a)
-            | Step::Sin(a)
-            | Step::Cos(a)
-            | Step::Tan(a)
-            | Step::Arccos(a)
-            | Step::Floor(a)
-            | Step::Exp(a)
-            | Step::Ln(a)
-            | Step::Abs(a)
-            | Step::Sign(a) => [u64::from(a), 0, 0],
-            Step::Add(a, b)
-            | Step::Subtract(a, b)
-            | Step::Multiply(a, b)
-            | Step::Divide(a, b)
-            | Step::Power(a, b)
-            | Step::Min(a, b)
-            | Step::Max(a, b)
-            | Step::Arctan2(a, b)
-            | Step::Mod(a, b) => [u64::from(a), u64::from(b), 0],
-            Step::Clamp(a, b, c) | Step::Mix(a, b, c) => [u64::from(a), u64::from(b), u64::from(c)],
-        };
+        let (_, reads) = self.reads();
         [kind, reads[0], reads[1], reads[2]]
+    }
+
+    /// Which step this is, as a number of its own, and what it reads.
+    fn reads(self) -> (u64, [u64; 3]) {
+        let one = |kind: u64, a: u32| (kind, [u64::from(a), 0, 0]);
+        let two = |kind: u64, a: u32, b: u32| (kind, [u64::from(a), u64::from(b), 0]);
+        let three = |kind, a, b, c| (kind, [u64::from(a), u64::from(b), u64::from(c)]);
+        match self {
+            Step::Num(n) => (0, [n.to_bits(), 0, 0]),
+            Step::Slot(a) => one(1, a),
+            Step::Negate(a) => one(2, a),
+            Step::Square(a) => one(3, a),
+            Step::Sqrt(a) => one(4, a),
+            Step::Sin(a) => one(5, a),
+            Step::Cos(a) => one(6, a),
+            Step::Tan(a) => one(7, a),
+            Step::Arccos(a) => one(8, a),
+            Step::Floor(a) => one(9, a),
+            Step::Exp(a) => one(10, a),
+            Step::Ln(a) => one(11, a),
+            Step::Abs(a) => one(12, a),
+            Step::Sign(a) => one(13, a),
+            Step::Add(a, b) => two(14, a, b),
+            Step::Subtract(a, b) => two(15, a, b),
+            Step::Multiply(a, b) => two(16, a, b),
+            Step::Divide(a, b) => two(17, a, b),
+            Step::Power(a, b) => two(18, a, b),
+            Step::Min(a, b) => two(19, a, b),
+            Step::Max(a, b) => two(20, a, b),
+            Step::Arctan2(a, b) => two(21, a, b),
+            Step::Mod(a, b) => two(22, a, b),
+            Step::Clamp(a, b, c) => three(23, a, b, c),
+            Step::Mix(a, b, c) => three(24, a, b, c),
+        }
+    }
+
+    /// The steps this one reads.
+    fn steps(self) -> impl Iterator<Item = u32> {
+        let (kind, reads) = self.reads();
+        let count = match kind {
+            0 | 1 => 0,
+            2..=13 => 1,
+            14..=22 => 2,
+            _ => 3,
+        };
+        reads.into_iter().take(count).map(|r| r as u32)
     }
 
     /// This step, reading from where the steps it reads have gone.
@@ -1006,6 +1130,102 @@ mod tests {
             assert_eq!(program.bounds(0), can, "{source}");
             assert!(!program.bound(0, &block), "{source}");
         }
+    }
+
+    /// A staged tape works out what an unstaged one does, to the bit, and from what it kept of a
+    /// run it works out the same again after only its late names have changed: whichever of the
+    /// expressions read them, and where a late step reads the loop's own variable.
+    #[test]
+    fn a_staged_tape_works_its_late_steps_out_from_what_it_kept() {
+        let mut env = Env::new(0.0);
+        env.set("a", 0.75);
+        env.set("yaw", 0.3);
+        env.set("pitch", -1.1);
+        let cases: [(&[&str], usize); 4] = [
+            // A point in space through a view: across, and up.
+            (
+                &[
+                    "t·a·cos(yaw) - exp(a·t)·sin(yaw)",
+                    "sin(3·t)·cos(pitch) - (exp(a·t)·cos(yaw) + t·a·sin(yaw))·sin(pitch)",
+                ],
+                3,
+            ),
+            // One that reads no late name is kept whole, and the variable is read late.
+            (&["sqrt(1 + t²)·a", "t·yaw + mod(t, a)·pitch"], 3),
+            // What reads a late name before the loop's variable is settled, not staged.
+            (&["cos(yaw)·a + t", "sin(pitch)·t"], 1),
+            (
+                &["exp(t)·cos(yaw)", "exp(t)·sin(yaw) + clamp(t, -a, a)·pitch"],
+                2,
+            ),
+        ];
+        for (sources, kept) in cases {
+            let exprs: Vec<_> = sources
+                .iter()
+                .map(|s| parse_expression(s).unwrap())
+                .collect();
+            let mut slots = Slots::new();
+            let t = slots.variable("t");
+            let nodes: Vec<Node> = exprs
+                .iter()
+                .map(|e| compile(e, &mut slots, &env).unwrap())
+                .collect();
+            let nodes: Vec<&Node> = nodes.iter().collect();
+            let mut plain = Tape::new(&nodes, &slots, &[t]).unwrap();
+            let mut staged = Tape::new(&nodes, &slots, &[t]).unwrap();
+            let late: Vec<u32> = ["yaw", "pitch"]
+                .iter()
+                .filter_map(|n| slots.find(n))
+                .collect();
+            assert_eq!(staged.stage(&late), Some(kept), "{sources:?}");
+            assert_ne!(plain.shape(), staged.shape(), "{sources:?}");
+            let at = [0.5, -1.5, 2.0, 0.0];
+            let mut rows = vec![vec![0.0; kept]; at.len()];
+            for (turn, tilt) in [(0.3, -1.1), (2.0, -1.1), (2.0, 0.4), (-3.0, 0.0)] {
+                for (name, value) in [("yaw", turn), ("pitch", tilt)] {
+                    if let Some(slot) = slots.find(name) {
+                        slots.set(slot, value);
+                    }
+                }
+                plain.settle(slots.values());
+                staged.settle(slots.values());
+                let first = (turn, tilt) == (0.3, -1.1);
+                for (at_t, row) in at.iter().zip(&mut rows) {
+                    slots.set(t, *at_t);
+                    plain.run(slots.values());
+                    // The loop's variable is whatever was last run, as a kept point finds it.
+                    slots.set(t, 77.0);
+                    if first {
+                        slots.set(t, *at_t);
+                        staged.run(slots.values());
+                        staged.early(row);
+                    } else {
+                        staged.run_late(slots.values(), row);
+                    }
+                    for i in 0..nodes.len() {
+                        assert_eq!(
+                            staged.out(i).to_bits(),
+                            plain.out(i).to_bits(),
+                            "{sources:?}: expression {i} at t = {at_t}, turned {turn} and {tilt}"
+                        );
+                    }
+                }
+            }
+        }
+        // Nothing to stage where no step that varies reads a late name.
+        let mut slots = Slots::new();
+        let t = slots.variable("t");
+        let node = compile(
+            &parse_expression("a·t + cos(yaw)").unwrap(),
+            &mut slots,
+            &env,
+        );
+        let mut tape = Tape::new(&[&node.unwrap()], &slots, &[t]).unwrap();
+        // The sum reads both, so that is staged, and it keeps the product.
+        assert_eq!(tape.stage(&[slots.find("yaw").unwrap()]), Some(1));
+        let node = compile(&parse_expression("a·t").unwrap(), &mut slots, &env).unwrap();
+        let mut tape = Tape::new(&[&node], &slots, &[t]).unwrap();
+        assert_eq!(tape.stage(&[slots.find("yaw").unwrap()]), None);
     }
 
     /// A tape is `run`, step for step: whichever names its loop sets, and after another value

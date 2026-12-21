@@ -1456,7 +1456,7 @@ pub struct Kept {
     /// For each collection of curves, the first points sampled on each of its curves, under all
     /// they depend on. A collection can be thousands of curves, as a grid at every scale is, and
     /// which of them a view shows is found from these points, so they're most of its cost.
-    firsts: Memo<Vec<[f64; 2]>>,
+    firsts: Memo<Firsts>,
     /// Each traced mark's field and gradient, resolved. They're the mark's own expressions, so
     /// only the values they read change from one frame to the next.
     fields: Mutex<HashMap<usize, fast::Program>>,
@@ -1522,19 +1522,49 @@ impl Kept {
         kept(&self.traces, mark, key, work)
     }
 
-    /// The points kept for a mark's curves under `key`, taken out to be added to, or none.
-    pub(crate) fn take_firsts(&self, mark: usize, key: &[u64]) -> Vec<[f64; 2]> {
+    /// `key`, and with it the same key without the values of the names in `but`, where the
+    /// expressions read one of them: what's worked out before those names are read is the same
+    /// while that second key is.
+    pub(crate) fn key_but<'a>(
+        &self,
+        mark: usize,
+        exprs: impl IntoIterator<Item = &'a Expr>,
+        env: &Env,
+        but: &[&str],
+    ) -> (Vec<u64>, Option<Vec<u64>>) {
+        let key = self.key(mark, exprs, env, &[]);
+        let names = self.names.lock().unwrap_or_else(|e| e.into_inner());
+        let names = &names[&mark];
+        let left = |name: &String| but.contains(&name.as_str());
+        let before = names.iter().any(left).then(|| {
+            let kept = names.iter().zip(&key).filter(|(name, _)| !left(name));
+            kept.map(|(_, value)| *value).collect()
+        });
+        (key, before)
+    }
+
+    /// What's kept for a mark's curves, taken out to be added to: all of it under `key`, and
+    /// under `before` alone what each point was worked out from, with the points still to find.
+    pub(crate) fn take_firsts(&self, mark: usize, key: &[u64], before: Option<&[u64]>) -> Firsts {
         let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
-        match firsts.remove(&mark) {
-            Some((known, points)) if known == key => points,
-            _ => Vec::new(),
+        let mut kept = match firsts.remove(&mark) {
+            Some((known, kept)) if known == key => return kept,
+            Some((_, kept)) if before.is_some_and(|key| kept.key == key) => kept,
+            _ => Firsts::default(),
+        };
+        kept.points.clear();
+        if let Some(key) = before {
+            kept.key = key.to_vec();
+        } else {
+            kept.before.clear();
         }
+        kept
     }
 
     /// Keeps a mark's curves' points for the next frame.
-    pub(crate) fn keep_firsts(&self, mark: usize, key: Vec<u64>, points: Vec<[f64; 2]>) {
+    pub(crate) fn keep_firsts(&self, mark: usize, key: Vec<u64>, kept: Firsts) {
         let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
-        firsts.insert(mark, (key, points));
+        firsts.insert(mark, (key, kept));
     }
 
     /// The values kept under `key`, or `work`'s, which are then kept. `work` is given the values
@@ -1588,6 +1618,24 @@ impl Kept {
             scene.bindings.iter().map(names).collect()
         })
     }
+}
+
+/// The first points sampled on each curve of a collection, and for a collection of curves in
+/// space, what each point was worked out from before the view's turn was read. Turning the view
+/// moves every point and none of those numbers: a surface's lines are where they were, and only
+/// the last few steps of each point are worked out again.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Firsts {
+    /// `stroke::FIRSTS` points a curve, as drawn.
+    pub points: Vec<[f64; 2]>,
+    /// For each of those points a row of `row` numbers: whether the rest are there, and then
+    /// what `fast::Tape::early` kept of the point.
+    pub before: Vec<f64>,
+    pub row: usize,
+    /// The layout of the tape the rows are for, as `fast::Tape::shape` has it.
+    pub shape: u64,
+    /// What `before` was worked out under: everything the collection reads but the view's turn.
+    key: Vec<u64>,
 }
 
 /// What `nearest::texture` reads: each measured mark's segments, and the frame's size.

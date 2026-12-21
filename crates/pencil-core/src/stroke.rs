@@ -108,12 +108,31 @@ struct ArcProgram {
     tape: Option<fast::Tape>,
     /// The names that differ from one instance to the next, which `bind` reads again.
     locals: Vec<(String, u32)>,
+    /// Where the tape is staged to work a point out again from what it kept before the view's
+    /// turn was read: how many numbers it keeps of a point, and the tape's shape.
+    staged: Option<(usize, u64)>,
 }
+
+/// The names a view's turn is read by: what a point in space is drawn through.
+const VIEW_TURN: [&str; 2] = [crate::compile::VIEW_YAW, crate::compile::VIEW_PITCH];
+
+/// The most numbers kept of a point from before the view's turn. A point in space is three.
+const STAGED_MOST: usize = 4;
 
 impl ArcProgram {
     /// `locals` are a collection's variables and `with` names. Every other name keeps the value
     /// it has in `env`, so they have to be all that changes between the curves this is used for.
     fn new<'a>(arc: &Arc, env: &Env, locals: impl Iterator<Item = &'a String>) -> Self {
+        Self::staged(arc, env, locals, &[])
+    }
+
+    /// `new`, with the tape staged so that the names in `late` are read last: see `staged`.
+    fn staged<'a>(
+        arc: &Arc,
+        env: &Env,
+        locals: impl Iterator<Item = &'a String>,
+        late: &[&str],
+    ) -> Self {
         let mut slots = fast::Slots::new();
         let locals = locals
             .map(|name| (name.clone(), slots.variable(name)))
@@ -123,16 +142,22 @@ impl ArcProgram {
             fast::compile(&arc.point[0], &mut slots, env),
             fast::compile(&arc.point[1], &mut slots, env),
         ];
-        let tape = match &point {
+        let mut tape = match &point {
             [Some(x), Some(y)] => fast::Tape::new(&[x, y], &slots, &[var]),
             _ => None,
         };
+        let late: Vec<u32> = late.iter().filter_map(|name| slots.find(name)).collect();
+        let staged = tape.as_mut().filter(|_| !late.is_empty()).and_then(|tape| {
+            let kept = tape.stage(&late)?;
+            (kept <= STAGED_MOST).then(|| (kept, tape.shape()))
+        });
         Self {
             slots,
             var,
             point,
             tape,
             locals,
+            staged,
         }
     }
 
@@ -343,6 +368,9 @@ impl Family {
 thread_local! {
     /// How many curves this thread has sampled, for tests of what a collection leaves out.
     static SAMPLED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// How many first points this thread has worked out whole, and how many from what was kept
+    /// of them before the view's turn, for tests of what a turn costs.
+    static WORKED: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
 }
 
 thread_local! {
@@ -359,6 +387,13 @@ pub fn with_every_curve<T>(f: impl FnOnce() -> T) -> T {
     let made = f();
     EVERY_CURVE.set(before);
     made
+}
+
+/// One curve's part of what a collection keeps: its `FIRSTS` points, and where the curve's tape
+/// is staged, a row for each of what the point was worked out from, and a row's length.
+struct First<'a> {
+    points: &'a mut [[f64; 2]],
+    before: Option<(&'a mut [f64], usize)>,
 }
 
 /// The points every sampling of a curve starts from, whatever the view: its first samples, and
@@ -409,7 +444,7 @@ fn first_param(lo: f64, hi: f64, i: usize) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn sample_with(
     program: &mut ArcProgram,
-    mut firsts: Option<&mut [[f64; 2]]>,
+    mut firsts: Option<First<'_>>,
     arc: &Arc,
     env: &Env,
     view: &Viewport,
@@ -442,10 +477,21 @@ fn sample_with(
     } = program;
     // Only what the fast way leaves to `eval` needs its own values to change.
     let mut slow_env: Option<Env> = None;
-    let mut at = |t: f64| -> Result<Option<[f64; 2]>, Error> {
+    // The point at `t`. With a `row`, which is only for a staged tape: from what the row keeps
+    // of the point, if it does, and if not the row is given what this run can keep.
+    let mut at = |t: f64, row: Option<&mut [f64]>| -> Result<Option<[f64; 2]>, Error> {
         if let Some(tape) = tape {
-            slots.set(*var, t);
-            tape.run(slots.values());
+            match row {
+                Some(row) if row[0] == 1.0 => tape.run_late(slots.values(), &row[1..]),
+                row => {
+                    slots.set(*var, t);
+                    tape.run(slots.values());
+                    if let Some(row) = row {
+                        row[0] = 1.0;
+                        tape.early(&mut row[1..]);
+                    }
+                }
+            }
             let (x, y) = (tape.out(0), tape.out(1));
             // A point at infinity, such as a pole, isn't a point to draw through.
             return Ok((x.is_finite() && y.is_finite()).then_some([x, y]));
@@ -485,22 +531,29 @@ fn sample_with(
     }
     // A first point, from those kept if it's there, and kept if there's somewhere to keep it.
     let mut at = |index: Option<usize>, t: f64| -> Result<Option<[f64; 2]>, Error> {
-        let Some(index) = index else {
-            return at(t);
+        let (Some(index), Some(kept)) = (index, firsts.as_mut()) else {
+            return at(t, None);
         };
-        if let Some(kept) = firsts.as_deref() {
-            let p = kept[index];
-            if !p[0].is_nan() {
-                return Ok(Some(p));
-            }
-            if p[1] == NO_POINT[1] {
-                return Ok(None);
-            }
+        let p = kept.points[index];
+        if !p[0].is_nan() {
+            return Ok(Some(p));
         }
-        let p = at(t)?;
-        if let Some(kept) = firsts.as_deref_mut() {
-            kept[index] = p.unwrap_or(NO_POINT);
+        if p[1] == NO_POINT[1] {
+            return Ok(None);
         }
+        let row = kept.before.as_mut().map(|(rows, row)| {
+            let from = index * *row;
+            &mut rows[from..from + *row]
+        });
+        #[cfg(test)]
+        {
+            let late = usize::from(row.as_ref().is_some_and(|row| row[0] == 1.0));
+            let mut worked = WORKED.get();
+            worked[late] += 1;
+            WORKED.set(worked);
+        }
+        let p = at(t, row)?;
+        kept.points[index] = p.unwrap_or(NO_POINT);
         Ok(p)
     };
     let mut halvings = FREE_HALVINGS;
@@ -917,15 +970,34 @@ pub fn build(
             let mut count = 0;
             // Each curve's first points, kept while nothing the collection reads changes. A trim
             // moves a curve's range with the style, so a trimmed one's aren't kept.
-            let key = style.trim.is_none().then(|| {
-                let exprs = arc.point.iter().chain(&arc.range);
-                let exprs = exprs.chain(lets.iter().map(|(_, e)| e));
-                let exprs = exprs.chain(vars.iter().flat_map(|(_, range)| range));
-                figure.kept.key(i, exprs, env, &[])
-            });
+            let reads = |e: &Expr, name: &str| {
+                let mut found = false;
+                e.visit_syms(&mut |s| found |= s == name);
+                found
+            };
+            // And where only the curves' point reads the view's turn, as a point in space does,
+            // what each first point was worked out from before it did: the same while the rest
+            // of what the collection reads is.
+            let turn = {
+                let rest = arc.range.iter().chain(lets.iter().map(|(_, e)| e));
+                let mut rest = rest.chain(vars.iter().flat_map(|(_, range)| range));
+                let own = !rest.any(|e| VIEW_TURN.iter().any(|name| reads(e, name)));
+                &VIEW_TURN[..if own { VIEW_TURN.len() } else { 0 }]
+            };
+            let (key, before) = match style.trim {
+                Some(_) => (None, None),
+                None => {
+                    let exprs = arc.point.iter().chain(&arc.range);
+                    let exprs = exprs.chain(lets.iter().map(|(_, e)| e));
+                    let exprs = exprs.chain(vars.iter().flat_map(|(_, range)| range));
+                    let (key, before) = figure.kept.key_but(i, exprs, env, turn);
+                    (Some(key), before)
+                }
+            };
+            let turn = &turn[..if before.is_some() { turn.len() } else { 0 }];
             let mut firsts = match &key {
-                Some(key) => figure.kept.take_firsts(i, key),
-                None => Vec::new(),
+                Some(key) => figure.kept.take_firsts(i, key, before.as_deref()),
+                None => frame::Firsts::default(),
             };
             let mut index = 0;
             // Resolved at the first instance, when its names have values, and used for the rest.
@@ -955,11 +1027,6 @@ pub fn build(
             let (outer, last) = match vars.split_last() {
                 Some((last, outer)) => (outer, Some(last)),
                 None => (&vars[..], None),
-            };
-            let reads = |e: &Expr, name: &str| {
-                let mut found = false;
-                e.visit_syms(&mut |s| found |= s == name);
-                found
             };
             let alike = !EVERY_CURVE.get()
                 && last.is_some_and(|(var, _)| {
@@ -999,7 +1066,18 @@ pub fn build(
                     .iter()
                     .map(|(v, _)| v)
                     .chain(lets.iter().map(|(v, _)| v));
-                let resolved = program.get_or_insert_with(|| ArcProgram::new(&arc, env, names));
+                let resolved = program.get_or_insert_with(|| {
+                    let program = ArcProgram::staged(&arc, env, names, turn);
+                    // What was kept is for a tape laid out as this one is, or it's no use.
+                    let (row, shape) = program
+                        .staged
+                        .map_or((0, 0), |(kept, shape)| (kept + 1, shape));
+                    if (firsts.row, firsts.shape) != (row, shape) {
+                        firsts.before.clear();
+                        (firsts.row, firsts.shape) = (row, shape);
+                    }
+                    program
+                });
                 // One whose names have no value this time is resolved by itself.
                 let mut own;
                 let resolved = if resolved.bind(env) {
@@ -1024,10 +1102,26 @@ pub fn build(
                     }
                 }
                 let kept = (key.is_some() && index <= FIRSTS_KEPT).then(|| {
-                    if firsts.len() < at + FIRSTS {
-                        firsts.resize(at + FIRSTS, UNKNOWN);
+                    let frame::Firsts {
+                        points,
+                        before,
+                        row,
+                        ..
+                    } = &mut firsts;
+                    if points.len() < at + FIRSTS {
+                        points.resize(at + FIRSTS, UNKNOWN);
                     }
-                    &mut firsts[at..at + FIRSTS]
+                    // The rows are the staged tape's, and this is it unless it's the curve's own.
+                    let before = resolved.staged.filter(|_| *row > 0).map(|_| {
+                        if before.len() < (at + FIRSTS) * *row {
+                            before.resize((at + FIRSTS) * *row, 0.0);
+                        }
+                        (&mut before[at * *row..(at + FIRSTS) * *row], *row)
+                    });
+                    First {
+                        points: &mut points[at..at + FIRSTS],
+                        before,
+                    }
                 });
                 push_arc(
                     resolved,
@@ -1417,7 +1511,7 @@ fn trim_line(line: &Polyline, fraction: f64) -> Polyline {
 #[allow(clippy::too_many_arguments)]
 fn arc_lines(
     program: &mut ArcProgram,
-    firsts: Option<&mut [[f64; 2]]>,
+    firsts: Option<First<'_>>,
     arc: &Arc,
     env: &Env,
     view: &Viewport,
@@ -1459,7 +1553,7 @@ fn arc_lines(
 #[allow(clippy::too_many_arguments)]
 fn push_arc(
     program: &mut ArcProgram,
-    firsts: Option<&mut [[f64; 2]]>,
+    firsts: Option<First<'_>>,
     arc: &Arc,
     style: &MarkStyle,
     env: &Env,
@@ -2642,7 +2736,7 @@ mod tests {
         use crate::build;
         use crate::eval::Frame;
         use crate::frame::{Inputs, prepare};
-        use crate::stroke::{FLOATS_PER_SEGMENT, SAMPLED, with_every_curve};
+        use crate::stroke::{FLOATS_PER_SEGMENT, SAMPLED, WORKED, with_every_curve};
 
         fn with(n: f64) -> Inputs {
             Inputs {
@@ -2992,6 +3086,99 @@ mod tests {
                     2 * sampled <= every,
                     "a view {half} either way, turned {yaw}: {sampled} sampled, of {every}"
                 );
+            }
+        }
+
+        /// Turning a view moves every point of a surface's lines and none of the surface, so a
+        /// turn works each first point out from what was kept of it before the view was read,
+        /// and not from the surface again. What's drawn is what a figure that kept nothing
+        /// draws, to the bit: after a turn, a tilt, another turn, a change to the surface, which
+        /// starts over, a frame of another size, and the same frame again.
+        #[test]
+        fn a_turn_works_a_surfaces_lines_out_from_where_they_were() {
+            let sheet = "style wires { stroke: black; width: 1px }";
+            let frames: [(f64, f64, f64, u32); 9] = [
+                (0.6, 0.9, 0.3, 400),
+                (0.9, 0.9, 0.3, 400),
+                (0.9, 0.2, 0.3, 400),
+                (-2.5, 1.2, 0.3, 400),
+                (-2.5, 1.2, 0.5, 400),
+                (-2.4, 1.2, 0.5, 400),
+                (-2.4, 1.2, 0.5, 300),
+                (-2.4, 1.2, 0.5, 300),
+                (0.0, 0.0, 0.5, 300),
+            ];
+            // A surface, one with a pole on it, a view that's only turned about one axis, and a
+            // `with` name that reads the param the view turns by, so that a turn changes the
+            // surface too and only a tilt leaves it where it was.
+            let figures = [
+                (
+                    "viewport { fit: low high, pad: 1, up: z, yaw: turn, pitch: tilt }",
+                    "(m / 4, t, lift·sin(3·t)·cos(2·m / 4)) for t in -1..1 for m in -8..8",
+                    true,
+                ),
+                (
+                    "viewport { fit: low high, pad: 1, up: z, yaw: turn, pitch: tilt }",
+                    "(m / 4, t, lift / (t - m / 16)) for t in -1..1 for m in -8..8",
+                    true,
+                ),
+                (
+                    "viewport { fit: low high, pad: 1, yaw: turn }",
+                    "(t, lift·m / 8, t·t·m / 8) for t in -1..1 for j in 0..1, m in -8..8",
+                    true,
+                ),
+                (
+                    "viewport { fit: low high, pad: 1, up: z, yaw: turn, pitch: tilt }",
+                    "(m / 4, t, lift·d·t) for t in -1..1 for m in -8..8 with d = cos(turn)",
+                    false,
+                ),
+            ];
+            for (viewport, wires, apart) in figures {
+                let doc = format!(
+                    "param turn = 0.6 in -π..π
+                     param tilt = 0.9 in -2..2
+                     param lift = 0.3 in 0..1
+                     let low = (-1, -1, 0)
+                     let high = (1, 1, 1)
+                     {viewport}
+                     style figure {{ width: 400px }}
+                     curves wires = parametric (t): {wires}"
+                );
+                let kept = build(&doc, &[sheet]).unwrap();
+                let mut before = [f64::NAN; 3];
+                for (turn, tilt, lift, width) in frames {
+                    let inputs = Inputs {
+                        time: 0.0,
+                        params: vec![
+                            ("turn".to_string(), turn),
+                            ("tilt".to_string(), tilt),
+                            ("lift".to_string(), lift),
+                        ],
+                    };
+                    let bits = |p: crate::frame::Prepared| -> Vec<Vec<u32>> {
+                        let bits = |s: &Vec<f32>| s.iter().map(|v| v.to_bits()).collect();
+                        p.strokes.iter().map(bits).collect()
+                    };
+                    let fresh = build(&doc, &[sheet]).unwrap();
+                    let fresh = bits(prepare(&fresh, &inputs, width, width, 1.0).unwrap());
+                    WORKED.set([0; 2]);
+                    let after = bits(prepare(&kept, &inputs, width, width, 1.0).unwrap());
+                    let [whole, late] = WORKED.get();
+                    let case = format!("{wires}: turned {turn}, tilted {tilt}, lifted {lift}");
+                    assert_eq!(after, fresh, "{case}, {width} wide");
+                    assert!(after.iter().any(|s| !s.is_empty()), "{case}: nothing drawn");
+                    // Only a frame that the surface came through unchanged has anything kept.
+                    // A frame of another size reads the same points, and works none out.
+                    let same = before[0] == lift && (apart || before[1] == turn);
+                    let tilted = viewport.contains("pitch") && before[2] != tilt;
+                    let turned = same && (before[1] != turn || tilted);
+                    match (turned, same) {
+                        (true, _) => assert!(whole == 0 && late > 0, "{case}: {whole} {late}"),
+                        (false, true) => assert_eq!(late, 0, "{case}"),
+                        (false, false) => assert!(whole > 0 && late == 0, "{case}: {whole} {late}"),
+                    }
+                    before = [lift, turn, tilt];
+                }
             }
         }
 
