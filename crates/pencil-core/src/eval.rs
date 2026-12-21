@@ -159,7 +159,7 @@ pub fn eval(e: &Expr, env: &Env) -> Result<Value, Error> {
                     _ => return Err(Error::new(format!("`{head}` can't take these"))),
                 }
             }
-            ("Power", [a, b]) => Real(real(a)?.powf(real(b)?)),
+            ("Power", [a, b]) => Real(power(real(a)?, real(b)?)),
             ("Negate", [a]) => Real(-real(a)?),
             ("Sqrt", [a]) => Real(real(a)?.sqrt()),
             ("Sin", [a]) => Real(real(a)?.sin()),
@@ -388,6 +388,16 @@ fn gaussian(mut a: Vec<f64>, mut b: Vec<f64>, n: usize) -> Option<Vec<f64>> {
     Some(x)
 }
 
+/// A power. A square is the number times itself, as the shader has it: that's exact where the
+/// general power only comes close, and it's most of the powers a figure writes.
+pub fn power(base: f64, exponent: f64) -> f64 {
+    if exponent == 2.0 {
+        base * base
+    } else {
+        base.powf(exponent)
+    }
+}
+
 pub fn real(e: &Expr, env: &Env) -> Result<f64, Error> {
     match eval(e, env)? {
         Value::Real(v) => Ok(v),
@@ -456,7 +466,16 @@ pub fn param_range(param: &Param, env: &Env) -> Result<[f64; 2], Error> {
 
 /// The values of a frame's bindings and signals. An input overrides a param.
 pub fn frame_env(figure: &Figure, inputs: &Inputs) -> Result<Env, Error> {
-    scene_env(&figure.scene, inputs, Some(&figure.solved))
+    // All that the values read of the inputs: the time, and each binding an input sets.
+    let mut key = vec![inputs.time.to_bits()];
+    for (i, binding) in figure.scene.bindings.iter().enumerate() {
+        if let Some((_, value)) = inputs.params.iter().find(|(id, _)| *id == binding.id) {
+            key.extend([i as u64, value.to_bits()]);
+        }
+    }
+    figure.kept.env(key, || {
+        scene_env(&figure.scene, inputs, Some(&figure.solved))
+    })
 }
 
 pub fn scene_env(scene: &Scene, inputs: &Inputs, memo: Option<&Solved>) -> Result<Env, Error> {

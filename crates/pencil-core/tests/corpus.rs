@@ -8613,6 +8613,90 @@ fn newton_doyle_steps_are_newtons_and_land_on_the_spiral() {
 /// What a step draws, in the plane and on each surface, is where the mathematics puts it, at
 /// the first step and at the last, which is a view some 10⁻⁹ across, and with the surfaces
 /// turned by a reader.
+/// A figure keeps work from one frame to the next: its values, each curve's first samples, each
+/// traced field as it was resolved. None of it may show: whatever came before, a frame is what
+/// a figure that has drawn nothing makes of the same inputs, to the bit.
+#[test]
+fn newton_doyle_keeps_nothing_a_frame_can_see() {
+    use pencil_core::frame::Inputs;
+    let kept = newton_doyle();
+    let at = |params: &[(&str, f64)]| {
+        let mut inputs = Inputs::at(0.0);
+        inputs.params = params.iter().map(|(n, v)| (n.to_string(), *v)).collect();
+        inputs
+    };
+    // A step, the views on their way to the next step's, the next step turned, back again, and
+    // the first once more.
+    let moments: [(Inputs, [Option<pencil_core::zoom::Window>; 3]); 7] = [
+        (at(&[("k", 0.0)]), [None; 3]),
+        (
+            at(&[("k", 1.0)]),
+            [Some([0.2, 0.9, 0.8]), Some([0.2, 0.3, 0.9]), None],
+        ),
+        (
+            at(&[("k", 1.0)]),
+            [Some([0.25, 0.85, 0.4]), Some([0.25, 0.3, 0.5]), None],
+        ),
+        (at(&[("k", 1.0)]), [None; 3]),
+        (at(&[("k", 4.0), ("turn", 1.2), ("tilt", 0.5)]), [None; 3]),
+        (at(&[("k", 1.0)]), [None; 3]),
+        (at(&[("k", 0.0)]), [None; 3]),
+    ];
+    for (i, (inputs, shown)) in moments.iter().enumerate() {
+        let draw = |composition: &pencil_core::Composition| {
+            composition
+                .prepare_showing(
+                    inputs,
+                    shown,
+                    812,
+                    810,
+                    1.0,
+                    None,
+                    &pencil_core::terms::Estimate,
+                )
+                .unwrap()
+        };
+        let (again, fresh) = (draw(&kept), draw(&newton_doyle()));
+        for (panel, (a, b)) in again.iter().zip(&fresh).enumerate() {
+            let case = format!("moment {i}, panel {panel}");
+            let bits = |strokes: &[Vec<f32>]| -> Vec<Vec<u32>> {
+                strokes
+                    .iter()
+                    .map(|s| s.iter().map(|v| v.to_bits()).collect())
+                    .collect()
+            };
+            assert_eq!(
+                bits(&a.prepared.strokes),
+                bits(&b.prepared.strokes),
+                "{case}: strokes"
+            );
+            assert_eq!(
+                bits(&a.prepared.inks),
+                bits(&b.prepared.inks),
+                "{case}: inks"
+            );
+            assert_eq!(a.prepared.geometry, b.prepared.geometry, "{case}: geometry");
+            assert_eq!(a.prepared.labels, b.prepared.labels, "{case}: labels");
+        }
+    }
+    // And the grids are there to be kept: a frame of this figure draws lines of them.
+    let frames = kept
+        .prepare(
+            &moments[0].0,
+            812,
+            810,
+            1.0,
+            None,
+            &pencil_core::terms::Estimate,
+        )
+        .unwrap();
+    assert!(
+        frames
+            .iter()
+            .all(|f| f.prepared.strokes.iter().any(|s| !s.is_empty()))
+    );
+}
+
 #[test]
 fn newton_doyle_draws_each_step_in_place() {
     use pencil_core::eval::frame_env;

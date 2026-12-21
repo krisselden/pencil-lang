@@ -262,6 +262,11 @@ pub struct MarkStyle {
     pub no_fill: bool,
 }
 
+/// Whether what a stroke's style says here reads where along the stroke it is.
+pub fn varies_along(e: &Expr) -> bool {
+    uses(e, SELF_T) || uses(e, SELF_Z)
+}
+
 impl MarkStyle {
     /// Whether this mark's stroke needs a line of segments, for this form.
     pub fn stroke_is_line(&self, form: &Form) -> bool {
@@ -357,6 +362,11 @@ impl MarkStyle {
             .into_iter()
             .flatten()
             .any(|e| uses(e, SELF_Z))
+    }
+
+    /// Whether a stroke's width changes from one point of it to the next.
+    pub fn width_varies_along(&self) -> bool {
+        self.width.as_ref().is_some_and(varies_along)
     }
 
     pub fn needs_arc_length(&self) -> bool {

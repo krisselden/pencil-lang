@@ -26,6 +26,7 @@ pub enum Node {
     Multiply(Box<[Node; 2]>),
     Divide(Box<[Node; 2]>),
     Power(Box<[Node; 2]>),
+    Square(Box<Node>),
     Min(Box<[Node; 2]>),
     Max(Box<[Node; 2]>),
     Arctan2(Box<[Node; 2]>),
@@ -142,6 +143,11 @@ impl Slots {
         self.values[slot as usize]
     }
 
+    /// Every slot's value, for a `Tape` to read.
+    pub fn values(&self) -> &[f64] {
+        &self.values
+    }
+
     /// The piece this key names, or this node as a new one. A piece of leaves is cheaper to work
     /// out than to remember.
     fn piece(&mut self, key: PieceKey, node: Node) -> (Node, u32) {
@@ -218,6 +224,13 @@ fn compile_piece(e: &Expr, slots: &mut Slots, env: &Env) -> Option<(Node, u32)> 
                     ("Subtract", [a, b]) => Node::Subtract(Box::new([go(a)?, go(b)?])),
                     ("Multiply", [a, b]) => Node::Multiply(Box::new([go(a)?, go(b)?])),
                     ("Divide", [a, b]) => Node::Divide(Box::new([go(a)?, go(b)?])),
+                    // As `eval::power` has a square, without working out the 2.
+                    ("Power", [a, Expr::Num(n)]) if *n == 2.0 => {
+                        let a = go(a)?;
+                        // The 2 is still a piece, so that this isn't taken for `a` by itself.
+                        go(&args[1])?;
+                        Node::Square(Box::new(a))
+                    }
                     ("Power", [a, b]) => Node::Power(Box::new([go(a)?, go(b)?])),
                     ("Min", [a, b]) => Node::Min(Box::new([go(a)?, go(b)?])),
                     ("Max", [a, b]) => Node::Max(Box::new([go(a)?, go(b)?])),
@@ -284,7 +297,11 @@ pub fn run(node: &Node, slots: &Slots) -> Result<f64, Stop> {
         Node::Subtract(p) => go(&p[0])? - go(&p[1])?,
         Node::Multiply(p) => go(&p[0])? * go(&p[1])?,
         Node::Divide(p) => go(&p[0])? / go(&p[1])?,
-        Node::Power(p) => go(&p[0])?.powf(go(&p[1])?),
+        Node::Power(p) => eval::power(go(&p[0])?, go(&p[1])?),
+        Node::Square(a) => {
+            let a = go(a)?;
+            a * a
+        }
         Node::Min(p) => go(&p[0])?.min(go(&p[1])?),
         Node::Max(p) => go(&p[0])?.max(go(&p[1])?),
         Node::Arctan2(p) => go(&p[0])?.atan2(go(&p[1])?),
@@ -339,6 +356,384 @@ pub fn run(node: &Node, slots: &Slots) -> Result<f64, Stop> {
     })
 }
 
+/// Resolved expressions laid out in a row, each step reading earlier ones, for the loops that run
+/// the same expressions at one point after another: a trace's grid and a curve's samples. There's
+/// nothing to look up or remember as it runs, and what doesn't read the loop's own variables is
+/// worked out once, ahead of the loop. It's `run`, step for step, so it agrees with it to the bit.
+#[derive(Debug)]
+pub struct Tape {
+    steps: Vec<Step>,
+    values: Vec<f64>,
+    /// Where the steps that read the loop's variables start. The ones before are `settle`'s.
+    varying: usize,
+    outs: Vec<u32>,
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Num(f64),
+    Slot(u32),
+    Negate(u32),
+    Add(u32, u32),
+    Subtract(u32, u32),
+    Multiply(u32, u32),
+    Divide(u32, u32),
+    Power(u32, u32),
+    Square(u32),
+    Min(u32, u32),
+    Max(u32, u32),
+    Arctan2(u32, u32),
+    Mod(u32, u32),
+    Sqrt(u32),
+    Sin(u32),
+    Cos(u32),
+    Tan(u32),
+    Arccos(u32),
+    Floor(u32),
+    Exp(u32),
+    Ln(u32),
+    Abs(u32),
+    Sign(u32),
+    Clamp(u32, u32, u32),
+    Mix(u32, u32, u32),
+}
+
+impl Tape {
+    /// Lays out `nodes`, which were compiled into `slots`, for a loop that sets `variables`. None
+    /// if they hold a choice, which works out only the side it takes, or read a name with no value:
+    /// those are `run`'s. Every other value has to be in `slots` by now: `settle` again after one
+    /// of those changes.
+    pub fn new(nodes: &[&Node], slots: &Slots, variables: &[u32]) -> Option<Tape> {
+        let mut laying = Laying {
+            slots,
+            variables,
+            steps: Vec::new(),
+            shared: HashMap::new(),
+            known: HashMap::new(),
+        };
+        let outs: Vec<u32> = nodes
+            .iter()
+            .map(|node| laying.lay(node))
+            .collect::<Option<_>>()?;
+        // The steps that don't vary go first. Each reads only its own kind, so the order holds.
+        let mut place = vec![0u32; laying.steps.len()];
+        let mut steps = Vec::with_capacity(laying.steps.len());
+        for varying in [false, true] {
+            for (i, (step, varies)) in laying.steps.iter().enumerate() {
+                if *varies == varying {
+                    place[i] = steps.len() as u32;
+                    steps.push(step.moved(&place));
+                }
+            }
+        }
+        let varying = laying.steps.iter().filter(|(_, varies)| !varies).count();
+        let mut tape = Tape {
+            values: vec![0.0; steps.len()],
+            steps,
+            varying,
+            outs: outs.iter().map(|out| place[*out as usize]).collect(),
+        };
+        tape.settle(&slots.values);
+        Some(tape)
+    }
+
+    /// Works out again what doesn't read the loop's variables, after another value changed.
+    /// `values` are the slots', as `Slots::values` gives them.
+    pub fn settle(&mut self, values: &[f64]) {
+        self.work(0, self.varying, values);
+    }
+
+    /// Works the expressions out at the variables' values now.
+    pub fn run(&mut self, values: &[f64]) {
+        self.work(self.varying, self.steps.len(), values);
+    }
+
+    /// What the last `run` made of the expression at this place in `nodes`.
+    pub fn out(&self, index: usize) -> f64 {
+        self.values[self.outs[index] as usize]
+    }
+
+    /// Keep in step with `run`.
+    fn work(&mut self, from: usize, to: usize, values: &[f64]) {
+        // A step reads only steps before it, which `new` holds to, so each read is of a value
+        // already worked out and within `found`.
+        let (steps, found) = (&self.steps[..to], &mut self.values[..to]);
+        for i in from..to {
+            let v = |r: u32| found[r as usize];
+            let value = match steps[i] {
+                Step::Num(n) => n,
+                Step::Slot(slot) => values[slot as usize],
+                Step::Negate(a) => -v(a),
+                Step::Add(a, b) => v(a) + v(b),
+                Step::Subtract(a, b) => v(a) - v(b),
+                Step::Multiply(a, b) => v(a) * v(b),
+                Step::Divide(a, b) => v(a) / v(b),
+                Step::Power(a, b) => eval::power(v(a), v(b)),
+                Step::Square(a) => v(a) * v(a),
+                Step::Min(a, b) => v(a).min(v(b)),
+                Step::Max(a, b) => v(a).max(v(b)),
+                Step::Arctan2(a, b) => v(a).atan2(v(b)),
+                Step::Mod(a, b) => {
+                    let (x, y) = (v(a), v(b));
+                    x - y * (x / y).floor()
+                }
+                Step::Sqrt(a) => v(a).sqrt(),
+                Step::Sin(a) => v(a).sin(),
+                Step::Cos(a) => v(a).cos(),
+                Step::Tan(a) => v(a).tan(),
+                Step::Arccos(a) => v(a).acos(),
+                Step::Floor(a) => v(a).floor(),
+                Step::Exp(a) => v(a).exp(),
+                Step::Ln(a) => v(a).ln(),
+                Step::Abs(a) => v(a).abs(),
+                Step::Sign(a) => {
+                    let x = v(a);
+                    if x == 0.0 { 0.0 } else { x.signum() }
+                }
+                Step::Clamp(x, lo, hi) => v(x).max(v(lo)).min(v(hi)),
+                Step::Mix(a, b, t) => v(a) + (v(b) - v(a)) * v(t),
+            };
+            found[i] = value;
+        }
+    }
+}
+
+impl Step {
+    /// What tells this step from every other: which it is, and what it reads.
+    fn key(self) -> [u64; 4] {
+        let kind = {
+            let kind = std::mem::discriminant(&self);
+            use std::hash::{Hash, Hasher};
+            let mut hasher = std::collections::hash_map::DefaultHasher::new();
+            kind.hash(&mut hasher);
+            hasher.finish()
+        };
+        let reads = match self {
+            Step::Num(n) => [n.to_bits(), 0, 0],
+            Step::Slot(a)
+            | Step::Negate(a)
+            | Step::Square(a)
+            | Step::Sqrt(a)
+            | Step::Sin(a)
+            | Step::Cos(a)
+            | Step::Tan(a)
+            | Step::Arccos(a)
+            | Step::Floor(a)
+            | Step::Exp(a)
+            | Step::Ln(a)
+            | Step::Abs(a)
+            | Step::Sign(a) => [u64::from(a), 0, 0],
+            Step::Add(a, b)
+            | Step::Subtract(a, b)
+            | Step::Multiply(a, b)
+            | Step::Divide(a, b)
+            | Step::Power(a, b)
+            | Step::Min(a, b)
+            | Step::Max(a, b)
+            | Step::Arctan2(a, b)
+            | Step::Mod(a, b) => [u64::from(a), u64::from(b), 0],
+            Step::Clamp(a, b, c) | Step::Mix(a, b, c) => [u64::from(a), u64::from(b), u64::from(c)],
+        };
+        [kind, reads[0], reads[1], reads[2]]
+    }
+
+    /// This step, reading from where the steps it reads have gone.
+    fn moved(self, place: &[u32]) -> Step {
+        self.moved_by(&|r| place[r as usize])
+    }
+
+    fn moved_by(self, p: &dyn Fn(u32) -> u32) -> Step {
+        match self {
+            Step::Num(_) | Step::Slot(_) => self,
+            Step::Negate(a) => Step::Negate(p(a)),
+            Step::Add(a, b) => Step::Add(p(a), p(b)),
+            Step::Subtract(a, b) => Step::Subtract(p(a), p(b)),
+            Step::Multiply(a, b) => Step::Multiply(p(a), p(b)),
+            Step::Divide(a, b) => Step::Divide(p(a), p(b)),
+            Step::Power(a, b) => Step::Power(p(a), p(b)),
+            Step::Square(a) => Step::Square(p(a)),
+            Step::Min(a, b) => Step::Min(p(a), p(b)),
+            Step::Max(a, b) => Step::Max(p(a), p(b)),
+            Step::Arctan2(a, b) => Step::Arctan2(p(a), p(b)),
+            Step::Mod(a, b) => Step::Mod(p(a), p(b)),
+            Step::Sqrt(a) => Step::Sqrt(p(a)),
+            Step::Sin(a) => Step::Sin(p(a)),
+            Step::Cos(a) => Step::Cos(p(a)),
+            Step::Tan(a) => Step::Tan(p(a)),
+            Step::Arccos(a) => Step::Arccos(p(a)),
+            Step::Floor(a) => Step::Floor(p(a)),
+            Step::Exp(a) => Step::Exp(p(a)),
+            Step::Ln(a) => Step::Ln(p(a)),
+            Step::Abs(a) => Step::Abs(p(a)),
+            Step::Sign(a) => Step::Sign(p(a)),
+            Step::Clamp(a, b, c) => Step::Clamp(p(a), p(b), p(c)),
+            Step::Mix(a, b, c) => Step::Mix(p(a), p(b), p(c)),
+        }
+    }
+}
+
+/// Expressions laid out for a loop, with the values they read: all the loop needs, and nothing
+/// of how they were resolved, so it can be kept from one frame to the next and only given the
+/// new frame's values. Resolving a field and its gradient costs as much as a good part of
+/// tracing it.
+#[derive(Debug)]
+pub struct Program {
+    /// Each name read, and its slot. The loop's variables aren't among them.
+    names: Vec<(String, u32)>,
+    values: Vec<f64>,
+    variables: Vec<u32>,
+    tapes: Vec<Tape>,
+}
+
+impl Program {
+    /// Resolves each group of expressions into a tape, for a loop that sets `variables`. None if
+    /// any of it isn't a tape's to work out.
+    pub fn new(groups: &[&[&Expr]], variables: &[&str], env: &Env) -> Option<Program> {
+        let mut slots = Slots::new();
+        let variables: Vec<u32> = variables.iter().map(|v| slots.variable(v)).collect();
+        let mut tapes = Vec::with_capacity(groups.len());
+        let mut resolved = Vec::with_capacity(groups.len());
+        for group in groups {
+            let nodes: Vec<Node> = group
+                .iter()
+                .map(|e| compile(e, &mut slots, env))
+                .collect::<Option<_>>()?;
+            resolved.push(nodes);
+        }
+        for nodes in &resolved {
+            let nodes: Vec<&Node> = nodes.iter().collect();
+            tapes.push(Tape::new(&nodes, &slots, &variables)?);
+        }
+        let names = slots
+            .index
+            .iter()
+            .filter(|(_, slot)| !variables.contains(slot))
+            .map(|(name, slot)| (name.clone(), *slot))
+            .collect();
+        Some(Program {
+            names,
+            values: slots.values,
+            variables,
+            tapes,
+        })
+    }
+
+    /// Takes another frame's values. False if a name has none there, and then this isn't for it.
+    pub fn refresh(&mut self, env: &Env) -> bool {
+        for (name, slot) in &self.names {
+            match env.get(name) {
+                Some(value) => self.values[*slot as usize] = value,
+                None => return false,
+            }
+        }
+        for tape in &mut self.tapes {
+            tape.settle(&self.values);
+        }
+        true
+    }
+
+    /// Sets the loop's variable at this place in `variables`.
+    pub fn set(&mut self, variable: usize, value: f64) {
+        self.values[self.variables[variable] as usize] = value;
+    }
+
+    /// Works out a group at the variables' values now, for `out` to read.
+    pub fn run(&mut self, group: usize) {
+        self.tapes[group].run(&self.values);
+    }
+
+    pub fn out(&self, group: usize, index: usize) -> f64 {
+        self.tapes[group].out(index)
+    }
+}
+
+/// A tape being laid out: each step, and whether it reads a variable.
+struct Laying<'a> {
+    slots: &'a Slots,
+    variables: &'a [u32],
+    steps: Vec<(Step, bool)>,
+    /// Where each shared piece went, so it's one step however many read it.
+    shared: HashMap<u32, u32>,
+    /// Where each step went, by what it is, so that the same step is worked out once. Small
+    /// pieces aren't shared as nodes, since remembering one costs `run` more than it saves, but
+    /// here a step read twice costs nothing more.
+    known: HashMap<[u64; 4], u32>,
+}
+
+impl Laying<'_> {
+    fn lay(&mut self, node: &Node) -> Option<u32> {
+        let (step, varies) = match node {
+            Node::Shared(id, inner) => {
+                if let Some(at) = self.shared.get(id) {
+                    return Some(*at);
+                }
+                let at = self.lay(inner)?;
+                self.shared.insert(*id, at);
+                return Some(at);
+            }
+            Node::Num(n) => (Step::Num(*n), false),
+            Node::Slot(slot) => {
+                if self.slots.states[*slot as usize] != State::Known {
+                    return None;
+                }
+                (Step::Slot(*slot), self.variables.contains(slot))
+            }
+            Node::Negate(a) => self.one(a, Step::Negate)?,
+            Node::Square(a) => self.one(a, Step::Square)?,
+            Node::Sqrt(a) => self.one(a, Step::Sqrt)?,
+            Node::Sin(a) => self.one(a, Step::Sin)?,
+            Node::Cos(a) => self.one(a, Step::Cos)?,
+            Node::Tan(a) => self.one(a, Step::Tan)?,
+            Node::Arccos(a) => self.one(a, Step::Arccos)?,
+            Node::Floor(a) => self.one(a, Step::Floor)?,
+            Node::Exp(a) => self.one(a, Step::Exp)?,
+            Node::Ln(a) => self.one(a, Step::Ln)?,
+            Node::Abs(a) => self.one(a, Step::Abs)?,
+            Node::Sign(a) => self.one(a, Step::Sign)?,
+            Node::Add(p) => self.two(p, Step::Add)?,
+            Node::Subtract(p) => self.two(p, Step::Subtract)?,
+            Node::Multiply(p) => self.two(p, Step::Multiply)?,
+            Node::Divide(p) => self.two(p, Step::Divide)?,
+            Node::Power(p) => self.two(p, Step::Power)?,
+            Node::Min(p) => self.two(p, Step::Min)?,
+            Node::Max(p) => self.two(p, Step::Max)?,
+            Node::Arctan2(p) => self.two(p, Step::Arctan2)?,
+            Node::Mod(p) => self.two(p, Step::Mod)?,
+            Node::Clamp(p) => self.three(p, Step::Clamp)?,
+            Node::Mix(p) => self.three(p, Step::Mix)?,
+            Node::IfNonnegative(_) | Node::Where(_) | Node::Exists(_) => return None,
+        };
+        let key = step.key();
+        if let Some(at) = self.known.get(&key) {
+            return Some(*at);
+        }
+        self.steps.push((step, varies));
+        let at = self.steps.len() as u32 - 1;
+        self.known.insert(key, at);
+        Some(at)
+    }
+
+    fn varies(&self, at: u32) -> bool {
+        self.steps[at as usize].1
+    }
+
+    fn one(&mut self, a: &Node, step: fn(u32) -> Step) -> Option<(Step, bool)> {
+        let a = self.lay(a)?;
+        Some((step(a), self.varies(a)))
+    }
+
+    fn two(&mut self, p: &[Node; 2], step: fn(u32, u32) -> Step) -> Option<(Step, bool)> {
+        let (a, b) = (self.lay(&p[0])?, self.lay(&p[1])?);
+        Some((step(a, b), self.varies(a) || self.varies(b)))
+    }
+
+    fn three(&mut self, p: &[Node; 3], step: fn(u32, u32, u32) -> Step) -> Option<(Step, bool)> {
+        let (a, b, c) = (self.lay(&p[0])?, self.lay(&p[1])?, self.lay(&p[2])?);
+        let varies = self.varies(a) || self.varies(b) || self.varies(c);
+        Some((step(a, b, c), varies))
+    }
+}
+
 /// Whether `eval` and this agree on an expression here, to the bit. For tests.
 pub fn agrees(e: &Expr, env: &Env) -> Result<(), String> {
     let mut slots = Slots::new();
@@ -347,6 +742,24 @@ pub fn agrees(e: &Expr, env: &Env) -> Result<(), String> {
     };
     let slow = eval::real(e, env);
     let fast = run(&node, &slots);
+    // A tape, whichever of its steps are worked out ahead: none of them, and all of them.
+    let every: Vec<u32> = (0..slots.values.len() as u32).collect();
+    for variables in [&every[..], &[]] {
+        let Some(mut tape) = Tape::new(&[&node], &slots, variables) else {
+            continue;
+        };
+        tape.run(&slots.values);
+        match fast {
+            Ok(value) if value.to_bits() == tape.out(0).to_bits() => {}
+            Ok(value) if value.is_nan() && tape.out(0).is_nan() => {}
+            _ => {
+                return Err(format!(
+                    "run says {fast:?}, and a tape says {}, for {e:?}",
+                    tape.out(0)
+                ));
+            }
+        }
+    }
     match (slow, fast) {
         (Ok(a), Ok(b)) if a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan()) => Ok(()),
         (Err(a), Err(Stop::Absent)) if a.absent => Ok(()),
@@ -400,6 +813,86 @@ mod tests {
                 want_x.to_bits(),
                 "x again at {t}"
             );
+        }
+    }
+
+    /// A tape is `run`, step for step: whichever names its loop sets, and after another value
+    /// changes, once it's settled again.
+    #[test]
+    fn a_tape_is_run_whatever_its_loop_sets() {
+        let mut env = Env::new(0.0);
+        env.set("a", 0.75);
+        env.set("b", -2.0);
+        let exprs = [
+            parse_expression("exp(a·t)·cos(b + s)² + sqrt(a² + t²) / (1 + s²)").unwrap(),
+            parse_expression("clamp(a·s, -1, 1) + mod(t, 3)·abs(b) - sin(a·b)^3").unwrap(),
+        ];
+        for loops in [&["t", "s"][..], &["t"], &["s"], &[]] {
+            let mut slots = Slots::new();
+            let (t, s) = (slots.variable("t"), slots.variable("s"));
+            let nodes: Vec<Node> = exprs
+                .iter()
+                .map(|e| compile(e, &mut slots, &env).unwrap())
+                .collect();
+            let variables: Vec<u32> = loops.iter().map(|name| slots.variable(name)).collect();
+            let nodes: Vec<&Node> = nodes.iter().collect();
+            let mut tape = Tape::new(&nodes, &slots, &variables).unwrap();
+            for (at_t, at_s) in [(0.5, 0.25), (-1.5, 0.25), (-1.5, 3.0), (2.0, -0.5)] {
+                slots.set(t, at_t);
+                slots.set(s, at_s);
+                // What isn't the loop's is worked out when the tape is settled, and not before.
+                tape.settle(slots.values());
+                tape.run(slots.values());
+                for (i, node) in nodes.iter().enumerate() {
+                    assert_eq!(
+                        tape.out(i).to_bits(),
+                        run(node, &slots).unwrap().to_bits(),
+                        "expression {i} at t = {at_t}, s = {at_s}, with {loops:?} the loop's"
+                    );
+                }
+            }
+        }
+        // Where a tape has only its loop's steps to do, a value that isn't the loop's is as it
+        // was when the tape was settled.
+        let mut slots = Slots::new();
+        let t = slots.variable("t");
+        let node = compile(&parse_expression("a·t").unwrap(), &mut slots, &env).unwrap();
+        let mut tape = Tape::new(&[&node], &slots, &[t]).unwrap();
+        slots.set(t, 2.0);
+        tape.run(slots.values());
+        assert_eq!(tape.out(0), 1.5);
+    }
+
+    /// A choice works out only the side it takes, and a name with no value has nothing to read,
+    /// so neither is a tape's.
+    #[test]
+    fn a_choice_or_a_missing_name_is_not_a_tape() {
+        let mut env = Env::new(0.0);
+        env.set_absent("gone");
+        let t = || Expr::sym("t");
+        let cases = [
+            Expr::app("IfNonnegative", vec![t(), t(), Expr::Num(1.0)]),
+            Expr::app("Where", vec![t(), t()]),
+            parse_expression("gone + t").unwrap(),
+            parse_expression("nowhere·t").unwrap(),
+        ];
+        for e in &cases {
+            let mut slots = Slots::new();
+            let t = slots.variable("t");
+            let node = compile(e, &mut slots, &env).unwrap();
+            assert!(Tape::new(&[&node], &slots, &[t]).is_none(), "{e:?}");
+        }
+    }
+
+    /// A square is the number times itself in both, as the shader has it.
+    #[test]
+    fn a_square_is_a_number_times_itself() {
+        let mut env = Env::new(0.0);
+        for x in [0.1f64, -3.7, 1e-160, 1.0000000000000002, 123456.789] {
+            env.set("x", x);
+            let e = parse_expression("x²").unwrap();
+            assert_eq!(eval::real(&e, &env).unwrap().to_bits(), (x * x).to_bits());
+            agrees(&e, &env).unwrap();
         }
     }
 

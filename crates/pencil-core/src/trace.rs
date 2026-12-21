@@ -144,21 +144,44 @@ struct Field<'a> {
     slots: fast::Slots,
     at: [u32; 2],
     quick: Option<[fast::Node; 3]>,
+    /// The field, and its gradient, each laid out to run at one point after another. With it,
+    /// nothing else here is asked.
+    program: Option<fast::Program>,
     /// How many times the field has been worked out, its gradient counting twice.
     evals: usize,
 }
 
 impl<'a> Field<'a> {
+    #[cfg(test)]
     fn new(vars: &'a [String; 2], field: &'a Expr, grad: &'a [Expr; 2], env: &Env) -> Self {
+        Self::with(None, vars, field, grad, env)
+    }
+
+    /// With the field as it was resolved for an earlier frame, if it was.
+    fn with(
+        kept: Option<fast::Program>,
+        vars: &'a [String; 2],
+        field: &'a Expr,
+        grad: &'a [Expr; 2],
+        env: &Env,
+    ) -> Self {
+        let names = [vars[0].as_str(), vars[1].as_str()];
+        let program = kept
+            .and_then(|mut program| program.refresh(env).then_some(program))
+            .or_else(|| fast::Program::new(&[&[field], &[&grad[0], &grad[1]]], &names, env));
         let mut slots = fast::Slots::new();
         let at = [slots.variable(&vars[0]), slots.variable(&vars[1])];
-        let quick = (|| {
-            Some([
-                fast::compile(field, &mut slots, env)?,
-                fast::compile(&grad[0], &mut slots, env)?,
-                fast::compile(&grad[1], &mut slots, env)?,
-            ])
-        })();
+        // Only where a tape can't say: a choice, or a name with no value.
+        let quick = match program {
+            Some(_) => None,
+            None => (|| {
+                Some([
+                    fast::compile(field, &mut slots, env)?,
+                    fast::compile(&grad[0], &mut slots, env)?,
+                    fast::compile(&grad[1], &mut slots, env)?,
+                ])
+            })(),
+        };
         Field {
             vars,
             field,
@@ -167,12 +190,19 @@ impl<'a> Field<'a> {
             slots,
             at,
             quick,
+            program,
             evals: 0,
         }
     }
 
     fn at(&mut self, p: [f64; 2]) -> Result<f64, Error> {
         self.evals += 1;
+        if let Some(program) = &mut self.program {
+            program.set(0, p[0]);
+            program.set(1, p[1]);
+            program.run(0);
+            return Ok(program.out(0, 0));
+        }
         if let Some([field, ..]) = &self.quick {
             self.slots.set(self.at[0], p[0]);
             self.slots.set(self.at[1], p[1]);
@@ -188,6 +218,12 @@ impl<'a> Field<'a> {
     /// The gradient at `p`.
     fn slope(&mut self, p: [f64; 2]) -> Result<[f64; 2], Error> {
         self.evals += 2;
+        if let Some(program) = &mut self.program {
+            program.set(0, p[0]);
+            program.set(1, p[1]);
+            program.run(1);
+            return Ok([program.out(1, 0), program.out(1, 1)]);
+        }
         if let Some([_, gx, gy]) = &self.quick {
             self.slots.set(self.at[0], p[0]);
             self.slots.set(self.at[1], p[1]);
@@ -1305,10 +1341,41 @@ pub fn trace(
     rows: u32,
     margin: u32,
 ) -> Result<Vec<Polyline>, Error> {
-    tracer(vars, expr, grad, env, view, cols, rows, margin)?.lines()
+    trace_with(&mut None, vars, expr, grad, env, view, cols, rows, margin)
+}
+
+/// `trace`, using a field resolved for an earlier frame, and leaving this one's for the next.
+#[allow(clippy::too_many_arguments)]
+pub fn trace_with(
+    program: &mut Option<fast::Program>,
+    vars: &[String; 2],
+    expr: &Expr,
+    grad: &[Expr; 2],
+    env: &Env,
+    view: &Viewport,
+    cols: u32,
+    rows: u32,
+    margin: u32,
+) -> Result<Vec<Polyline>, Error> {
+    let margin = margin.max(1);
+    let grid = Grid {
+        origin: [view.x[0], view.y[0]],
+        cell: [
+            (view.x[1] - view.x[0]) / cols as f64,
+            (view.y[1] - view.y[0]) / rows as f64,
+        ],
+        margin: margin as f64,
+        cells: [cols + 2 * margin, rows + 2 * margin],
+    };
+    let field = Field::with(program.take(), vars, expr, grad, env);
+    let mut tracer = Tracer::new(field, grid)?;
+    let lines = tracer.lines();
+    *program = tracer.field.program.take();
+    lines
 }
 
 /// The tracer for `trace`, with its grid's corners worked out.
+#[cfg(test)]
 #[allow(clippy::too_many_arguments)]
 fn tracer<'a>(
     vars: &'a [String; 2],

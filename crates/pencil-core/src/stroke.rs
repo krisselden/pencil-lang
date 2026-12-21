@@ -13,7 +13,7 @@ use crate::fast;
 use crate::frame::{self, DEFAULT_STROKE_WIDTH};
 use crate::ir::{Arc, Expr, Form, Part, Shape, Viewport};
 use crate::style::{Cap, MarkStyle, SELF_SCALE, SELF_T, SELF_Z};
-use crate::trace::{Polyline, trace};
+use crate::trace::Polyline;
 
 pub const FLOATS_PER_SEGMENT: usize = 12;
 /// More than this in one collection is surely a mistake in its ranges.
@@ -98,9 +98,99 @@ pub fn sample_arc_within(
     sample_within(arc, env, view, width, height, false, flatness)
 }
 
+/// A curve's point, resolved once for every sample of it, and for every instance of a collection
+/// of it: resolving is the cost of many samples, and a collection can be thousands of curves.
+struct ArcProgram {
+    slots: fast::Slots,
+    var: u32,
+    point: [Option<fast::Node>; 2],
+    /// The point laid out to run at one sample after another, where it can be.
+    tape: Option<fast::Tape>,
+    /// The names that differ from one instance to the next, which `bind` reads again.
+    locals: Vec<(String, u32)>,
+}
+
+impl ArcProgram {
+    /// `locals` are a collection's variables and `with` names. Every other name keeps the value
+    /// it has in `env`, so they have to be all that changes between the curves this is used for.
+    fn new<'a>(arc: &Arc, env: &Env, locals: impl Iterator<Item = &'a String>) -> Self {
+        let mut slots = fast::Slots::new();
+        let locals = locals
+            .map(|name| (name.clone(), slots.variable(name)))
+            .collect();
+        let var = slots.variable(&arc.var);
+        let point = [
+            fast::compile(&arc.point[0], &mut slots, env),
+            fast::compile(&arc.point[1], &mut slots, env),
+        ];
+        let tape = match &point {
+            [Some(x), Some(y)] => fast::Tape::new(&[x, y], &slots, &[var]),
+            _ => None,
+        };
+        Self {
+            slots,
+            var,
+            point,
+            tape,
+            locals,
+        }
+    }
+
+    /// Takes this instance's values. False if one has none, and then this isn't for it.
+    fn bind(&mut self, env: &Env) -> bool {
+        for (name, slot) in &self.locals {
+            match env.get(name) {
+                Some(value) => self.slots.set(*slot, value),
+                None => return false,
+            }
+        }
+        if let Some(tape) = &mut self.tape {
+            tape.settle(self.slots.values());
+        }
+        true
+    }
+}
+
+/// The points every sampling of a curve starts from, whatever the view: its first samples, and
+/// the middle of each stretch between them. Kept from one frame to the next for a collection's
+/// curves, they're worked out once while nothing they read changes.
+pub(crate) const FIRSTS: usize = 2 * INITIAL_INTERVALS + 1;
+/// A point that hasn't been worked out, and one the curve doesn't have, among kept points.
+const UNKNOWN: [f64; 2] = [f64::NAN, 0.0];
+const NO_POINT: [f64; 2] = [f64::NAN, 1.0];
+/// How many of a collection's curves have their first points kept: a megabyte a thousand.
+const FIRSTS_KEPT: usize = 4096;
+
 /// `sample_arc`. With `frame_only`, a piece that's off the frame isn't refined, since nothing
 /// there shows. Its length comes out shorter, so that's not for what measures along the line.
 fn sample_within(
+    arc: &Arc,
+    env: &Env,
+    view: &Viewport,
+    width: u32,
+    height: u32,
+    frame_only: bool,
+    flatness: f64,
+) -> Result<Sampled, Error> {
+    let mut program = ArcProgram::new(arc, env, std::iter::empty());
+    sample_with(
+        &mut program,
+        None,
+        arc,
+        env,
+        view,
+        width,
+        height,
+        frame_only,
+        flatness,
+    )
+}
+
+/// `sample_within`, with the curve's point already resolved.
+#[allow(clippy::too_many_arguments)]
+fn sample_with(
+    program: &mut ArcProgram,
+    mut firsts: Option<&mut [[f64; 2]]>,
     arc: &Arc,
     env: &Env,
     view: &Viewport,
@@ -122,15 +212,26 @@ fn sample_within(
             complete: true,
         });
     }
-    let mut slots = fast::Slots::new();
-    let var = slots.variable(&arc.var);
-    let x = fast::compile(&arc.point[0], &mut slots, env);
-    let y = fast::compile(&arc.point[1], &mut slots, env);
-    let mut slow_env = env.clone();
+    let ArcProgram {
+        slots,
+        var,
+        point,
+        tape,
+        ..
+    } = program;
+    // Only what the fast way leaves to `eval` needs its own values to change.
+    let mut slow_env: Option<Env> = None;
     let mut at = |t: f64| -> Result<Option<[f64; 2]>, Error> {
-        if let (Some(x), Some(y)) = (&x, &y) {
-            slots.set(var, t);
-            match (fast::run(x, &slots), fast::run(y, &slots)) {
+        if let Some(tape) = tape {
+            slots.set(*var, t);
+            tape.run(slots.values());
+            let (x, y) = (tape.out(0), tape.out(1));
+            // A point at infinity, such as a pole, isn't a point to draw through.
+            return Ok((x.is_finite() && y.is_finite()).then_some([x, y]));
+        }
+        if let [Some(x), Some(y)] = point {
+            slots.set(*var, t);
+            match (fast::run(x, slots), fast::run(y, slots)) {
                 // A point at infinity, such as a pole, isn't a point to draw through.
                 (Ok(x), Ok(y)) => return Ok((x.is_finite() && y.is_finite()).then_some([x, y])),
                 (Err(fast::Stop::Absent), _) | (_, Err(fast::Stop::Absent)) => return Ok(None),
@@ -138,9 +239,10 @@ fn sample_within(
                 _ => {}
             }
         }
+        let slow_env = slow_env.get_or_insert_with(|| env.clone());
         slow_env.set(&arc.var, t);
-        let point = eval::real(&arc.point[0], &slow_env)
-            .and_then(|x| Ok([x, eval::real(&arc.point[1], &slow_env)?]));
+        let point = eval::real(&arc.point[0], slow_env)
+            .and_then(|x| Ok([x, eval::real(&arc.point[1], slow_env)?]));
         match point {
             Ok(p) => Ok(p.iter().all(|v| v.is_finite()).then_some(p)),
             Err(e) if e.absent => Ok(None),
@@ -157,9 +259,31 @@ fn sample_within(
         depth: usize,
         /// How many times it was halved for being long: see `FREE_DEPTH`.
         free: usize,
+        /// Which of the first stretches it is, if it's one whole.
+        first: Option<usize>,
     }
+    // A first point, from those kept if it's there, and kept if there's somewhere to keep it.
+    let mut at = |index: Option<usize>, t: f64| -> Result<Option<[f64; 2]>, Error> {
+        let Some(index) = index else {
+            return at(t);
+        };
+        if let Some(kept) = firsts.as_deref() {
+            let p = kept[index];
+            if !p[0].is_nan() {
+                return Ok(Some(p));
+            }
+            if p[1] == NO_POINT[1] {
+                return Ok(None);
+            }
+        }
+        let p = at(t)?;
+        if let Some(kept) = firsts.as_deref_mut() {
+            kept[index] = p.unwrap_or(NO_POINT);
+        }
+        Ok(p)
+    };
     let mut halvings = FREE_HALVINGS;
-    let first = at(lo)?;
+    let first = at(Some(0), lo)?;
     let mut current: Vec<[f64; 2]> = first.into_iter().collect();
     let mut current_at: Vec<f64> = first.map(|_| lo).into_iter().collect();
     let mut pieces = Vec::new();
@@ -174,7 +298,7 @@ fn sample_within(
     };
     for i in 1..=INITIAL_INTERVALS {
         let t = param(i);
-        let p = at(t)?;
+        let p = at(Some(i), t)?;
         stack.push(Span {
             t0: param(i - 1),
             p0: previous,
@@ -182,6 +306,7 @@ fn sample_within(
             p1: p,
             depth: 0,
             free: 0,
+            first: Some(i),
         });
         previous = p;
     }
@@ -203,7 +328,7 @@ fn sample_within(
             }
         }
         let tm = (span.t0 + span.t1) / 2.0;
-        let pm = at(tm)?;
+        let pm = at(span.first.map(|i| INITIAL_INTERVALS + i), tm)?;
         if gap {
             for (t0, p0, t1, p1) in [(tm, pm, span.t1, None), (span.t0, None, tm, pm)] {
                 stack.push(Span {
@@ -213,6 +338,7 @@ fn sample_within(
                     p1,
                     depth: span.depth + 1,
                     free: span.free,
+                    first: None,
                 });
             }
             continue;
@@ -255,6 +381,7 @@ fn sample_within(
                 p1: span.p1,
                 depth,
                 free,
+                first: None,
             });
             stack.push(Span {
                 t0: span.t0,
@@ -263,6 +390,7 @@ fn sample_within(
                 p1: pm,
                 depth,
                 free,
+                first: None,
             });
             continue;
         }
@@ -319,6 +447,21 @@ pub fn lines(
     frame_only: bool,
     reach: f64,
 ) -> Result<Vec<Polyline>, Error> {
+    lines_kept(form, env, view, width, height, frame_only, reach, None)
+}
+
+/// `lines`, for a figure's own mark: a field resolved for an earlier frame is used again.
+#[allow(clippy::too_many_arguments)]
+pub fn lines_kept(
+    form: &Form,
+    env: &Env,
+    view: &Viewport,
+    width: u32,
+    height: u32,
+    frame_only: bool,
+    reach: f64,
+    kept: Option<(&frame::Kept, usize)>,
+) -> Result<Vec<Polyline>, Error> {
     match form {
         // A curve that knows its own path doesn't need tracing.
         Form::Field {
@@ -341,9 +484,36 @@ pub fn lines(
             // width toward the frame, and a pixel more for its edge. Thin strokes need only the
             // one cell, as before.
             let margin = ((reach.max(0.0) + 1.0) / CELL_PX).ceil().max(1.0) as u32;
-            trace(vars, field, grad, env, view, cols, rows, margin)
+            let mut program = kept.and_then(|(kept, mark)| kept.take_field(mark));
+            let lines = crate::trace::trace_with(
+                &mut program,
+                vars,
+                field,
+                grad,
+                env,
+                view,
+                cols,
+                rows,
+                margin,
+            );
+            if let (Some((kept, mark)), Some(program)) = (kept, program) {
+                kept.keep_field(mark, program);
+            }
+            lines
         }
-        Form::Parametric(arc) => arc_lines(arc, env, view, width, height, frame_only),
+        Form::Parametric(arc) => {
+            let mut program = ArcProgram::new(arc, env, std::iter::empty());
+            arc_lines(
+                &mut program,
+                None,
+                arc,
+                env,
+                view,
+                width,
+                height,
+                frame_only,
+            )
+        }
         Form::Polyline { points, closed } => {
             let mut world = Vec::with_capacity(points.len() + 1);
             for p in points {
@@ -528,8 +698,37 @@ pub fn build(
             let mut local = env.clone();
             local.set(SELF_SCALE, width as f64 / (view.x[1] - view.x[0]) / dpr);
             let mut count = 0;
+            // Each curve's first points, kept while nothing the collection reads changes. A trim
+            // moves a curve's range with the style, so a trimmed one's aren't kept.
+            let key = style.trim.is_none().then(|| {
+                let exprs = arc.point.iter().chain(&arc.range);
+                let exprs = exprs.chain(lets.iter().map(|(_, e)| e));
+                let exprs = exprs.chain(vars.iter().flat_map(|(_, range)| range));
+                frame::kept_key(exprs, env, &[])
+            });
+            let mut firsts = match &key {
+                Some(key) => figure.kept.take_firsts(i, key),
+                None => Vec::new(),
+            };
+            let mut index = 0;
+            // Resolved at the first instance, when its names have values, and used for the rest.
+            let mut program: Option<ArcProgram> = None;
+            // A width that's the same all along a curve says before it's sampled whether there's
+            // anything to draw: a collection can hold more curves than a frame shows, as a grid
+            // at every scale does.
+            let width_first = style
+                .width
+                .as_ref()
+                .filter(|_| style.head.is_none() && !style.width_varies_along());
             for_each(vars, &mut local, &mut count, &mut |env| {
+                let at = index * FIRSTS;
+                index += 1;
                 if instance(lets, shape, env)?.is_none() {
+                    return Ok(());
+                }
+                if let Some(w) = width_first
+                    && pixels(w, env)? <= 0.0
+                {
                     return Ok(());
                 }
                 // A range that doesn't exist for this one means there's no curve.
@@ -544,7 +743,37 @@ pub fn build(
                     return Ok(());
                 };
                 let before = segments.len();
-                push_arc(&arc, style, env, view, width, height, dpr, &mut segments)?;
+                let names = vars
+                    .iter()
+                    .map(|(v, _)| v)
+                    .chain(lets.iter().map(|(v, _)| v));
+                let resolved = program.get_or_insert_with(|| ArcProgram::new(&arc, env, names));
+                // One whose names have no value this time is resolved by itself.
+                let mut own;
+                let resolved = if resolved.bind(env) {
+                    resolved
+                } else {
+                    own = ArcProgram::new(&arc, env, std::iter::empty());
+                    &mut own
+                };
+                let kept = (key.is_some() && index <= FIRSTS_KEPT).then(|| {
+                    if firsts.len() < at + FIRSTS {
+                        firsts.resize(at + FIRSTS, UNKNOWN);
+                    }
+                    &mut firsts[at..at + FIRSTS]
+                });
+                push_arc(
+                    resolved,
+                    kept,
+                    &arc,
+                    style,
+                    env,
+                    view,
+                    width,
+                    height,
+                    dpr,
+                    &mut segments,
+                )?;
                 if inked {
                     ink(
                         lets,
@@ -559,6 +788,9 @@ pub fn build(
                 }
                 Ok(())
             })?;
+            if let Some(key) = key {
+                figure.kept.keep_firsts(i, key, firsts);
+            }
             layers.push(segments);
             inks.push(layer_inks);
             continue;
@@ -648,7 +880,19 @@ pub fn build(
         };
         if let Some(arc) = path {
             if let Some(arc) = trimmed(arc, style, env)? {
-                push_arc(&arc, style, env, view, width, height, dpr, &mut segments)?;
+                let mut program = ArcProgram::new(&arc, env, std::iter::empty());
+                push_arc(
+                    &mut program,
+                    None,
+                    &arc,
+                    style,
+                    env,
+                    view,
+                    width,
+                    height,
+                    dpr,
+                    &mut segments,
+                )?;
             }
             layers.push(segments);
             inks.push(Vec::new());
@@ -658,7 +902,7 @@ pub fn build(
         let frame_only = !style.needs_arc_length();
         let lines = match &traced[i] {
             Some(lines) => lines.clone(),
-            None => lines(
+            None => lines_kept(
                 &mark.form,
                 env,
                 view,
@@ -670,6 +914,7 @@ pub fn build(
                 } else {
                     0.0
                 },
+                Some((&*figure.kept, i)),
             )?,
         };
         for line in lines {
@@ -707,25 +952,30 @@ pub fn build(
 /// The part of a curve a style's `trim` draws: from the start of its parameter, that fraction of
 /// the way to its end. Fully drawn, it's the curve as it was, so a loop stays a loop. None if
 /// nothing of it is drawn.
-fn trimmed(arc: &Arc, style: &MarkStyle, env: &Env) -> Result<Option<Arc>, Error> {
+fn trimmed<'a>(
+    arc: &'a Arc,
+    style: &MarkStyle,
+    env: &Env,
+) -> Result<Option<std::borrow::Cow<'a, Arc>>, Error> {
+    use std::borrow::Cow;
     let Some(trim) = &style.trim else {
-        return Ok(Some(arc.clone()));
+        return Ok(Some(Cow::Borrowed(arc)));
     };
     let trim = eval::real(trim, env)?.clamp(0.0, 1.0);
     if trim <= 0.0 {
         return Ok(None);
     }
     if trim >= 1.0 {
-        return Ok(Some(arc.clone()));
+        return Ok(Some(Cow::Borrowed(arc)));
     }
     let lo = eval::real(&arc.range[0], env)?;
     let hi = eval::real(&arc.range[1], env)?;
-    Ok(Some(Arc {
+    Ok(Some(Cow::Owned(Arc {
         var: arc.var.clone(),
         point: arc.point.clone(),
         range: [Expr::Num(lo), Expr::Num(lo + (hi - lo) * trim)],
         depth: arc.depth.clone(),
-    }))
+    })))
 }
 
 /// Short marks across a segment's middle, square to it and evenly spaced along it, drawn in
@@ -806,7 +1056,10 @@ fn trim_line(line: &Polyline, fraction: f64) -> Polyline {
 }
 
 /// A parametric curve as lines, in world units.
+#[allow(clippy::too_many_arguments)]
 fn arc_lines(
+    program: &mut ArcProgram,
+    firsts: Option<&mut [[f64; 2]]>,
     arc: &Arc,
     env: &Env,
     view: &Viewport,
@@ -815,7 +1068,17 @@ fn arc_lines(
     frame_only: bool,
 ) -> Result<Vec<Polyline>, Error> {
     let close_enough = |a: [f64; 2], b: [f64; 2]| (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9;
-    let sampled = sample_within(arc, env, view, width, height, frame_only, FLATNESS_PX)?;
+    let sampled = sample_with(
+        program,
+        firsts,
+        arc,
+        env,
+        view,
+        width,
+        height,
+        frame_only,
+        FLATNESS_PX,
+    )?;
     // Only a fixed range makes a loop. A moving range whose ends happen to meet is
     // still an open line for that frame, or its dashes would jump as it passes.
     let fixed = sampled.complete && arc.range.iter().all(is_constant);
@@ -837,6 +1100,8 @@ fn arc_lines(
 /// One parametric curve's stroke, ending in a head if it has one.
 #[allow(clippy::too_many_arguments)]
 fn push_arc(
+    program: &mut ArcProgram,
+    firsts: Option<&mut [[f64; 2]]>,
     arc: &Arc,
     style: &MarkStyle,
     env: &Env,
@@ -854,14 +1119,14 @@ fn push_arc(
     let Some(head) = &style.head else {
         // Dashes and tapers measure along the line, so they need all of it.
         let frame_only = !style.needs_arc_length();
-        for line in arc_lines(arc, env, view, width, height, frame_only)? {
+        for line in arc_lines(program, firsts, arc, env, view, width, height, frame_only)? {
             let along = Along::of(arc);
             push_line(&line, style, env, dpr, size, &to_device, along, segments)?;
         }
         return Ok(());
     };
     let wanted = pixels(head, env)?;
-    for line in arc_lines(arc, env, view, width, height, false)? {
+    for line in arc_lines(program, firsts, arc, env, view, width, height, false)? {
         let points: Vec<[f64; 2]> = line.points.iter().map(|p| to_device(*p)).collect();
         // The head is no longer than 60% of the curve's last stretch, if it's told how
         // long that is, so that it doesn't dwarf a spiral's tightest turns.
@@ -1576,6 +1841,31 @@ fn push_line(
         ));
     }
     let ink = style.ink();
+    let (mut even_width, mut even_ink) = (None, None);
+    // A width that's the same all along says how far the stroke reaches from its line, and a
+    // line that's further than that off one edge of the frame draws nothing: most of a grid's
+    // lines, in a view that's a small part of the grid.
+    let even = !style.width_varies_along();
+    let even_inked = !ink.is_some_and(crate::style::varies_along);
+    if even {
+        let width = match &style.width {
+            Some(w) => pixels(w, env)?,
+            None => DEFAULT_STROKE_WIDTH * dpr,
+        };
+        even_width = Some(width);
+        // A square end reaches past its point by the half width, and its corner by more.
+        let reach = width.max(0.0) + 2.0;
+        let past = |axis: usize, edge: f64, sign: f64| {
+            points.iter().all(|p| (p[axis] - edge) * sign > reach)
+        };
+        if past(0, 0.0, -1.0)
+            || past(0, frame[0], 1.0)
+            || past(1, 0.0, -1.0)
+            || past(1, frame[1], 1.0)
+        {
+            return Ok(0.0);
+        }
+    }
     let mut env = env.clone();
     let mut spot = |at: [f64; 2], run: f64, param: f64| -> Result<Spot, Error> {
         env.set(SELF_T, run / total);
@@ -1584,14 +1874,24 @@ fn push_line(
             let z = eval::real(along.depth, &env)?;
             env.set(SELF_Z, z);
         }
-        let width = match &style.width {
-            Some(w) => pixels(w, &env)?,
-            None => DEFAULT_STROKE_WIDTH * dpr,
+        // What doesn't read where along the stroke it is, is the first spot's at every spot.
+        let width = match (&style.width, even_width) {
+            (_, Some(width)) => width,
+            (Some(w), None) => pixels(w, &env)?,
+            (None, None) => DEFAULT_STROKE_WIDTH * dpr,
         };
-        let ink = match ink {
-            Some(ink) => eval::real(ink, &env)?.clamp(0.0, 1.0),
-            None => 1.0,
+        if even {
+            even_width = Some(width);
+        }
+        let inked = match (ink, even_ink) {
+            (_, Some(inked)) => inked,
+            (Some(ink), None) => eval::real(ink, &env)?.clamp(0.0, 1.0),
+            (None, None) => 1.0,
         };
+        if even_inked {
+            even_ink = Some(inked);
+        }
+        let ink = inked;
         Ok(Spot {
             at,
             run,

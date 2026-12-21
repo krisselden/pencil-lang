@@ -127,6 +127,25 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
    - **Started 2026-12-18: `NewtonDoyle` as `corpus/032-newton-doyle`** (issue #7): the plane of (μ, ν) over two
      surfaces, the heights F and G, each with its tangent plane at the step's point. The system and Newton's steps are
      `028-doyle-flower`'s. What's left is in the issue.
+     - **Speed, 2026-12-20:** a frame took about 1060 ms, natively and in WASM alike, at 1624×1620 and 2×, so a move
+       of the views was a frame a second. It's 31 to 45 ms natively now, by step, and 35 to 55 ms on the page. Nothing
+       drawn changed: 120 renders across the corpus are the same to the byte as before. What it was, most first:
+       - **Each of a collection's curves was resolved by itself.** The grids are collections of 1210 and 610 curves,
+         and `fast.rs` compiled each one's point again every frame. A collection's curves are compiled once now, and
+         each sets its own names' values.
+       - **A curve with no width, or wholly off one edge of the frame, costs nearly nothing.** A grid at every scale
+         is mostly lines a view doesn't show. One whose width is 0 isn't sampled, and one off the frame isn't laid
+         out as a stroke. Each curve's first 65 samples are kept from one frame to the next while nothing the
+         collection reads changes, as while a view moves, since those samples are what says a curve is off the frame.
+       - **Expressions run as a tape** (`fast::Tape`): the resolved steps in a row, with what doesn't read the loop's
+         variable worked out ahead of the loop. `F` cost 1056 ns an evaluation, and 684 with its squares as
+         products (`decisions.md`). The tape then took the plane's panel from 80 ms to 28. `run` stays for a choice,
+         which works out only the side it takes, and both are held to `eval` to the bit.
+       - **A frame's values are worked out once,** and kept under the inputs they came from: a frame asked for them
+         twice a panel, and a host asks again for its views and labels. A traced mark's field is resolved once too,
+         and given each frame's values.
+       - **What's left is the trace:** `F` at every corner of a grid 6 device pixels a cell, twice in the plane and
+         once under each surface, which is over half of a frame. The issue has what could be tried.
      - **The surfaces are where they are,** `(μ, ν, lift·F)`, each in a view that `fit`s the step, and not in a box
        that follows the main view, as the site's are. The site rescales each height to fill its box at every step, and
        cuts the tangent plane off at the box. Here a height has one scale for every step: each surface climbs 0.6 for

@@ -1449,6 +1449,66 @@ pub struct Kept {
     sides: Memo<Vec<f32>>,
     /// The traced curves the last distance texture was tiled from, at what size, and the texture.
     nearest: Mutex<Option<(Tiled, Vec<f32>)>>,
+    /// A frame's values, under the inputs they were worked out from. A frame asks for them more
+    /// than once, a host asks again for its labels and its views, and while a view moves nothing
+    /// they read changes. The last few, since a view that's held asks without its handle too.
+    envs: Mutex<Vec<(Vec<u64>, Env)>>,
+    /// For each collection of curves, the first points sampled on each of its curves, under all
+    /// they depend on. A collection can be thousands of curves, as a grid at every scale is, and
+    /// which of them a view shows is found from these points, so they're most of its cost.
+    firsts: Memo<Vec<[f64; 2]>>,
+    /// Each traced mark's field and gradient, resolved. They're the mark's own expressions, so
+    /// only the values they read change from one frame to the next.
+    fields: Mutex<HashMap<usize, fast::Program>>,
+}
+
+/// How many inputs' values are kept.
+const ENVS_KEPT: usize = 4;
+
+impl Kept {
+    /// A mark's resolved field, taken out to be used.
+    pub(crate) fn take_field(&self, mark: usize) -> Option<fast::Program> {
+        let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
+        fields.remove(&mark)
+    }
+
+    pub(crate) fn keep_field(&self, mark: usize, program: fast::Program) {
+        let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
+        fields.insert(mark, program);
+    }
+
+    /// The points kept for a mark's curves under `key`, taken out to be added to, or none.
+    pub(crate) fn take_firsts(&self, mark: usize, key: &[u64]) -> Vec<[f64; 2]> {
+        let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
+        match firsts.remove(&mark) {
+            Some((known, points)) if known == key => points,
+            _ => Vec::new(),
+        }
+    }
+
+    /// Keeps a mark's curves' points for the next frame.
+    pub(crate) fn keep_firsts(&self, mark: usize, key: Vec<u64>, points: Vec<[f64; 2]>) {
+        let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
+        firsts.insert(mark, (key, points));
+    }
+
+    /// The values kept under `key`, or `work`'s, which are then kept.
+    pub(crate) fn env(
+        &self,
+        key: Vec<u64>,
+        work: impl FnOnce() -> Result<Env, Error>,
+    ) -> Result<Env, Error> {
+        let mut envs = self.envs.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, env)) = envs.iter().find(|(known, _)| *known == key) {
+            return Ok(env.clone());
+        }
+        let env = work()?;
+        if envs.len() == ENVS_KEPT {
+            envs.remove(0);
+        }
+        envs.push((key, env.clone()));
+        Ok(env)
+    }
 }
 
 /// What `nearest::texture` reads: each measured mark's segments, and the frame's size.
@@ -1458,7 +1518,11 @@ type Tiled = (Vec<Vec<[f32; 4]>>, u32, u32);
 type Memo<T> = Mutex<HashMap<usize, (Vec<u64>, T)>>;
 
 /// The values these expressions read, and `also`, as a key: the same key means the same answer.
-fn kept_key<'a>(exprs: impl IntoIterator<Item = &'a Expr>, env: &Env, also: &[f64]) -> Vec<u64> {
+pub(crate) fn kept_key<'a>(
+    exprs: impl IntoIterator<Item = &'a Expr>,
+    env: &Env,
+    also: &[f64],
+) -> Vec<u64> {
     let mut key: Vec<u64> = also.iter().map(|v| v.to_bits()).collect();
     for e in exprs {
         e.visit_syms(&mut |name| key.push(env.get(name).map_or(u64::MAX, f64::to_bits)));
@@ -1699,7 +1763,10 @@ pub fn prepare_with(
             } else {
                 0.0
             };
-            let trace = || stroke::lines(&mark.form, &env, view, width, height, true, reach);
+            let trace = || {
+                let kept = Some((&*figure.kept, i));
+                stroke::lines_kept(&mark.form, &env, view, width, height, true, reach, kept)
+            };
             let frame = [
                 view.x[0],
                 view.x[1],
