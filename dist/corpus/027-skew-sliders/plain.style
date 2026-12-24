@@ -1,0 +1,28 @@
+// The site's look: each pair of neighbors, z and 1/z, in one color.
+style figure { width: 560px; height: 560px }
+
+style limacon { stroke: muted; width: 1.5px; dash: 8px; gap: 6px }
+style circle_1 { stroke: ink; width: 2px; fill_opacity: 0.12 }
+style circle_1::inside { fill: ink }
+
+style pair_1, pair_omega, pair_sum { width: 2px; fill_opacity: 0.15 }
+style pair_1 { stroke: red }
+style pair_1::inside { fill: red }
+style pair_omega { stroke: blue }
+style pair_omega::inside { fill: blue }
+style pair_sum { stroke: green }
+style pair_sum::inside { fill: green }
+
+style centers_1 { fill: red; radius: 2.5px }
+style centers_omega { fill: blue; radius: 2.5px }
+style centers_sum { fill: green; radius: 2.5px }
+style one { fill: ink; radius: 3px }
+style zero { fill: muted; radius: 2.5px }
+
+style readout { digits: 5 }
+style touching { show: 5e-5 - miss; place: fixed; distance: 0; fill: muted }
+
+// The knobs to the digits their answer needs: μ is small wherever the grid isn't symmetric, and
+// to fewer it would read as the 0 it only is there.
+style nu.control { digits: 4 }
+style mu.control { digits: 5 }

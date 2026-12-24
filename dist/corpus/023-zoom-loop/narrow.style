@@ -1,0 +1,27 @@
+// The same figure for a phone, after `plain.style`: still the pair side by side, as the blog keeps
+// its facets, with panels about as big as a phone draws them, so a pixel here is about a pixel
+// there and the titles fit their bands. Lines and dots are thinner to match, and the notes
+// smaller, so the float's limit still fits above its line.
+style panels { columns: 2; gap: 8px; title: 20px }
+style panel { width: 168px; height: 168px }
+style title { size: 0.7em }
+// The chart's title fills its band, so its formula is left out.
+style formula.chart_view { fill: none }
+
+style spiral_circles { width: 0.5px }
+style time_axis, doubling_axis { width: 1px }
+style float_limit { width: 1px; dash: 4px; gap: 3px }
+style no_reset { width: 1.5px }
+style sawtooth { width: 1px }
+style no_reset_now, reset_now { radius: 2.5px }
+style label { size: 0.7em; distance: 0.8em }
+style label.tick { size: 0.62em }
+style limit_note, reset_note { size: 0.66em }
+// Closer to its line, so 2⁶⁴'s exponent and its halo clear the panel's top edge.
+style limit_note { distance: 0.6em }
+style no_reset_note { size: 0.66em; distance: 2.2em }
+style black_note { size: 0.66em; distance: 1.4em }
+
+// Five ticks don't fit across, so with three or more, every other one.
+style tick_2 { show: min(axis - 120·every + 0.5, 3 - axis / (60·every)) }
+style tick_4 { show: min(axis - 240·every + 0.5, 3 - axis / (60·every)) }

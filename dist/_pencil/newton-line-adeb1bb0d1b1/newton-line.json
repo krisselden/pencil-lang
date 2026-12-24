@@ -1,0 +1,165 @@
+{
+  "build": "4393af1471b85c11",
+  "figure": "newton-line.pfig",
+  "hash": "703b4a8797637499",
+  "info": {
+    "actions": [],
+    "beatLengths": [
+      1.0,
+      0.3,
+      1.0,
+      0.3,
+      1.0,
+      0.3,
+      1.0,
+      0.4
+    ],
+    "beats": [
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      ""
+    ],
+    "colors": {
+      "accent": "rgb(96 66 166)",
+      "accent_soft": "rgb(157 144 200)",
+      "blue": "rgb(0 104 181)",
+      "blue_soft": "rgb(124 166 208)",
+      "green": "rgb(22 123 38)",
+      "green_soft": "rgb(130 176 127)",
+      "ink": "rgb(18 17 15)",
+      "muted": "rgb(110 106 99)",
+      "paper_color": "rgb(242 240 235)",
+      "red": "rgb(171 58 51)",
+      "red_soft": "rgb(209 142 131)",
+      "rule": "rgb(214 212 207)"
+    },
+    "duration": 8.799999999999999,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "beat",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "beat",
+        "max": 8.0,
+        "min": 0.0,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 7.8
+    },
+    "readouts": [],
+    "size": [
+      320.0,
+      298.0
+    ],
+    "timeDriven": [
+      "beat",
+      "down_0",
+      "up_1",
+      "down_1",
+      "up_2",
+      "down_2",
+      "up_3",
+      "down_3",
+      "clear",
+      "first_down#31",
+      "first_landed.x",
+      "first_landed.y",
+      "second_up#48",
+      "second_down#48",
+      "second_high.y",
+      "second_landed.x",
+      "second_landed.y",
+      "third_up#65",
+      "third_down#65",
+      "third_high.y",
+      "third_landed.x",
+      "third_landed.y",
+      "fourth_up#82",
+      "fourth_down#82",
+      "fourth_high.y",
+      "fourth_landed.x",
+      "fourth_landed.y"
+    ],
+    "usesTime": true,
+    "viewport": {
+      "height": 298.0,
+      "width": 320.0,
+      "x": [
+        0.2,
+        3.1
+      ],
+      "y": [
+        -0.7020000000000001,
+        1.9980000000000002
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 298,
+        "scale": 1,
+        "src": "newton-line.png",
+        "webp": "newton-line.webp",
+        "width": 320
+      },
+      {
+        "height": 596,
+        "scale": 2,
+        "src": "newton-line-2x.png",
+        "webp": "newton-line-2x.webp",
+        "width": 640
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "beat": [
+        0.0,
+        8.0
+      ]
+    },
+    "readouts": [],
+    "time": 7.8,
+    "values": {
+      "beat": 7.0
+    }
+  },
+  "sources": [
+    "corpus/030-newton-line/newton-line.pen",
+    "corpus/theme.style",
+    "corpus/030-newton-line/plain.style"
+  ]
+}

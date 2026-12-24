@@ -1,0 +1,74 @@
+// The skew's two knobs, by hand, for the Doyle spiral with p = 2 and q = 7. Circle centers are
+//   c(w) = exp(S(T(w))),  T(w) = 2πi·w / A,  S(x + iy) = (ν·x + νμ·x·i) / (1 + μ²) + iy,
+// so ν is how fast the circles grow with each step outward, and μ a little extra turn with each.
+// With μ = 0 and ν = 1, S does nothing: the plain grid.
+//
+// Every circle's radius is k times its center's distance from 0, so the circle at z touches the
+// circle at 1 when |z − 1| = k(|z| + 1). Here k is taken from the 1 + ω neighbor, so that pair
+// touches whatever the knobs say, and the other two pairs gap or overlap. The z that touch are a
+// limaçon about 1, dashed: all six neighbors sit on it when both equations read zero,
+//   F = K(ω) − K(1 + ω),  G = K(1) − K(1 + ω),  K(w) = |c(w) − 1|² / (|c(w)| + 1)².
+//
+// The button takes one step of Newton's method for F = G = 0, from where the knobs are.
+doc skew_sliders
+
+let p = 2
+let q = 7
+
+param nu "ν" = 1 in 0.85..1.25
+param mu "μ" = 0 in -0.06..0.06
+
+viewport { x: -1.1..4.5, y: -2.9..2.7 }
+
+let omega = -1 / 2 + sqrt(3) / 2·i
+let A = -p + (q - p)·omega
+
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(t, m, n) = n·real(t) / (1 - i·m) + i·imag(t)
+fn center(w, m, n) = exp(skewed(to_turn(w), m, n))
+// How a circle at c(w) stands to the circle at 1. They touch when this is k².
+fn tangency(w, m, n) = abs(center(w, m, n) - 1)² / (abs(center(w, m, n)) + 1)²
+
+// The two equations, of the knobs as a point v = (μ, ν).
+fn F(v) = tangency(omega, v.x, v.y) - tangency(1 + omega, v.x, v.y)
+fn G(v) = tangency(1, v.x, v.y) - tangency(1 + omega, v.x, v.y)
+// Newton's step from the knobs: the d that would make both zero if F and G were as straight as
+// they are there, ∇F·d = F and ∇G·d = G, by Cramer's rule. Each value and each gradient is
+// worked out once, here, and the step reads them.
+let knobs = (mu, nu)
+let f = F(knobs)
+let g = G(knobs)
+let slope_f = ∇F(knobs)
+let slope_g = ∇G(knobs)
+let d = (det((f, g), (slope_f.y, slope_g.y)), det((slope_f.x, slope_g.x), (f, g))) / det(slope_f, slope_g)
+let stepped = knobs - d
+action step "Newton step" sets mu = stepped.x, nu = stepped.y
+action plain "Plain grid" sets mu = 0, nu = 1
+
+fn c(w) = center(w, mu, nu)
+// The center circle's size, from the 1 + ω neighbor.
+let k = sqrt(tangency(1 + omega, mu, nu))
+
+let zero = (0, 0)
+let one = (1, 0)
+
+// Where a neighbor has to sit to touch: r(θ) = 2k(1 + k cos θ)/(1 − k²) about 1.
+fn on_limacon(t) = 1 + 2·k·(1 + k·cos(t)) / (1 - k²)·(cos(t), sin(t))
+curve limacon = parametric (t): on_limacon(t) for t in 0..2·π
+
+curve circle_1 = circle(one, one + k)
+// The neighbors, in pairs: z and 1/z, since c(−w) = 1/c(w).
+circles pair_1 = circle(z, z + k·abs(z)) for s in {1, -1} with z = c(s) tag red
+circles pair_omega = circle(z, z + k·abs(z)) for s in {1, -1} with z = c(s·omega) tag blue
+circles pair_sum = circle(z, z + k·abs(z)) for s in {1, -1} with z = c(s·(1 + omega)) tag green
+dots centers_1 = c(s) for s in {1, -1} tag red
+dots centers_omega = c(s·omega) for s in {1, -1} tag blue
+dots centers_sum = c(s·(1 + omega)) for s in {1, -1} tag green
+dot one, zero
+
+label f_reads = "$F = {f}$"
+label g_reads = "$G = {g}$"
+// Said in the figure once both read zero to what the readouts show. A readout would say a dash
+// until then, so it's a label under the flower.
+let miss = abs((f, g))
+label touching = "all six touch" at (1.7, -2.6) tag note

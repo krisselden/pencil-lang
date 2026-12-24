@@ -1,0 +1,251 @@
+{
+  "build": "4393af1471b85c11",
+  "figure": "skew-sliders.pfig",
+  "hash": "38aa91db3ff5f331",
+  "info": {
+    "actions": [
+      {
+        "caption": "Newton step",
+        "id": "step",
+        "params": [
+          "mu",
+          "nu"
+        ]
+      },
+      {
+        "caption": "Plain grid",
+        "id": "plain",
+        "params": [
+          "mu",
+          "nu"
+        ]
+      }
+    ],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": "ν",
+        "choice": null,
+        "control": {
+          "digits": 4,
+          "kind": "slider",
+          "name": "nu",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "nu",
+        "max": 1.25,
+        "min": 0.85,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": "μ",
+        "choice": null,
+        "control": {
+          "digits": 5,
+          "kind": "slider",
+          "name": "mu",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "mu",
+        "max": 0.06,
+        "min": -0.06,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "f_reads",
+        "room": [
+          5.326555555555555,
+          1.4
+        ]
+      },
+      {
+        "id": "g_reads",
+        "room": [
+          5.461555555555556,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      560.0,
+      560.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 560.0,
+      "width": 560.0,
+      "x": [
+        -1.1,
+        4.5
+      ],
+      "y": [
+        -2.9,
+        2.7
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 560,
+        "scale": 1,
+        "src": "skew-sliders.png",
+        "webp": "skew-sliders.webp",
+        "width": 560
+      },
+      {
+        "height": 1120,
+        "scale": 2,
+        "src": "skew-sliders-2x.png",
+        "webp": "skew-sliders-2x.webp",
+        "width": 1120
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "mu": [
+        -0.06,
+        0.06
+      ],
+      "nu": [
+        0.85,
+        1.25
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "f_reads",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝐹",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 0.7427777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.01438",
+              "top": -0.5,
+              "x": 1.6685555555555553
+            }
+          ]
+        },
+        "math": true,
+        "text": "$F = 0.01438$",
+        "width": 4.678555555555555,
+        "words": "F = 0.01438"
+      },
+      {
+        "height": 1.4,
+        "id": "g_reads",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝐺",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 0.8777777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.00739",
+              "top": -0.5,
+              "x": 1.8035555555555556
+            }
+          ]
+        },
+        "math": true,
+        "text": "$G = 0.00739$",
+        "width": 4.813555555555555,
+        "words": "G = 0.00739"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "mu": 0.0,
+      "nu": 1.0
+    }
+  },
+  "sources": [
+    "corpus/027-skew-sliders/skew-sliders.pen",
+    "corpus/theme.style",
+    "corpus/027-skew-sliders/plain.style",
+    "corpus/dark.style"
+  ]
+}

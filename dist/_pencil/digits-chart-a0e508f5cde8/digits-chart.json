@@ -1,0 +1,220 @@
+{
+  "build": "4393af1471b85c11",
+  "figure": "digits-chart.pfig",
+  "hash": "689f4e8add4e0f8b",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(96 66 166)",
+      "accent_soft": "rgb(157 144 200)",
+      "blue": "rgb(0 104 181)",
+      "blue_soft": "rgb(124 166 208)",
+      "green": "rgb(22 123 38)",
+      "green_soft": "rgb(130 176 127)",
+      "ink": "rgb(18 17 15)",
+      "muted": "rgb(110 106 99)",
+      "paper_color": "rgb(242 240 235)",
+      "red": "rgb(171 58 51)",
+      "red_soft": "rgb(209 142 131)",
+      "rule": "rgb(214 212 207)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": {
+          "of": "spiral",
+          "options": [
+            "p = 1, q = 3",
+            "p = 2, q = 7",
+            "p = 9, q = 25"
+          ]
+        },
+        "control": {
+          "digits": null,
+          "kind": "radios",
+          "name": "spiral",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "spiral.index",
+        "max": 2.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": "step",
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "pick",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "pick",
+        "max": 6.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "about",
+        "room": [
+          16.065399588012696,
+          1.4
+        ]
+      },
+      {
+        "id": "count",
+        "room": [
+          11.817999839782715,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      600.0,
+      300.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 300.0,
+      "width": 600.0,
+      "x": [
+        -1.2,
+        6.6
+      ],
+      "y": [
+        -0.43,
+        3.47
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 300,
+        "scale": 1,
+        "src": "digits-chart.png",
+        "webp": "digits-chart.webp",
+        "width": 600
+      },
+      {
+        "height": 600,
+        "scale": 2,
+        "src": "digits-chart-2x.png",
+        "webp": "digits-chart-2x.webp",
+        "width": 1200
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "pick": [
+        0.0,
+        6.0
+      ],
+      "spiral.index": [
+        0.0,
+        2.0
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "about",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "step 0: off by ",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "10",
+              "top": -0.5,
+              "x": 5.2689995765686035
+            },
+            {
+              "math": true,
+              "size": 0.8,
+              "stretch": 1.0,
+              "text": "−0.8",
+              "top": -0.7152000000000001,
+              "x": 6.198999576568603
+            },
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": ", 0.8 correct digits",
+              "top": -0.5,
+              "x": 7.680399576568604
+            }
+          ]
+        },
+        "math": true,
+        "text": "step 0: off by $10^(-0.8)$, 0.8 correct digits",
+        "width": 14.581399599456788,
+        "words": "step 0: off by 10 to the power (−0.8), 0.8 correct digits"
+      },
+      {
+        "height": 1.4,
+        "id": "count",
+        "laid": null,
+        "math": true,
+        "text": "5 steps to as exact as it gets",
+        "width": 10.708000183105469,
+        "words": "5 steps to as exact as it gets"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "pick": 0.0,
+      "spiral.index": 0.0
+    }
+  },
+  "sources": [
+    "corpus/029-digits-chart/digits-chart.pen",
+    "corpus/theme.style",
+    "corpus/029-digits-chart/plain.style"
+  ]
+}

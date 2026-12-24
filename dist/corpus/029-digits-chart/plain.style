@@ -1,0 +1,17 @@
+// The site's look: bars in the accent, the picked one solid.
+style figure { width: 600px; height: 300px }
+
+style .guide { stroke: muted; width: 1px; opacity: 0.35 }
+style limit { stroke: muted; width: 1px; dash: 7px; gap: 5px }
+style floor_line { stroke: muted; width: 1.5px }
+style limit_name { fill: muted; place: fixed; distance: 0.7em }
+
+// A bar is 0.64 of the gap from one step to the next, which is 600px / 7.8 here. A line's width
+// can't read the figure's scale, so it's worked out for this size.
+style bars { stroke: accent; opacity: 0.8; width: 49.2px; cap: butt }
+style chosen { stroke: accent; width: 49.2px; cap: butt }
+style label.tick { place: fixed }
+style .values { fill: ink; digits: 1; distance: 0.8em }
+style .numbers { distance: 1.1em }
+
+style about { digits: 1 }

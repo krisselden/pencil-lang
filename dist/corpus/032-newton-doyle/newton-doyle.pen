@@ -1,0 +1,178 @@
+// Newton's method in two dimensions, on the two equations that make a Doyle spiral's circles
+// touch, for p = 1 and q = 3, from the plain grid, (μ, ν) = (0, 1).
+//
+// The first panel is the plane of (μ, ν). The two curves are where F is zero and where G is, and
+// they cross at the answer. At the step's point, each surface's tangent plane meets height 0 in a
+// straight line, and the two lines cross at the next point. The other two panels are the
+// surfaces themselves, the height F and the height G over a square of that plane, the floor,
+// each with its tangent plane and the plane's normal: the plane is where its line comes from.
+// Every view closes in on what's left of the step, and the surfaces flatten into their planes.
+doc newton_doyle
+
+let q = 3
+let p = 1
+// How many of Newton's steps are worked out. The slider takes four, and the last one drawn lands
+// on the fifth point.
+let N = 5
+param k "Newton step" = 0 in 0..4 step 1
+// Both surfaces turn together, whichever is dragged.
+param turn = -0.5 in -π..π
+param tilt = 0.9 in 0.1..1.45
+
+let omega = -1 / 2 + sqrt(3) / 2·i
+let A = -p + (q - p)·omega
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(t, m, s) = s·real(t) / (1 - i·m) + i·imag(t)
+// The center of the grid point w, under the skew v = (μ, ν).
+fn center(w, v) = exp(skewed(to_turn(w), v.x, v.y))
+// How a circle at c(w) stands to the circle at 1. They touch when this is k².
+fn tangency(w, v) = abs(center(w, v) - 1)² / (abs(center(w, v)) + 1)²
+// All three directions touch alike when both are zero.
+fn F(v) = tangency(omega, v) - tangency(1 + omega, v)
+fn G(v) = tangency(1, v) - tangency(1 + omega, v)
+
+// A step moves v by the d that would make both zero if F and G were as straight as they are at
+// v: ∇F(v)·d = F(v) and ∇G(v)·d = G(v), by Cramer's rule.
+sequence v_0 = (0, 1),
+  f_j = F(v_j), g_j = G(v_j), df_j = ∇F(v_j), dg_j = ∇G(v_j),
+  v_{j+1} = v_j - (det((f_j, g_j), (df_j.y, dg_j.y)), det((df_j.x, dg_j.x), (f_j, g_j))) / det(df_j, dg_j)
+  for j in 0..N
+
+// Where the steps are going.
+solve (mu, nu) from 0, 1:
+  F((mu, nu)) = 0,
+  G((mu, nu)) = 0
+let root = (mu, nu)
+
+// The step the slider picks: from one point to the next.
+let from = v_k
+let to = v_{k+1}
+let reach = abs(to - from)
+// Where each tangent plane meets height 0: a line through the next point, across its gradient.
+let along_F = i·df_k / abs(df_k)
+let along_G = i·dg_k / abs(dg_k)
+
+// A height is drawn so that each surface climbs 0.6 for every 1 across, where it crosses zero
+// at the answer. It's one scale for every step, so the views show the surfaces as they are.
+let lift_F = 0.6 / abs(∇F(root))
+let lift_G = 0.6 / abs(∇G(root))
+fn ground(v) = (v.x, v.y, 0)
+fn on_F(v) = (v.x, v.y, lift_F·F(v))
+fn on_G(v) = (v.x, v.y, lift_G·G(v))
+// What each surface's view fits: a square of the plane around the step and the answer, as the
+// plane's own view is, half as far again each way as they are apart.
+let low = (min(min(from.x, to.x), root.x), min(min(from.y, to.y), root.y))
+let high = (max(max(from.x, to.x), root.x), max(max(from.y, to.y), root.y))
+let around = (low + high) / 2
+let apart = 1.5·max(high.x - low.x, high.y - low.y)
+fn around_at(d) = ground(around + apart·d)
+// The floor: the square of the plane that each surface is drawn over. It's the view's own, six
+// tenths of the view across and about its middle, so it stays where it is in its panel while
+// the view closes in on a step, and the surface and its plane pass through it as the curve and
+// its line pass through the first panel. With the view on a step, it's that step's square.
+let mid = view.center
+let half = 0.3·view.width
+fn floor_at(d) = mid + half·d
+// The finest grid lines that are drawn over it: the power of ten with no more than 50 across.
+let deep = floor(log(25 / half))
+// Each tangent plane, over the floor: its height at v is what F or G would be there if it were as
+// straight as it is at the step's point.
+fn plane_F(v) = (v.x, v.y, lift_F·(f_k + df_k.x·(v.x - from.x) + df_k.y·(v.y - from.y)))
+fn plane_G(v) = (v.x, v.y, lift_G·(g_k + dg_k.x·(v.x - from.x) + dg_k.y·(v.y - from.y)))
+// And each plane's normal, from the point it touches at: up the plane's own slope, and a third
+// of the floor long.
+let slope_F = lift_F·df_k
+let slope_G = lift_G·dg_k
+fn normal_F(n) = on_F(from) + n·(-slope_F.x, -slope_F.y, 1) / sqrt(1 + abs(slope_F)²)
+fn normal_G(n) = on_G(from) + n·(-slope_G.x, -slope_G.y, 1) / sqrt(1 + abs(slope_G)²)
+let base = ground(from)
+let landing = ground(to)
+// A plane's line on the floor runs on past it, as the zero curve does: this far each way is out
+// of any view of the floor, however low it's seen from.
+let far = 30·half
+
+panel plane "The plane of (μ, ν)" {
+  viewport { fit: from to root, pad: 1 }
+
+  // A grid that belongs to the plane, which is what shows the zoom: lines at the multiples of
+  // each power of ten, around the answer.
+  curves grid_mu = parametric (t): (c·(round(root.x / c) + m), root.y + 60·c·t) for t in -1..1 for j in 0..9, m in -60..60 with c = 10^(-j) tag grid
+  curves grid_nu = parametric (t): (root.x + 60·c·t, c·(round(root.y / c) + m)) for t in -1..1 for j in 0..9, m in -60..60 with c = 10^(-j) tag grid
+
+  path steps = v_j for j in {0, 1, …, 5}
+  curve zero_F = implicit (x, y): F((x, y)) = 0
+  curve zero_G = implicit (x, y): G((x, y)) = 0
+  curve line_F = line(to, to + along_F)
+  curve line_G = line(to, to + along_G)
+  arrow step = from, to
+  dot from, to
+  // Each name is to the right of the step, off its line and the path that led to it, the first
+  // behind the step and the second ahead of it: from far off the two points are one, and the
+  // names are still apart.
+  label name_from = "$v_({k})$" at from away -(1 + i)·(to - from)
+  label name_to = "$v_({k + 1})$" at to away (1 - i)·(to - from)
+}
+
+panel height_F "height F(μ, ν)" {
+  let top = on_F(from)
+  let corner_a = around_at(-1 - i)
+  let corner_b = around_at(1 - i)
+  let corner_c = around_at(1 + i)
+  let corner_d = around_at(-1 + i)
+  viewport { fit: corner_a corner_b corner_c corner_d, pad: 0.11, up: z, yaw: turn, pitch: tilt }
+  handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+
+  // The floor, with the plane's grid on it, and where the surface crosses it.
+  region floor = ground(floor_at(-1 - i)), ground(floor_at(1 - i)), ground(floor_at(1 + i)), ground(floor_at(-1 + i)) tag floors
+  curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
+  curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
+  curve zero_F = implicit (x, y): F((x, y)) = 0
+
+  // The surface over the floor, as lines that belong to it, above the grid's.
+  curves wires_mu = parametric (t): on_F((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag wires
+  curves wires_nu = parametric (t): on_F((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag wires
+
+  // The tangent plane over the same floor, and the line it meets the floor's plane in.
+  region tangent = plane_F(floor_at(-1 - i)), plane_F(floor_at(1 - i)), plane_F(floor_at(1 + i)), plane_F(floor_at(-1 + i)) tag planes
+  curves sheet = parametric (t): plane_F(floor_at((s / 2 + t·i)·d)) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
+  segment line_F = ground(to - far·along_F), ground(to + far·along_F)
+  segment rise = base, top
+  arrow step = base, landing
+  arrow normal = top, normal_F(0.6·half) tag normals
+  dot base, landing, top
+}
+
+panel height_G "height G(μ, ν)" {
+  let top = on_G(from)
+  let corner_a = around_at(-1 - i)
+  let corner_b = around_at(1 - i)
+  let corner_c = around_at(1 + i)
+  let corner_d = around_at(-1 + i)
+  viewport { fit: corner_a corner_b corner_c corner_d, pad: 0.11, up: z, yaw: turn, pitch: tilt }
+  handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+
+  // The floor, with the plane's grid on it, and where the surface crosses it.
+  region floor = ground(floor_at(-1 - i)), ground(floor_at(1 - i)), ground(floor_at(1 + i)), ground(floor_at(-1 + i)) tag floors
+  curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
+  curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
+  curve zero_G = implicit (x, y): G((x, y)) = 0
+
+  // The surface over the floor, as lines that belong to it, above the grid's.
+  curves wires_mu = parametric (t): on_G((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag wires
+  curves wires_nu = parametric (t): on_G((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag wires
+
+  // The tangent plane over the same floor, and the line it meets the floor's plane in.
+  region tangent = plane_G(floor_at(-1 - i)), plane_G(floor_at(1 - i)), plane_G(floor_at(1 + i)), plane_G(floor_at(-1 + i)) tag planes
+  curves sheet = parametric (t): plane_G(floor_at((s / 2 + t·i)·d)) for t in -1..1 for s in -1..1, d in {1, i} tag sheets
+  segment line_G = ground(to - far·along_G), ground(to + far·along_G)
+  segment rise = base, top
+  arrow step = base, landing
+  arrow normal = top, normal_G(0.6·half) tag normals
+  dot base, landing, top
+}
+
+label spot = "$v_({k})$ = ({v_k.x}, {v_k.y})"
+// How far the step's point is from making both zero, as a power of ten: its digits are how many
+// places of the answer it has.
+let places = -ln(abs((f_k, g_k))) / ln(10)
+label miss = "misses by $10^(-{places})$"

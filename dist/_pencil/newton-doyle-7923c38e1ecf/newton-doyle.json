@@ -1,0 +1,299 @@
+{
+  "build": "4393af1471b85c11",
+  "figure": "newton-doyle.pfig",
+  "hash": "fb8c8f9f068b78c7",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [
+      {
+        "mark": "view",
+        "panel": 1,
+        "params": [
+          "turn",
+          "tilt"
+        ],
+        "view": true
+      },
+      {
+        "mark": "view",
+        "panel": 2,
+        "params": [
+          "turn",
+          "tilt"
+        ],
+        "view": true
+      }
+    ],
+    "panels": [
+      {
+        "formula": null,
+        "id": "plane",
+        "rect": [
+          -0.0,
+          0.02962962962962963,
+          1.0,
+          0.5185185185185185
+        ],
+        "title": "The plane of (μ, ν)"
+      },
+      {
+        "formula": null,
+        "id": "height_F",
+        "rect": [
+          -0.0,
+          0.5925925925925926,
+          0.49261083743842365,
+          0.4074074074074074
+        ],
+        "title": "height F(μ, ν)"
+      },
+      {
+        "formula": null,
+        "id": "height_G",
+        "rect": [
+          0.5073891625615764,
+          0.5925925925925926,
+          0.49261083743842365,
+          0.4074074074074074
+        ],
+        "title": "height G(μ, ν)"
+      }
+    ],
+    "params": [
+      {
+        "caption": "Newton step",
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "k",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "k",
+        "max": 4.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "turn",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "turn",
+        "max": 3.141592653589793,
+        "min": -3.141592653589793,
+        "reads": [],
+        "step": null
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "tilt",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "tilt",
+        "max": 1.45,
+        "min": 0.1,
+        "reads": [],
+        "step": null
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "spot",
+        "room": [
+          17.561997024536133,
+          1.4
+        ]
+      },
+      {
+        "id": "miss",
+        "room": [
+          6.411399761581421,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      812.0,
+      810.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 420.0,
+      "width": 812.0,
+      "x": [
+        -2.0,
+        2.0
+      ],
+      "y": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 810,
+        "scale": 1,
+        "src": "newton-doyle.png",
+        "webp": "newton-doyle.webp",
+        "width": 812
+      },
+      {
+        "height": 1620,
+        "scale": 2,
+        "src": "newton-doyle-2x.png",
+        "webp": "newton-doyle-2x.webp",
+        "width": 1624
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "k": [
+        0.0,
+        4.0
+      ],
+      "tilt": [
+        0.1,
+        1.45
+      ],
+      "turn": [
+        -3.141592653589793,
+        3.141592653589793
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "spot",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑣",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 0.8,
+              "stretch": 1.0,
+              "text": "0",
+              "top": -0.1252000000000001,
+              "x": 0.381
+            },
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": " = (0, 1)",
+              "top": -0.5,
+              "x": 0.7960000000000003
+            }
+          ]
+        },
+        "math": true,
+        "text": "$v_(0)$ = (0, 1)",
+        "width": 3.798999782562256,
+        "words": "v sub 0 = (0, 1)"
+      },
+      {
+        "height": 1.4,
+        "id": "miss",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": false,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "misses by ",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "10",
+              "top": -0.5,
+              "x": 3.999999761581421
+            },
+            {
+              "math": true,
+              "size": 0.8,
+              "stretch": 1.0,
+              "text": "−0.8",
+              "top": -0.7152000000000001,
+              "x": 4.929999761581421
+            }
+          ]
+        },
+        "math": true,
+        "text": "misses by $10^(-0.8)$",
+        "width": 6.411399761581421,
+        "words": "misses by 10 to the power (−0.8)"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "k": 0.0,
+      "tilt": 0.9,
+      "turn": -0.5
+    }
+  },
+  "sources": [
+    "corpus/032-newton-doyle/newton-doyle.pen",
+    "corpus/theme.style",
+    "corpus/032-newton-doyle/plain.style",
+    "corpus/dark.style"
+  ]
+}

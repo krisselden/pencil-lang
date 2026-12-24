@@ -1,0 +1,27 @@
+// The same figure for a phone, after `plain.style`: still the pair side by side over the close-up,
+// as the blog keeps its facets, with panels about as big as a phone draws them, so a pixel here is
+// about a pixel there and the titles fit their bands. The close-up keeps its 2.5 to 1. Lines,
+// dashes and points are thinner to match.
+style panels { columns: 2; gap: 8px; title: 20px }
+style panel { width: 168px; height: 160px }
+style panel.close { height: 137.6px }
+style title { size: 0.7em }
+
+style .window { width: 0.75px; dash: 5px; gap: 4px }
+style spiral_circles { width: 0.6px }
+style grid_points { radius: 1.75px }
+style zero.dot { radius: 1.75px }
+style cell_shape { width: 1px }
+style diagonal { width: 1px; dash: 5px; gap: 4px }
+style candidate_circles { width: 1px }
+style nearest_circle { width: 1.5px }
+style candidate_centers { radius: 1.75px }
+style toward { width: 0.75px; dash: 5px; gap: 4px }
+style gap { width: 2px }
+style reach { width: 1px }
+style cell, third, across { width: 1px; radius: 3px }
+style nearest_corner { radius: 4px }
+style grid_pick { width: 1px; dash: 5px; gap: 4px }
+style w, z.spiral { width: 2.5px; radius: 4px }
+style z.close { radius: 3px }
+style label { size: 0.88em; distance: 0.82em }

@@ -1,0 +1,248 @@
+{
+  "build": "4393af1471b85c11",
+  "figure": "doyle-flower.pfig",
+  "hash": "b3613b7b8e2ea7c7",
+  "info": {
+    "actions": [],
+    "beatLengths": [],
+    "beats": [],
+    "colors": {
+      "accent": "rgb(169 139 255)",
+      "accent_soft": "rgb(98 84 140)",
+      "blue": "rgb(118 179 241)",
+      "blue_soft": "rgb(74 103 133)",
+      "green": "rgb(121 195 124)",
+      "green_soft": "rgb(75 111 74)",
+      "ink": "rgb(243 240 234)",
+      "muted": "rgb(148 143 134)",
+      "paper_color": "rgb(23 22 20)",
+      "red": "rgb(243 141 130)",
+      "red_soft": "rgb(135 84 77)",
+      "rule": "rgb(47 46 44)"
+    },
+    "duration": null,
+    "endless": false,
+    "handles": [],
+    "panels": [
+      {
+        "formula": null,
+        "id": "",
+        "rect": [
+          0.0,
+          0.0,
+          1.0,
+          1.0
+        ],
+        "title": null
+      }
+    ],
+    "params": [
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "q",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "q",
+        "max": 30.0,
+        "min": 3.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": null,
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "p",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [
+          "q"
+        ],
+        "id": "p",
+        "max": 30.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      },
+      {
+        "caption": "Newton step",
+        "choice": null,
+        "control": {
+          "digits": null,
+          "kind": "slider",
+          "name": "n",
+          "text": [
+            "caption",
+            "value"
+          ]
+        },
+        "follows": [],
+        "id": "n",
+        "max": 5.0,
+        "min": 0.0,
+        "reads": [],
+        "step": 1.0
+      }
+    ],
+    "poster": {
+      "params": {},
+      "time": 0.0
+    },
+    "readouts": [
+      {
+        "id": "k",
+        "room": [
+          4.178555555555556,
+          1.4
+        ]
+      },
+      {
+        "id": "miss",
+        "room": [
+          7.334000587463379,
+          1.4
+        ]
+      },
+      {
+        "id": "angles",
+        "room": [
+          15.340997695922852,
+          1.4
+        ]
+      }
+    ],
+    "size": [
+      560.0,
+      480.0
+    ],
+    "timeDriven": [],
+    "usesTime": false,
+    "viewport": {
+      "height": 480.0,
+      "width": 560.0,
+      "x": [
+        -2.0,
+        2.0
+      ],
+      "y": [
+        -2.0,
+        2.0
+      ]
+    }
+  },
+  "poster": {
+    "images": [
+      {
+        "height": 480,
+        "scale": 1,
+        "src": "doyle-flower.png",
+        "webp": "doyle-flower.webp",
+        "width": 560
+      },
+      {
+        "height": 960,
+        "scale": 2,
+        "src": "doyle-flower-2x.png",
+        "webp": "doyle-flower-2x.webp",
+        "width": 1120
+      }
+    ],
+    "params": {},
+    "ranges": {
+      "n": [
+        0.0,
+        5.0
+      ],
+      "p": [
+        0.0,
+        4.0
+      ],
+      "q": [
+        3.0,
+        30.0
+      ]
+    },
+    "readouts": [
+      {
+        "height": 1.4,
+        "id": "k",
+        "laid": {
+          "rules": [],
+          "runs": [
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "𝑘",
+              "top": -0.5,
+              "x": 0.0
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "=",
+              "top": -0.5,
+              "x": 0.7077777777777778
+            },
+            {
+              "math": true,
+              "size": 1.0,
+              "stretch": 1.0,
+              "text": "0.7297",
+              "top": -0.5,
+              "x": 1.6335555555555556
+            }
+          ]
+        },
+        "math": true,
+        "text": "$k = 0.7297$",
+        "width": 4.178555555555556,
+        "words": "k = 0.7297"
+      },
+      {
+        "height": 1.4,
+        "id": "miss",
+        "laid": null,
+        "math": true,
+        "text": "misses by 0.087098",
+        "width": 7.326998233795166,
+        "words": "misses by 0.087098"
+      },
+      {
+        "height": 1.4,
+        "id": "angles",
+        "laid": null,
+        "math": true,
+        "text": "angles 60° + 60° + 60° = 180°",
+        "width": 10.895999908447266,
+        "words": "angles 60° + 60° + 60° = 180°"
+      }
+    ],
+    "time": 0.0,
+    "values": {
+      "n": 0.0,
+      "p": 3.0,
+      "q": 4.0
+    }
+  },
+  "sources": [
+    "corpus/028-doyle-flower/doyle-flower.pen",
+    "corpus/theme.style",
+    "corpus/028-doyle-flower/plain.style",
+    "corpus/dark.style"
+  ]
+}
