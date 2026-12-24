@@ -1,6 +1,7 @@
 //! Everything a frame needs that's computed on the CPU: bindings, region boundaries,
 //! stroke segments and label positions. The GPU and the oracle both consume this.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -185,6 +186,9 @@ pub struct Prepared {
     pub pixel: f64,
     /// This frame's world window, which a `fit` viewport computes.
     pub view: Viewport,
+    /// The view that's shown as the figure read it, if it does: the point of its plane at the
+    /// view's middle, and the view's width. See `shown_view`.
+    pub seen: Option<[f64; 3]>,
 }
 
 /// How many circles in a collection can have colored sides. At 1080² on an M1 Pro, a circle
@@ -334,6 +338,12 @@ pub fn straight(rgba: &[u8]) -> Vec<u8> {
 }
 
 impl Prepared {
+    /// These inputs with the view this frame showed, for a figure that reads it: what the
+    /// frame's marks were worked out from.
+    pub fn seen<'a>(&self, inputs: &'a Inputs) -> Cow<'a, Inputs> {
+        with_seen(inputs, self.seen)
+    }
+
     /// Puts this frame's units in an env, as `set_units`.
     pub fn units(&self, env: &mut Env) {
         set_units(env, self.pixel, self.dpr, self.em);
@@ -458,8 +468,12 @@ pub fn unturned(
     width: u32,
     height: u32,
 ) -> Result<Viewport, Error> {
+    unturned_at(figure, inputs, height as f64 / width as f64)
+}
+
+/// `unturned`, for a frame this many times as tall as it's wide.
+fn unturned_at(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport, Error> {
     let view = &figure.scene.viewport;
-    let aspect = height as f64 / width as f64;
     let held = |id: &str| inputs.params.iter().find(|(name, _)| name == id);
     if let [Some((_, x)), Some((_, y)), Some((_, w))] = SHOWN_VIEW.map(held) {
         return Ok(Viewport {
@@ -479,6 +493,90 @@ pub fn unturned(
             ..own
         }),
         None => Ok(own),
+    }
+}
+
+/// Whether a figure reads the view that's shown: its scene has `compile::SEEN`'s bindings.
+fn reads_view(figure: &Figure) -> bool {
+    figure.scene.bindings.iter().any(|b| b.id == VIEW_WIDTH)
+}
+
+/// These inputs with the view that's shown, for a figure that reads it: what its marks are
+/// worked out from at this size. The view is found first, from what it fits, and nothing it's
+/// found from reads it (`compile`'s check), so this doesn't go round.
+pub fn seen<'a>(
+    figure: &Figure,
+    inputs: &'a Inputs,
+    width: u32,
+    height: u32,
+) -> Result<Cow<'a, Inputs>, Error> {
+    let aspect = height as f64 / width as f64;
+    Ok(with_seen(inputs, shown_view(figure, inputs, aspect)?))
+}
+
+/// These inputs with a view that's shown, or without one if there's none to read.
+fn with_seen(inputs: &Inputs, seen: Option<[f64; 3]>) -> Cow<'_, Inputs> {
+    let Some(seen) = seen else {
+        return Cow::Borrowed(inputs);
+    };
+    let mut inputs = inputs.clone();
+    let ids = crate::compile::SEEN;
+    inputs.params.retain(|(id, _)| !ids.contains(&id.as_str()));
+    let seen = ids.iter().zip(seen);
+    inputs
+        .params
+        .extend(seen.map(|(id, value)| (id.to_string(), value)));
+    Cow::Owned(inputs)
+}
+
+/// The view that's shown, as a figure reads it: the point of its plane at the view's middle,
+/// and the view's width. None for a figure that doesn't read it, or whose plane is edge on,
+/// which has no such point: what reads one is then absent.
+///
+/// The point is the one at the middle of the view as it's asked for, moved by how far the
+/// view that's shown is from there. A reader's turn of the view is about that point, so it
+/// leaves the point where it was to the last bit, and what's laid out from it isn't worked
+/// out again for a turn.
+fn shown_view(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Option<[f64; 3]>, Error> {
+    if !reads_view(figure) {
+        return Ok(None);
+    }
+    let level = unheld(figure, inputs, false);
+    let [asked_x, asked_y, _] = window(&own_view(figure, inputs, aspect)?);
+    let [x, y, width] = window(&unturned_at(figure, inputs, aspect)?);
+    let up_z = figure.scene.viewport.up_z;
+    let (yaw, pitch) = view_turn(figure, &level)?;
+    let asked = on_the_plane([asked_x, asked_y], yaw, pitch, up_z);
+    let (yaw, pitch) = view_turn(figure, inputs)?;
+    let off = on_the_plane([x - asked_x, y - asked_y], yaw, pitch, up_z);
+    Ok(asked
+        .zip(off)
+        .map(|(asked, off)| [asked[0] + off[0], asked[1] + off[1], width]))
+}
+
+/// The point of the plane z = 0 that a view turned by `yaw` and `pitch` draws at `at`: the
+/// inverse of `compile`'s `projected`, on the plane. None if the plane is edge on.
+pub fn on_the_plane(at: [f64; 2], yaw: f64, pitch: f64, up_z: bool) -> Option<[f64; 2]> {
+    /// How near edge on a plane can be seen and still have its points told apart.
+    const EDGE_ON: f64 = 1e-9;
+    let ((sin_yaw, cos_yaw), (sin_pitch, cos_pitch)) = (yaw.sin_cos(), pitch.sin_cos());
+    if up_z {
+        // across = x cos − y sin, and up = (x sin + y cos) sin pitch.
+        if sin_pitch.abs() < EDGE_ON {
+            return None;
+        }
+        let away = at[1] / sin_pitch;
+        Some([
+            at[0] * cos_yaw + away * sin_yaw,
+            away * cos_yaw - at[0] * sin_yaw,
+        ])
+    } else {
+        // across = x cos, and up = y cos pitch + x sin sin pitch.
+        if cos_yaw.abs() < EDGE_ON || cos_pitch.abs() < EDGE_ON {
+            return None;
+        }
+        let x = at[0] / cos_yaw;
+        Some([x, (at[1] - x * sin_yaw * sin_pitch) / cos_pitch])
     }
 }
 
@@ -749,8 +847,8 @@ pub fn handle_at(
     py: f64,
     reach: f64,
 ) -> Result<Option<usize>, Error> {
-    let env = eval::frame_env(figure, inputs)?;
     let view = view_for(figure, inputs, width, height)?;
+    let env = eval::frame_env(figure, &*seen(figure, inputs, width, height)?)?;
     let mut best = None;
     let mut nearest = reach;
     for (i, handle) in figure.scene.handles.iter().enumerate() {
@@ -785,8 +883,8 @@ pub fn handle_places(
     if figure.scene.handles.is_empty() {
         return Ok(Vec::new());
     }
-    let env = eval::frame_env(figure, inputs)?;
     let view = view_for(figure, inputs, width, height)?;
+    let env = eval::frame_env(figure, &*seen(figure, inputs, width, height)?)?;
     figure
         .scene
         .handles
@@ -1155,7 +1253,11 @@ pub fn readouts(
     let mut env = eval::frame_env(figure, inputs)?;
     // A length in a readout's style has no frame to be measured in, and changes nothing it says.
     set_units(&mut env, 1.0, 1.0, 1.0);
-    env.set(VIEW_WIDTH, scene.viewport.x[1] - scene.viewport.x[0]);
+    // A figure that reads the view that's shown has no view here to read: its width is absent,
+    // as everything laid out from it is, and a readout of it says so.
+    if !reads_view(figure) {
+        env.set(VIEW_WIDTH, scene.viewport.x[1] - scene.viewport.x[0]);
+    }
     let mut out = Vec::new();
     for ((mark, style), conditional) in scene
         .marks
@@ -1610,7 +1712,10 @@ impl Kept {
         });
         let env = work(near)?;
         if envs.len() == ENVS_KEPT {
-            envs.remove(0);
+            // The oldest that this one can stand in for goes first: a view on its way gives a
+            // frame new inputs every time, and they shouldn't push out what stays the same.
+            let stale = envs.iter().position(|(known, _)| alike(known));
+            envs.remove(stale.unwrap_or(0));
         }
         envs.push((key, env.clone()));
         Ok(env)
@@ -1742,10 +1847,14 @@ pub fn prepare_with(
     em: f64,
     widths: &dyn terms::TextWidths,
 ) -> Result<Prepared, Error> {
-    let mut env = eval::frame_env(figure, inputs)?;
     let scene = &figure.scene;
     let view_now = view_for(figure, inputs, width, height)?;
     let view = &view_now;
+    // What's laid out from the view that's shown is worked out with it.
+    let seen_now = shown_view(figure, inputs, height as f64 / width as f64)?;
+    let seen = with_seen(inputs, seen_now);
+    let inputs = &*seen;
+    let mut env = eval::frame_env(figure, inputs)?;
     // The view keeps one scale for both axes.
     let pixel = (view.x[1] - view.x[0]) / width as f64;
     set_units(&mut env, pixel, dpr, em);
@@ -2112,6 +2221,7 @@ pub fn prepare_with(
         em,
         pixel,
         view: view_now,
+        seen: seen_now,
     };
     place::settle(figure, &env, &mut prepared, width, height, widths)?;
     Ok(prepared)
@@ -3660,6 +3770,186 @@ mod tests {
         a.iter()
             .zip(b)
             .all(|(a, b)| (a - b).abs() < 1e-9 * b.abs().max(1.0))
+    }
+
+    /// A figure that reads the view that's shown: a dot at its middle, and another a quarter of
+    /// its width across and up the plane from there. `view` is its viewport, and with `space`
+    /// its points are written as points in space, on the plane.
+    fn laid_out_from_the_view(view: &str, space: bool) -> Figure {
+        let on_plane = |x: &str, y: &str| match space {
+            true => format!("({x}, {y}, 0)"),
+            false => format!("({x}, {y})"),
+        };
+        let doc = format!(
+            "param k = 1 in 0..3 step 1
+             param turn = 0.4 in -π..π
+             param tilt = 0.8 in 0.1..1.4
+             let a = {a}
+             let b = {b}
+             {view}
+             let mid = view.center
+             let corner = mid + 0.25·view.width·(1 + i)
+             let hub = {middle}
+             let rim = {out}
+             dot hub, rim",
+            a = on_plane("3·k", "1"),
+            b = on_plane("3·k + 10^(-k)", "1.5"),
+            middle = on_plane("mid.x", "mid.y"),
+            out = on_plane("corner.x", "corner.y"),
+        );
+        build(&doc, &[]).unwrap()
+    }
+
+    const LEVEL: &str = "viewport { fit: a b, pad: 0.5 }";
+    const FITTED_TURNED: &str = "viewport { fit: a b, pad: 0.5, up: z, yaw: turn, pitch: tilt }
+         handle view sets turn = pointer.yaw, tilt = pointer.pitch";
+    const TURNED_UP_Y: &str = "viewport { fit: a b, pad: 0.5, yaw: turn, pitch: tilt }";
+
+    /// Where a frame draws its two dots, in device pixels.
+    fn two_dots(figure: &Figure, inputs: &Inputs) -> [[f64; 2]; 2] {
+        let prepared = prepare(figure, inputs, 300, 200, 1.0).unwrap();
+        [0, 1].map(|k| {
+            let at = dot_slot(k) * 4;
+            [prepared.geometry[at], prepared.geometry[at + 1]].map(f64::from)
+        })
+    }
+
+    #[test]
+    fn what_reads_the_view_is_laid_out_from_the_one_thats_shown() {
+        let turn = |turn: f64, tilt: f64| Inputs {
+            time: 0.0,
+            params: vec![("turn".to_string(), turn), ("tilt".to_string(), tilt)],
+        };
+        for (view, space) in [(LEVEL, false), (FITTED_TURNED, true), (TURNED_UP_Y, true)] {
+            let figure = laid_out_from_the_view(view, space);
+            let rest = two_dots(&figure, &Inputs::at(0.0));
+            // The view's middle is the frame's, and the other dot is where it is in every view.
+            assert!(
+                (rest[0][0] - 150.0).abs() < 1e-3 && (rest[0][1] - 100.0).abs() < 1e-3,
+                "{view}: {rest:?}"
+            );
+            assert!((rest[1][0] - rest[0][0]).abs() > 20.0, "{view}: {rest:?}");
+            for inputs in [Inputs::at(0.0), turn(2.0, 1.2), turn(-1.0, 0.3)] {
+                let turned = two_dots(&figure, &inputs);
+                assert!(
+                    (turned[0][0] - 150.0).abs() < 1e-3 && (turned[0][1] - 100.0).abs() < 1e-3,
+                    "{view} {inputs:?}: {turned:?}"
+                );
+                // With the view on its way, off to one side and further out, they're where they
+                // were on the page: the figure moves under them.
+                let own = window(&unturned(&figure, &inputs, 300, 200).unwrap());
+                let away = [own[0] + 0.3 * own[2], own[1] - 0.2 * own[2], 2.5 * own[2]];
+                let moving = two_dots(&figure, &showing(&inputs, Some(away)));
+                for (was, is) in turned.iter().flatten().zip(moving.iter().flatten()) {
+                    assert!(
+                        (was - is).abs() < 1e-3,
+                        "{view} {inputs:?}: {turned:?} {moving:?}"
+                    );
+                }
+                // And the point it reads is the plane's own, further off as the view is.
+                let seen = |inputs: &Inputs| {
+                    let seen = seen(&figure, inputs, 300, 200).unwrap();
+                    crate::compile::SEEN.map(|id| {
+                        let found = seen.params.iter().find(|(name, _)| name == id);
+                        found.unwrap().1
+                    })
+                };
+                let (here, there) = (seen(&inputs), seen(&showing(&inputs, Some(away))));
+                assert!((there[2] / here[2] - 2.5).abs() < 1e-12);
+                assert!((there[0] - here[0]).hypot(there[1] - here[1]) > 0.1 * own[2]);
+            }
+        }
+    }
+
+    #[test]
+    fn a_readers_turn_leaves_the_views_middle_where_it_was_to_the_bit() {
+        let figure = laid_out_from_the_view(FITTED_TURNED, true);
+        let seen = |turn: f64, tilt: f64| {
+            let inputs = Inputs {
+                time: 0.0,
+                params: vec![("turn".to_string(), turn), ("tilt".to_string(), tilt)],
+            };
+            let seen = seen(&figure, &inputs, 300, 200).unwrap();
+            let parts = crate::compile::SEEN.map(|id| {
+                let found = seen.params.iter().find(|(name, _)| name == id);
+                found.unwrap().1.to_bits()
+            });
+            // What's laid out from it is worked out from the same values, so it's kept.
+            let env = eval::frame_env(&figure, &seen).unwrap();
+            (parts, env.get("corner.x").unwrap().to_bits())
+        };
+        let rest = seen(0.4, 0.8);
+        for (turn, tilt) in [(0.41, 0.8), (2.0, 1.2), (-3.0, 0.11), (0.4, 1.4)] {
+            assert_eq!(seen(turn, tilt), rest, "{turn} {tilt}");
+        }
+    }
+
+    #[test]
+    fn the_view_has_no_value_without_a_frame_and_a_view_isnt_worked_out_from_itself() {
+        // A frame's values alone say nothing of a view: what reads it is absent.
+        let figure = laid_out_from_the_view(LEVEL, false);
+        let env = eval::frame_env(&figure, &Inputs::at(0.0)).unwrap();
+        assert!(env.is_absent("mid.x") && env.is_absent("corner.y"));
+        assert!(env.get("a.x").is_some());
+        // An edge-on plane has no point at the view's middle, and the frame still draws.
+        let edge_on = build(
+            "viewport { x: -1..1, y: -1..1, up: z, pitch: 0 }
+             let hub = (view.center.x, view.center.y, 0)
+             let other = (0.5, 0, 0)
+             dot hub, other",
+            &[],
+        )
+        .unwrap();
+        assert_eq!(
+            seen(&edge_on, &Inputs::at(0.0), 200, 200).unwrap().params,
+            []
+        );
+        let prepared = prepare(&edge_on, &Inputs::at(0.0), 200, 200, 1.0).unwrap();
+        assert_eq!(prepared.shown, [false, true]);
+        // A readout is beside the figure, in no view, so one that reads the view says so.
+        let read = build(
+            "viewport { x: -1..1, y: -1..1 }
+             let half = 0.3·view.width
+             label wide = \"{view.width}\"
+             label part = \"{half}\"
+             label plain = \"{1 + 1}\"",
+            &[],
+        )
+        .unwrap();
+        let said = readouts(&read, &Inputs::at(0.0), &terms::Estimate, false).unwrap();
+        let said: Vec<&str> = said.iter().map(|r| r.text.as_str()).collect();
+        assert_eq!(said, ["—", "—", "$1 + 1 = 2$"]);
+        // A figure that doesn't read the view has none of its bindings.
+        let plain = build("let p = (0, 0)\ndot p", &[]).unwrap();
+        assert!(!reads_view(&plain) && reads_view(&figure));
+        for (doc, says) in [
+            (
+                "viewport { fit: p }\nlet p = view.center + (1, 0)\ndot p",
+                "what a viewport's `fit` names reads `view.center`",
+            ),
+            (
+                "let wide = 2·view.width\nlet p = (wide, 0)\nviewport { fit: p }\ndot p",
+                "what a viewport's `fit` names reads `view.width`",
+            ),
+            (
+                "viewport { x: -1..1, y: -1..1, yaw: view.width }\nlet p = (0, 0, 0)\ndot p",
+                "a viewport's `yaw` reads `view.width`",
+            ),
+            (
+                "viewport { x: -1..1, y: -1..1, up: z, pitch: view.center.x }\nlet p = (0, 0, 0)\ndot p",
+                "a viewport's `pitch` reads `view.center`",
+            ),
+        ] {
+            let err = build(doc, &[]).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {}", err.message);
+        }
+        for doc in [
+            "param a = 0 in 0..view.width\nlet p = (a, 0)\ndot p",
+            "viewport { x: -view.width..1, y: -1..1 }\nlet p = (0, 0)\ndot p",
+            "let q = view.middle\ndot q",
+        ] {
+            assert!(build(doc, &[]).is_err(), "{doc}");
+        }
     }
 
     #[test]

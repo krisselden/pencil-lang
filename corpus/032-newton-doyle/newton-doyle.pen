@@ -59,12 +59,19 @@ let lift_G = 0.6 / abs(∇G(root))
 fn ground(v) = (v.x, v.y, 0)
 fn on_F(v) = (v.x, v.y, lift_F·F(v))
 fn on_G(v) = (v.x, v.y, lift_G·G(v))
-// The floor: the square of the plane that each surface is drawn over. It's around the step and
-// the answer, as the plane's own view is, half as far again each way as they are apart.
+// What each surface's view fits: a square of the plane around the step and the answer, as the
+// plane's own view is, half as far again each way as they are apart.
 let low = (min(min(from.x, to.x), root.x), min(min(from.y, to.y), root.y))
 let high = (max(max(from.x, to.x), root.x), max(max(from.y, to.y), root.y))
-let mid = (low + high) / 2
-let half = 1.5·max(high.x - low.x, high.y - low.y)
+let around = (low + high) / 2
+let apart = 1.5·max(high.x - low.x, high.y - low.y)
+fn around_at(d) = ground(around + apart·d)
+// The floor: the square of the plane that each surface is drawn over. It's the view's own, six
+// tenths of the view across and about its middle, so it stays where it is in its panel while
+// the view closes in on a step, and the surface and its plane pass through it as the curve and
+// its line pass through the first panel. With the view on a step, it's that step's square.
+let mid = view.center
+let half = 0.3·view.width
 fn floor_at(d) = mid + half·d
 // The finest grid lines that are drawn over it: the power of ten with no more than 50 across.
 let deep = floor(log(25 / half))
@@ -99,21 +106,24 @@ panel plane "The plane of (μ, ν)" {
   curve line_G = line(to, to + along_G)
   arrow step = from, to
   dot from, to
-  label name_from = "$v_({k})$" at from away from - to
-  label name_to = "$v_({k + 1})$" at to away to - from
+  // Each name is to the right of the step, off its line and the path that led to it, the first
+  // behind the step and the second ahead of it: from far off the two points are one, and the
+  // names are still apart.
+  label name_from = "$v_({k})$" at from away -(1 + i)·(to - from)
+  label name_to = "$v_({k + 1})$" at to away (1 - i)·(to - from)
 }
 
 panel height_F "height F(μ, ν)" {
   let top = on_F(from)
-  let corner_a = ground(floor_at(-1 - i))
-  let corner_b = ground(floor_at(1 - i))
-  let corner_c = ground(floor_at(1 + i))
-  let corner_d = ground(floor_at(-1 + i))
-  viewport { fit: corner_a corner_b corner_c corner_d top, pad: 0.08, up: z, yaw: turn, pitch: tilt }
+  let corner_a = around_at(-1 - i)
+  let corner_b = around_at(1 - i)
+  let corner_c = around_at(1 + i)
+  let corner_d = around_at(-1 + i)
+  viewport { fit: corner_a corner_b corner_c corner_d, pad: 0.11, up: z, yaw: turn, pitch: tilt }
   handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
 
   // The floor, with the plane's grid on it, and where the surface crosses it.
-  region floor = corner_a, corner_b, corner_c, corner_d tag floors
+  region floor = ground(floor_at(-1 - i)), ground(floor_at(1 - i)), ground(floor_at(1 + i)), ground(floor_at(-1 + i)) tag floors
   curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
   curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
   curve zero_F = implicit (x, y): F((x, y)) = 0
@@ -134,15 +144,15 @@ panel height_F "height F(μ, ν)" {
 
 panel height_G "height G(μ, ν)" {
   let top = on_G(from)
-  let corner_a = ground(floor_at(-1 - i))
-  let corner_b = ground(floor_at(1 - i))
-  let corner_c = ground(floor_at(1 + i))
-  let corner_d = ground(floor_at(-1 + i))
-  viewport { fit: corner_a corner_b corner_c corner_d top, pad: 0.08, up: z, yaw: turn, pitch: tilt }
+  let corner_a = around_at(-1 - i)
+  let corner_b = around_at(1 - i)
+  let corner_c = around_at(1 + i)
+  let corner_d = around_at(-1 + i)
+  viewport { fit: corner_a corner_b corner_c corner_d, pad: 0.11, up: z, yaw: turn, pitch: tilt }
   handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
 
   // The floor, with the plane's grid on it, and where the surface crosses it.
-  region floor = corner_a, corner_b, corner_c, corner_d tag floors
+  region floor = ground(floor_at(-1 - i)), ground(floor_at(1 - i)), ground(floor_at(1 + i)), ground(floor_at(-1 + i)) tag floors
   curves floor_mu = parametric (t): ground((m·c, mid.y + half·t)) for t in -1..1 for j in 0..deep, m in ceil((mid.x - half)·10^j)..floor((mid.x + half)·10^j) with c = 10^(-j) tag grid
   curves floor_nu = parametric (t): ground((mid.x + half·t, m·c)) for t in -1..1 for j in 0..deep, m in ceil((mid.y - half)·10^j)..floor((mid.y + half)·10^j) with c = 10^(-j) tag grid
   curve zero_G = implicit (x, y): G((x, y)) = 0

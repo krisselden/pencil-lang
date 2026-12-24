@@ -2657,7 +2657,8 @@ impl Parser {
                     }
                     return Ok(Expr::app(TERM, parts));
                 }
-                if self.eat(".") {
+                // A part, and a part of that: `view.center.x`.
+                while self.eat(".") {
                     name = format!("{name}.{}", self.ident("a property")?);
                 }
                 if !self.eat("(") {

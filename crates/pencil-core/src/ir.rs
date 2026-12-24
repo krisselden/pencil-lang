@@ -427,6 +427,10 @@ pub struct Viewport {
     /// Collections of curves the view fits, by sampling every one.
     pub fit_families: Vec<Family>,
     pub pad: f64,
+    /// `up: z`: the plane is the floor, and z stands up from it. A frame reads it to find the
+    /// point of the plane at the view's middle, and it's already in every point's expressions.
+    #[serde(default)]
+    pub up_z: bool,
     /// How the view gets to a new window when what it shows jumps, from a sheet's `style panel`,
     /// so it's set after styling as the design size is. Without one, it's there at once.
     #[serde(default)]
@@ -445,6 +449,7 @@ impl Default for Viewport {
             fit_curves: Vec::new(),
             fit_families: Vec::new(),
             pad: 0.1,
+            up_z: false,
             transition: None,
         }
     }

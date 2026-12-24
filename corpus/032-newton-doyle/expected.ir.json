@@ -320,19 +320,15 @@
       },
       {
         "expr": ["Divide",["Add","low.x","high.x"],2.0],
-        "id": "mid.x"
+        "id": "around.x"
       },
       {
         "expr": ["Divide",["Add","low.y","high.y"],2.0],
-        "id": "mid.y"
+        "id": "around.y"
       },
       {
         "expr": ["Multiply",1.5,["Max",["Subtract","high.x","low.x"],["Subtract","high.y","low.y"]]],
-        "id": "half"
-      },
-      {
-        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
-        "id": "deep"
+        "id": "apart"
       },
       {
         "expr": ["Multiply","lift_F",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"df_5.x",["IfNonnegative",["Subtract","k",3.5],"df_4.x",["IfNonnegative",["Subtract","k",2.5],"df_3.x",["IfNonnegative",["Subtract","k",1.5],"df_2.x",["IfNonnegative",["Subtract","k",0.5],"df_1.x","df_0.x"]]]]]]],
@@ -375,10 +371,6 @@
         "id": "landing.z"
       },
       {
-        "expr": ["Multiply",30.0,"half"],
-        "id": "far"
-      },
-      {
         "expr": ["Divide",["Negate",["Ln",["Sqrt",["Add",["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"f_5",["IfNonnegative",["Subtract","k",3.5],"f_4",["IfNonnegative",["Subtract","k",2.5],"f_3",["IfNonnegative",["Subtract","k",1.5],"f_2",["IfNonnegative",["Subtract","k",0.5],"f_1","f_0"]]]]]],2.0],["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"g_5",["IfNonnegative",["Subtract","k",3.5],"g_4",["IfNonnegative",["Subtract","k",2.5],"g_3",["IfNonnegative",["Subtract","k",1.5],"g_2",["IfNonnegative",["Subtract","k",0.5],"g_1","g_0"]]]]]],2.0]]]]],["Ln",10.0]],
         "id": "places"
       },
@@ -413,6 +405,38 @@
       {
         "expr": ["Where",["Subtract",["Add",["Multiply",["Subtract",["Add","to.x","along_G.x"],"to.x"],["Subtract",["Add","to.x","along_G.x"],"to.x"]],["Multiply",["Subtract",["Add","to.y","along_G.y"],"to.y"],["Subtract",["Add","to.y","along_G.y"],"to.y"]]],1e-12],["Add","to.y","along_G.y"]],
         "id": "line_G.by"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.x"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.y"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.width"
+      },
+      {
+        "expr": "view.center.x",
+        "id": "mid.x"
+      },
+      {
+        "expr": "view.center.y",
+        "id": "mid.y"
+      },
+      {
+        "expr": ["Multiply",0.3,"view.width"],
+        "id": "half"
+      },
+      {
+        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
+        "id": "deep"
+      },
+      {
+        "expr": ["Multiply",30.0,"half"],
+        "id": "far"
       }
     ],
     "doc": "newton_doyle",
@@ -590,7 +614,7 @@
         "beat": null,
         "form": {
           "at": ["from.x","from.y"],
-          "away": [["Subtract","from.x","to.x"],["Subtract","from.y","to.y"]],
+          "away": [["Subtract",["Multiply",["Negate",1.0],["Subtract","to.x","from.x"]],["Multiply",["Negate",1.0],["Subtract","to.y","from.y"]]],["Add",["Multiply",["Negate",1.0],["Subtract","to.y","from.y"]],["Multiply",["Negate",1.0],["Subtract","to.x","from.x"]]]],
           "kind": "label",
           "offset": [0.0,0.0],
           "text": "$v_({})$",
@@ -603,7 +627,7 @@
         "beat": null,
         "form": {
           "at": ["to.x","to.y"],
-          "away": [["Subtract","to.x","from.x"],["Subtract","to.y","from.y"]],
+          "away": [["Subtract",["Subtract","to.x","from.x"],["Multiply",["Negate",1.0],["Subtract","to.y","from.y"]]],["Add",["Subtract","to.y","from.y"],["Multiply",["Negate",1.0],["Subtract","to.x","from.x"]]]],
           "kind": "label",
           "offset": [0.0,0.0],
           "text": "$v_({})$",
@@ -966,19 +990,15 @@
       },
       {
         "expr": ["Divide",["Add","low.x","high.x"],2.0],
-        "id": "mid.x"
+        "id": "around.x"
       },
       {
         "expr": ["Divide",["Add","low.y","high.y"],2.0],
-        "id": "mid.y"
+        "id": "around.y"
       },
       {
         "expr": ["Multiply",1.5,["Max",["Subtract","high.x","low.x"],["Subtract","high.y","low.y"]]],
-        "id": "half"
-      },
-      {
-        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
-        "id": "deep"
+        "id": "apart"
       },
       {
         "expr": ["Multiply","lift_F",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"df_5.x",["IfNonnegative",["Subtract","k",3.5],"df_4.x",["IfNonnegative",["Subtract","k",2.5],"df_3.x",["IfNonnegative",["Subtract","k",1.5],"df_2.x",["IfNonnegative",["Subtract","k",0.5],"df_1.x","df_0.x"]]]]]]],
@@ -1021,10 +1041,6 @@
         "id": "landing.z"
       },
       {
-        "expr": ["Multiply",30.0,"half"],
-        "id": "far"
-      },
-      {
         "expr": ["Divide",["Negate",["Ln",["Sqrt",["Add",["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"f_5",["IfNonnegative",["Subtract","k",3.5],"f_4",["IfNonnegative",["Subtract","k",2.5],"f_3",["IfNonnegative",["Subtract","k",1.5],"f_2",["IfNonnegative",["Subtract","k",0.5],"f_1","f_0"]]]]]],2.0],["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"g_5",["IfNonnegative",["Subtract","k",3.5],"g_4",["IfNonnegative",["Subtract","k",2.5],"g_3",["IfNonnegative",["Subtract","k",1.5],"g_2",["IfNonnegative",["Subtract","k",0.5],"g_1","g_0"]]]]]],2.0]]]]],["Ln",10.0]],
         "id": "places"
       },
@@ -1041,11 +1057,11 @@
         "id": "top.z"
       },
       {
-        "expr": ["Add","mid.x",["Multiply","half",-1.0]],
+        "expr": ["Add","around.x",["Multiply","apart",-1.0]],
         "id": "corner_a.x"
       },
       {
-        "expr": ["Add","mid.y",["Multiply","half",["Negate",1.0]]],
+        "expr": ["Add","around.y",["Multiply","apart",["Negate",1.0]]],
         "id": "corner_a.y"
       },
       {
@@ -1053,11 +1069,11 @@
         "id": "corner_a.z"
       },
       {
-        "expr": ["Add","mid.x","half"],
+        "expr": ["Add","around.x","apart"],
         "id": "corner_b.x"
       },
       {
-        "expr": ["Add","mid.y",["Multiply","half",["Negate",1.0]]],
+        "expr": ["Add","around.y",["Multiply","apart",["Negate",1.0]]],
         "id": "corner_b.y"
       },
       {
@@ -1065,11 +1081,11 @@
         "id": "corner_b.z"
       },
       {
-        "expr": ["Add","mid.x","half"],
+        "expr": ["Add","around.x","apart"],
         "id": "corner_c.x"
       },
       {
-        "expr": ["Add","mid.y","half"],
+        "expr": ["Add","around.y","apart"],
         "id": "corner_c.y"
       },
       {
@@ -1077,11 +1093,11 @@
         "id": "corner_c.z"
       },
       {
-        "expr": ["Add","mid.x",["Multiply","half",-1.0]],
+        "expr": ["Add","around.x",["Multiply","apart",-1.0]],
         "id": "corner_d.x"
       },
       {
-        "expr": ["Add","mid.y","half"],
+        "expr": ["Add","around.y","apart"],
         "id": "corner_d.y"
       },
       {
@@ -1095,6 +1111,38 @@
       {
         "expr": "tilt",
         "id": "view.pitch"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.x"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.y"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.width"
+      },
+      {
+        "expr": "view.center.x",
+        "id": "mid.x"
+      },
+      {
+        "expr": "view.center.y",
+        "id": "mid.y"
+      },
+      {
+        "expr": ["Multiply",0.3,"view.width"],
+        "id": "half"
+      },
+      {
+        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
+        "id": "deep"
+      },
+      {
+        "expr": ["Multiply",30.0,"half"],
+        "id": "far"
       }
     ],
     "doc": "newton_doyle",
@@ -1143,7 +1191,7 @@
         "beat": null,
         "form": {
           "kind": "region",
-          "parts": [[["Add",["Multiply","corner_a.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_a.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_a.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_a.y"],["Cos","view.yaw"]],["Multiply","corner_a.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_b.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_b.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_b.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_b.y"],["Cos","view.yaw"]],["Multiply","corner_b.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_c.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_c.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_c.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_c.y"],["Cos","view.yaw"]],["Multiply","corner_c.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_d.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_d.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_d.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_d.y"],["Cos","view.yaw"]],["Multiply","corner_d.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
+          "parts": [[["Add",["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Cos","view.yaw"]],["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x","half"],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Cos","view.yaw"]],["Multiply",["Add","mid.x","half"],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x","half"],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y","half"]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y","half"]],["Cos","view.yaw"]],["Multiply",["Add","mid.x","half"],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y","half"]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y","half"]],["Cos","view.yaw"]],["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
         },
         "id": "floor",
         "tags": ["region","floors","height_F"]
@@ -1427,8 +1475,8 @@
       }
     ],
     "viewport": {
-      "fit": 5,
-      "pad": 0.08,
+      "fit": 4,
+      "pad": 0.11,
       "x": [-2.0,2.0],
       "y": [-2.0,2.0]
     }
@@ -1754,19 +1802,15 @@
       },
       {
         "expr": ["Divide",["Add","low.x","high.x"],2.0],
-        "id": "mid.x"
+        "id": "around.x"
       },
       {
         "expr": ["Divide",["Add","low.y","high.y"],2.0],
-        "id": "mid.y"
+        "id": "around.y"
       },
       {
         "expr": ["Multiply",1.5,["Max",["Subtract","high.x","low.x"],["Subtract","high.y","low.y"]]],
-        "id": "half"
-      },
-      {
-        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
-        "id": "deep"
+        "id": "apart"
       },
       {
         "expr": ["Multiply","lift_F",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"df_5.x",["IfNonnegative",["Subtract","k",3.5],"df_4.x",["IfNonnegative",["Subtract","k",2.5],"df_3.x",["IfNonnegative",["Subtract","k",1.5],"df_2.x",["IfNonnegative",["Subtract","k",0.5],"df_1.x","df_0.x"]]]]]]],
@@ -1809,10 +1853,6 @@
         "id": "landing.z"
       },
       {
-        "expr": ["Multiply",30.0,"half"],
-        "id": "far"
-      },
-      {
         "expr": ["Divide",["Negate",["Ln",["Sqrt",["Add",["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"f_5",["IfNonnegative",["Subtract","k",3.5],"f_4",["IfNonnegative",["Subtract","k",2.5],"f_3",["IfNonnegative",["Subtract","k",1.5],"f_2",["IfNonnegative",["Subtract","k",0.5],"f_1","f_0"]]]]]],2.0],["Power",["Where",["Multiply",["Subtract","k",-0.5],["Subtract",5.5,"k"]],["IfNonnegative",["Subtract","k",4.5],"g_5",["IfNonnegative",["Subtract","k",3.5],"g_4",["IfNonnegative",["Subtract","k",2.5],"g_3",["IfNonnegative",["Subtract","k",1.5],"g_2",["IfNonnegative",["Subtract","k",0.5],"g_1","g_0"]]]]]],2.0]]]]],["Ln",10.0]],
         "id": "places"
       },
@@ -1829,11 +1869,11 @@
         "id": "top.z"
       },
       {
-        "expr": ["Add","mid.x",["Multiply","half",-1.0]],
+        "expr": ["Add","around.x",["Multiply","apart",-1.0]],
         "id": "corner_a.x"
       },
       {
-        "expr": ["Add","mid.y",["Multiply","half",["Negate",1.0]]],
+        "expr": ["Add","around.y",["Multiply","apart",["Negate",1.0]]],
         "id": "corner_a.y"
       },
       {
@@ -1841,11 +1881,11 @@
         "id": "corner_a.z"
       },
       {
-        "expr": ["Add","mid.x","half"],
+        "expr": ["Add","around.x","apart"],
         "id": "corner_b.x"
       },
       {
-        "expr": ["Add","mid.y",["Multiply","half",["Negate",1.0]]],
+        "expr": ["Add","around.y",["Multiply","apart",["Negate",1.0]]],
         "id": "corner_b.y"
       },
       {
@@ -1853,11 +1893,11 @@
         "id": "corner_b.z"
       },
       {
-        "expr": ["Add","mid.x","half"],
+        "expr": ["Add","around.x","apart"],
         "id": "corner_c.x"
       },
       {
-        "expr": ["Add","mid.y","half"],
+        "expr": ["Add","around.y","apart"],
         "id": "corner_c.y"
       },
       {
@@ -1865,11 +1905,11 @@
         "id": "corner_c.z"
       },
       {
-        "expr": ["Add","mid.x",["Multiply","half",-1.0]],
+        "expr": ["Add","around.x",["Multiply","apart",-1.0]],
         "id": "corner_d.x"
       },
       {
-        "expr": ["Add","mid.y","half"],
+        "expr": ["Add","around.y","apart"],
         "id": "corner_d.y"
       },
       {
@@ -1883,6 +1923,38 @@
       {
         "expr": "tilt",
         "id": "view.pitch"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.x"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.center.y"
+      },
+      {
+        "expr": ["Shown"],
+        "id": "view.width"
+      },
+      {
+        "expr": "view.center.x",
+        "id": "mid.x"
+      },
+      {
+        "expr": "view.center.y",
+        "id": "mid.y"
+      },
+      {
+        "expr": ["Multiply",0.3,"view.width"],
+        "id": "half"
+      },
+      {
+        "expr": ["Floor",["Divide",["Ln",["Divide",25.0,"half"]],2.302585092994046]],
+        "id": "deep"
+      },
+      {
+        "expr": ["Multiply",30.0,"half"],
+        "id": "far"
       }
     ],
     "doc": "newton_doyle",
@@ -1931,7 +2003,7 @@
         "beat": null,
         "form": {
           "kind": "region",
-          "parts": [[["Add",["Multiply","corner_a.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_a.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_a.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_a.y"],["Cos","view.yaw"]],["Multiply","corner_a.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_b.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_b.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_b.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_b.y"],["Cos","view.yaw"]],["Multiply","corner_b.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_c.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_c.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_c.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_c.y"],["Cos","view.yaw"]],["Multiply","corner_c.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply","corner_d.x",["Cos","view.yaw"]],["Multiply",["Negate","corner_d.y"],["Sin","view.yaw"]]],["Subtract",["Multiply","corner_d.z",["Cos","view.pitch"]],["Multiply",["Subtract",["Multiply",["Negate","corner_d.y"],["Cos","view.yaw"]],["Multiply","corner_d.x",["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
+          "parts": [[["Add",["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Cos","view.yaw"]],["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x","half"],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y",["Multiply","half",["Negate",1.0]]]],["Cos","view.yaw"]],["Multiply",["Add","mid.x","half"],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x","half"],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y","half"]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y","half"]],["Cos","view.yaw"]],["Multiply",["Add","mid.x","half"],["Sin","view.yaw"]]],["Sin","view.pitch"]]]],[["Add",["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Cos","view.yaw"]],["Multiply",["Negate",["Add","mid.y","half"]],["Sin","view.yaw"]]],["Negate",["Multiply",["Subtract",["Multiply",["Negate",["Add","mid.y","half"]],["Cos","view.yaw"]],["Multiply",["Add","mid.x",["Multiply","half",-1.0]],["Sin","view.yaw"]]],["Sin","view.pitch"]]]]]
         },
         "id": "floor",
         "tags": ["region","floors","height_G"]
@@ -2215,8 +2287,8 @@
       }
     ],
     "viewport": {
-      "fit": 5,
-      "pad": 0.08,
+      "fit": 4,
+      "pad": 0.11,
       "x": [-2.0,2.0],
       "y": [-2.0,2.0]
     }

@@ -20,6 +20,8 @@ fn may_vanish(e: &Expr, vanishing: &HashSet<String>) -> bool {
         Expr::Sym(s) => vanishing.contains(s),
         // A system might not settle on a solution.
         Expr::App(head, _) if head == "Where" || head == "Solved" => true,
+        // The view that's shown has no point on a plane it sees edge on.
+        Expr::App(head, _) if head == crate::compile::SHOWN => true,
         Expr::App(head, _) if head == "Exists" => false,
         Expr::App(_, args) => args.iter().any(|a| may_vanish(a, vanishing)),
     }

@@ -545,6 +545,8 @@ fn scene_env_near<'a>(
                     None => Err(Error::new("a malformed `solve`")),
                 }
             }
+            // The view that's shown, which only a frame that has found its view can say.
+            (None, Expr::App(head, _)) if head == crate::compile::SHOWN => Err(Error::absent()),
             (None, _) => real(&binding.expr, &env),
         };
         // A param stays in its range and on its steps, however it's driven.
@@ -659,7 +661,8 @@ impl<'a> Frame<'a> {
                 }
             })
             .unzip();
-        let mut env = frame_env(figure, inputs)?;
+        let seen = prepared.seen(inputs);
+        let mut env = frame_env(figure, &seen)?;
         prepared.units(&mut env);
         Ok(Self {
             figure,

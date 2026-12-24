@@ -789,7 +789,8 @@ fn marks(
     height: u32,
     out: &mut String,
 ) -> Result<(), Error> {
-    let mut frame_env = eval::frame_env(figure, inputs)?;
+    let seen = prepared.seen(inputs);
+    let mut frame_env = eval::frame_env(figure, &seen)?;
     prepared.units(&mut frame_env);
     frame_env.set(SELF_PIXEL, prepared.pixel);
     let view = &prepared.view;

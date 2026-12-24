@@ -203,12 +203,47 @@ style panel { transition: 2.2; transition_out: 0.8 }
 - **A beat's change starts a move at the beat's time.** A view that jumps where a beat starts or ends leaves from
   there, so the view at any time is worked out from that time alone: seeking into a move shows what playing to it
   shows, and a video is the same. A jump at any other time isn't looked for, and stays a jump.
-- **Marks read the view that's shown,** so what reads `view.width` follows the move, as a grid that fades with zoom does.
+- **Marks read the view that's shown,** so what reads `view.width` follows the move, as a grid that fades with zoom does,
+  and so does what's laid out from the view (see below).
 - **Every change to what's fitted starts a move,** as every change to a value starts a CSS transition. A view that
   should stay locked to something a reader drags declares no transition.
 - **It's each panel's own:** `style panel.closeup { transition: 2.2 }` moves one panel's view and leaves the others'.
 
 `031-newton-zoom` steps a `sequence` by a param and its view follows.
+
+#### Laying something out from the view
+
+`view.center` is the point of the figure's plane at the middle of the view that's shown, and `view.width` is how wide
+that view is, in the figure's units. What reads them is laid out from the view, so it stays where it is on the page while
+the view moves, and the rest of the figure passes through it:
+
+```
+let mid = view.center
+let half = 0.3·view.width
+region floor = mid + half·(-1 - i), mid + half·(1 - i), mid + half·(1 + i), mid + half·(-1 + i)
+let first = ceil(10·(mid.x - half))
+let last = floor(10·(mid.x + half))
+curves lines = parametric (t): (m / 10, mid.y + half·t) for t in -1..1 for m in first..last
+```
+
+`floor` is a square six tenths of the view across, wherever the view is, and `lines` are the tenths that cross it, cut
+off at its edges. As the view closes in, the square stays put and the lines spread across it.
+
+- **It's the view that's shown,** so through a move they follow the view on its way, frame by frame. A value that reads
+  them is worked out again each time the view changes, and at no other time.
+- **In a turned view the point is on the plane z = 0,** which is the floor with `up: z`. A reader's turn of the view is
+  about that point, so a turn leaves it where it was, and what's laid out from it is the same piece of the plane from
+  every side. A plane seen edge on has no point at the view's middle, and what reads one is absent.
+- **A view isn't worked out from itself.** What a `fit` names, a `yaw`, a `pitch` and a param can't read them, and it's an
+  error if one does: the view is found first, from those.
+- **Each panel has its own,** as it has its own view. A `let` written before the panels that reads `view.width` is each
+  panel's own width in that panel.
+- **Where there's no view there's no value:** a readout beside the figure isn't in a view, so one that reads them says
+  `—`.
+- **A style still reads only `view.width`,** in a `show`.
+
+`corpus/032-newton-doyle` draws each of its surfaces over a floor like this one, so the floor stays in its panel while
+the view closes in on a step, and the surface is seen flattening into its tangent plane through it.
 
 A viewport says what part of the plane the figure shows, and not how big it's drawn. That depends on where it's drawn, so it's
 a sheet's: `style figure { width: 640px; height: 400px }` (see Styles). The same figure can be 16:9 in a video's sheet and fit a

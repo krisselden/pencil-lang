@@ -230,6 +230,8 @@ struct Lowerer {
     bound: HashSet<String>,
     /// Each sequence's first and last index, for a term read by an index.
     sequences: HashMap<String, (i64, i64)>,
+    /// Whether anything has read the view that's shown, so the scene gets `SEEN`'s bindings.
+    seen: std::cell::Cell<bool>,
 }
 
 /// The name an expression reads the figure's `duration` by, unless the figure takes the name.
@@ -277,6 +279,21 @@ pub const VIEW_PITCH: &str = "view.pitch";
 
 /// What `handle view` is a handle on: the view, which a drag turns.
 const VIEW: &str = "view";
+
+/// The point of the figure's plane at the middle of the view that's shown, and its parts. With
+/// the view's width, `frame::VIEW_WIDTH`, it's what a figure reads of the view it's drawn in, so
+/// that what's laid out from it stays where it is on the page while the view moves.
+pub const VIEW_CENTER: &str = "view.center";
+pub const VIEW_CENTER_X: &str = "view.center.x";
+pub const VIEW_CENTER_Y: &str = "view.center.y";
+
+/// The bindings that hold the view that's shown, when a figure reads it. They have no value of
+/// their own: a frame gives them one, as an input, once it has found its view (`frame::seen`),
+/// and without one they're absent, and so is whatever reads them.
+pub const SEEN: [&str; 3] = [VIEW_CENTER_X, VIEW_CENTER_Y, crate::frame::VIEW_WIDTH];
+
+/// What a `SEEN` binding is, in place of an expression.
+pub const SHOWN: &str = "Shown";
 
 /// The yaw and the pitch a drag asks of the view, as `handle view`'s expressions read them.
 pub const POINTER_YAW: &str = "pointer.yaw";
@@ -644,6 +661,7 @@ impl Lowerer {
             .map(String::as_str)
             .chain(SIGNALS)
             .chain(CONSTANTS)
+            .chain([VIEW_CENTER, crate::frame::VIEW_WIDTH])
             .chain(["pi", "π", "e", "i"]);
         crate::suggest::unknown("name", name, known)
     }
@@ -682,6 +700,8 @@ impl Lowerer {
                 || self.scalars.contains(name)
                 || SIGNALS.contains(&name)
                 || CONSTANTS.contains(&name)
+                || name == VIEW_CENTER
+                || SEEN.contains(&name)
                 || written_constant(name).is_some()
                 || (name == DURATION && self.duration != Length::Unstated))
     }
@@ -731,6 +751,14 @@ impl Lowerer {
                     v.clone()
                 } else if let Some(v) = self.named(s) {
                     v
+                } else if s == VIEW_CENTER {
+                    // The view that's shown: a point of the plane, and its width in the figure's
+                    // units.
+                    self.seen.set(true);
+                    Val::Point(Expr::sym(VIEW_CENTER_X), Expr::sym(VIEW_CENTER_Y))
+                } else if SEEN.contains(&s.as_str()) {
+                    self.seen.set(true);
+                    Val::Scalar(e.clone())
                 } else if self.scalars.contains(s)
                     || SIGNALS.contains(&s.as_str())
                     || CONSTANTS.contains(&s.as_str())
@@ -3891,6 +3919,70 @@ pub fn compile_panels(doc: &Document) -> Result<Vec<PanelScene>, Error> {
     Ok(scenes)
 }
 
+/// That nothing the view is worked out from reads the view that's shown: what it fits, how it's
+/// turned, and a param's range. The view is found first, from those, and what's laid out from
+/// it after, so one of them reading it would be reading itself.
+fn view_reads_nothing_seen(scene: &Scene) -> Result<(), Error> {
+    // What reads the view, straight or through other values, by way of which of its names.
+    let mut seen: HashMap<&str, &str> = SEEN.iter().map(|name| (*name, *name)).collect();
+    for binding in &scene.bindings {
+        let mut via = None;
+        binding.expr.visit_syms(&mut |name| {
+            via = via.or(seen.get(name).copied());
+        });
+        if let Some(via) = via {
+            seen.insert(&binding.id, via);
+        }
+    }
+    let reads = |exprs: &[&Expr]| {
+        let mut via = None;
+        for e in exprs {
+            e.visit_syms(&mut |name| via = via.or(seen.get(name).copied()));
+        }
+        via.map(|name| match name {
+            VIEW_CENTER_X | VIEW_CENTER_Y => VIEW_CENTER,
+            name => name,
+        })
+    };
+    let why = "the view is worked out from it, so it can't be laid out from the view that's shown";
+    fn arc(arc: &crate::ir::Arc) -> Vec<&Expr> {
+        let parts = arc.point.iter().chain(&arc.range);
+        parts.chain(&arc.depth).collect()
+    }
+    let view = &scene.viewport;
+    let mut fitted: Vec<&Expr> = view.fit.iter().flatten().collect();
+    fitted.extend(view.fit_curves.iter().flat_map(arc));
+    for family in &view.fit_families {
+        fitted.extend(family.vars.iter().flat_map(|(_, range)| range));
+        fitted.extend(family.lets.iter().map(|(_, e)| e));
+        fitted.extend(arc(&family.arc));
+    }
+    if let Some(name) = reads(&fitted) {
+        return Err(Error::new(format!(
+            "what a viewport's `fit` names reads `{name}`: {why}"
+        )));
+    }
+    for (id, what) in [(VIEW_YAW, "yaw"), (VIEW_PITCH, "pitch")] {
+        if let Some(name) = seen.get(id) {
+            let name = reads(&[&Expr::sym(*name)]).unwrap_or(name);
+            return Err(Error::new(format!(
+                "a viewport's `{what}` reads `{name}`: {why}"
+            )));
+        }
+    }
+    for param in &scene.params {
+        let limits: Vec<&Expr> = param.limits.iter().flatten().collect();
+        let id = Expr::sym(&param.id);
+        if let Some(name) = reads(&limits).or(reads(&[&id])) {
+            return Err(Error::new(format!(
+                "the param `{}` reads `{name}`, and a param is the figure's, whatever view it's shown in",
+                param.id
+            )));
+        }
+    }
+    Ok(())
+}
+
 /// Puts bindings in the order they have to be worked out in. What's written in order stays in
 /// order, so this only moves what has to move. A name has to be written before it's read, but a
 /// `bind` runs where it's needed, not where its `param` is, so `bind b = grown` can read a
@@ -5507,6 +5599,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     pad: optional(pad, "a viewport's pad")
                         .map_err(&fail)?
                         .unwrap_or(0.1),
+                    up_z: lowerer.turn.up_z,
                     transition: None,
                 };
                 fit_names = fit.clone();
@@ -5714,7 +5807,16 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
     {
         return Err(Error::new(format!("`{}`: {}", mark.id, reserved_control())));
     }
+    if lowerer.seen.get() {
+        scene.bindings.extend(SEEN.map(|id| Binding {
+            id: id.to_string(),
+            expr: Expr::app(SHOWN, Vec::new()),
+        }));
+    }
     in_dependency_order(&mut scene)?;
+    if lowerer.seen.get() {
+        view_reads_nothing_seen(&scene)?;
+    }
     // Time and a reader's hand take turns on a param, and a still is one moment, so it has one
     // of them. Checked here, where the bindings are in order and a `bind` is in its param.
     if let Some(poster) = &scene.poster

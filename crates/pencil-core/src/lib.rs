@@ -925,7 +925,8 @@ impl Composition {
         for (panel, frame) in self.panels.iter().zip(frames) {
             let (ox, oy) = (frame.origin[0] as f64, frame.origin[1] as f64);
             if panel.title.is_some() || panel.formula.is_some() {
-                let mut env = eval::frame_env(&panel.figure, inputs)?;
+                let seen = frame.prepared.seen(inputs);
+                let mut env = eval::frame_env(&panel.figure, &seen)?;
                 frame.prepared.units(&mut env);
                 let styles = &panel.figure.styles;
                 let size = frame::length_or(&styles.title_size, TITLE_SIZE, &env)?;
@@ -1010,7 +1011,8 @@ impl Composition {
         if beats.is_empty() {
             return Ok(());
         }
-        let mut env = eval::frame_env(figure, inputs)?;
+        let seen = first.prepared.seen(inputs);
+        let mut env = eval::frame_env(figure, &seen)?;
         first.prepared.units(&mut env);
         let beat = eval::real(&ir::Expr::sym(compile::BEAT_PARAM), &env)?;
         let size = frame::length_or(&style.size, CAPTION_SIZE, &env)?;
