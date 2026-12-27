@@ -156,12 +156,17 @@ fn scene_exprs(scene: &Scene, f: &mut impl FnMut(&Expr)) {
                 grad,
                 curvature,
                 line,
+                branches,
                 ..
             } => {
                 f(field);
                 pair(grad, f);
                 curvature.iter().for_each(&mut *f);
                 line.iter().for_each(|a| arc(a, f));
+                for branch in branches {
+                    f(&branch.field);
+                    pair(&branch.grad, f);
+                }
             }
             Form::Parametric(a) => arc(a, f),
             Form::Polyline { points, .. } => points.iter().for_each(|p| pair(p, f)),

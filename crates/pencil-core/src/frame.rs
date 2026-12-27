@@ -1561,7 +1561,7 @@ pub struct Kept {
     firsts: Memo<Firsts>,
     /// Each traced mark's field and gradient, resolved. They're the mark's own expressions, so
     /// only the values they read change from one frame to the next.
-    fields: Mutex<HashMap<usize, fast::Program>>,
+    fields: Mutex<HashMap<(usize, usize), fast::Program>>,
     /// Each collection of curves' point, resolved: for one curve, and for a run of them.
     points: Mutex<HashMap<usize, [Option<fast::Program>; 2]>>,
     /// The names a mark's expressions read, for `key`.
@@ -1574,15 +1574,16 @@ pub struct Kept {
 const ENVS_KEPT: usize = 4;
 
 impl Kept {
-    /// A mark's resolved field, taken out to be used.
-    pub(crate) fn take_field(&self, mark: usize) -> Option<fast::Program> {
+    /// A mark's resolved field, taken out to be used: the one it's traced as, or that one of
+    /// its branches.
+    pub(crate) fn take_field(&self, mark: usize, branch: usize) -> Option<fast::Program> {
         let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
-        fields.remove(&mark)
+        fields.remove(&(mark, branch))
     }
 
-    pub(crate) fn keep_field(&self, mark: usize, program: fast::Program) {
+    pub(crate) fn keep_field(&self, mark: usize, branch: usize, program: fast::Program) {
         let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
-        fields.insert(mark, program);
+        fields.insert((mark, branch), program);
     }
 
     /// A collection's resolved points, taken out to be used.

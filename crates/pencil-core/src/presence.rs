@@ -34,11 +34,16 @@ fn form_exprs(form: &Form) -> Vec<&Expr> {
             field,
             grad,
             curvature,
+            branches,
             ..
         } => {
             out.push(field);
             out.extend(grad);
             out.extend(curvature);
+            for branch in branches {
+                out.push(&branch.field);
+                out.extend(&branch.grad);
+            }
         }
         Form::Parametric(arc) => {
             out.extend(&arc.point);

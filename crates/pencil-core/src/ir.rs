@@ -165,6 +165,12 @@ pub enum Form {
         /// How to follow the curve as a line, if that's known, so that dashes and tapers
         /// don't have to trace it. A construction's circle knows.
         line: Option<Arc>,
+        /// What's traced in place of `field`, where the equation's two sides can't differ in
+        /// sign, as `u² = v²` and `abs(u) = abs(v)` can't: `u - v` and `u + v`, whose zeros
+        /// together are the curve's, and which each cross zero where `field` only touches it.
+        /// Empty for any other curve, whose own field is traced. Sides and distances that are
+        /// worked out per pixel still read `field`.
+        branches: Vec<Branch>,
     },
     Parametric(Arc),
     Polyline {
@@ -304,6 +310,13 @@ pub struct System {
     pub jacobian: Vec<Expr>,
     /// Every other name it reads. The answer depends on these and nothing else.
     pub depends: Vec<String>,
+}
+
+/// One of the fields a curve is traced as, with its gradient.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Branch {
+    pub field: Expr,
+    pub grad: [Expr; 2],
 }
 
 /// What a collection draws, for each combination of its variables.
@@ -515,6 +528,7 @@ impl Scene {
                     exact,
                     curvature,
                     line,
+                    branches,
                 } => {
                     let mut form = json!({
                         "kind": if *exact { "sdf" } else { "implicit" },
@@ -525,6 +539,12 @@ impl Scene {
                     });
                     if let Some(curvature) = curvature {
                         form["curvature"] = curvature.to_mathjson();
+                    }
+                    if !branches.is_empty() {
+                        form["branches"] = branches
+                            .iter()
+                            .map(|b| json!({ "field": b.field.to_mathjson(), "grad": pair(&b.grad) }))
+                            .collect();
                     }
                     form
                 }

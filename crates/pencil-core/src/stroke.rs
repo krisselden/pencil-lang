@@ -790,7 +790,11 @@ pub fn lines_kept(
             reach,
         ),
         Form::Field {
-            vars, field, grad, ..
+            vars,
+            field,
+            grad,
+            branches,
+            ..
         } => {
             let cols = (width as f64 / CELL_PX).ceil() as u32;
             let rows = (height as f64 / CELL_PX).ceil() as u32;
@@ -798,22 +802,33 @@ pub fn lines_kept(
             // width toward the frame, and a pixel more for its edge. Thin strokes need only the
             // one cell, as before.
             let margin = ((reach.max(0.0) + 1.0) / CELL_PX).ceil().max(1.0) as u32;
-            let mut program = kept.and_then(|(kept, mark)| kept.take_field(mark));
-            let lines = crate::trace::trace_with(
-                &mut program,
-                vars,
-                field,
-                grad,
-                env,
-                view,
-                cols,
-                rows,
-                margin,
-            );
-            if let (Some((kept, mark)), Some(program)) = (kept, program) {
-                kept.keep_field(mark, program);
+            // A curve with branches is each of theirs, one after another: each crosses zero
+            // where the curve's own field may only touch it.
+            let own = [(field, grad)];
+            let traced: Vec<(&Expr, &[Expr; 2])> = match branches.as_slice() {
+                [] => own.to_vec(),
+                branches => branches.iter().map(|b| (&b.field, &b.grad)).collect(),
+            };
+            let mut lines = Vec::new();
+            for (branch, (field, grad)) in traced.into_iter().enumerate() {
+                let mut program = kept.and_then(|(kept, mark)| kept.take_field(mark, branch));
+                let found = crate::trace::trace_with(
+                    &mut program,
+                    vars,
+                    field,
+                    grad,
+                    env,
+                    view,
+                    cols,
+                    rows,
+                    margin,
+                );
+                if let (Some((kept, mark)), Some(program)) = (kept, program) {
+                    kept.keep_field(mark, branch, program);
+                }
+                lines.extend(found?);
             }
-            lines
+            Ok(lines)
         }
         Form::Parametric(arc) => {
             let mut program = ArcProgram::new(arc, env, std::iter::empty());
@@ -3373,6 +3388,90 @@ mod tests {
     }
 
     const CIRCLE: &str = "curve c = implicit (x, y): x^2 + y^2 = 1";
+
+    /// A figure's first mark as lines, at 400 pixels, with params set.
+    fn lines_of(doc: &str, params: &[(&str, f64)]) -> Vec<Polyline> {
+        let figure = build_figure(doc, &[]).unwrap();
+        let inputs = Inputs {
+            time: 0.0,
+            params: params.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
+        };
+        let env = crate::eval::frame_env(&figure, &inputs).unwrap();
+        let (form, view) = (&figure.scene.marks[0].form, &figure.scene.viewport);
+        lines(form, &env, view, 400, 400, false, 0.0).unwrap()
+    }
+
+    /// A square or an `abs` is 0 without going below it, so a curve written as one has no
+    /// change of sign to find. It's traced as what's squared, which has.
+    #[test]
+    fn a_curve_that_only_touches_zero_is_traced() {
+        let view = "viewport { x: -2..2, y: -2..2 }\n";
+        for (curve, on) in [
+            ("(x - y)² = 0", [1.0, -1.0]),
+            ("abs(x + y) = 0", [1.0, 1.0]),
+            ("0 = (x + y)^4", [1.0, 1.0]),
+        ] {
+            let found = lines_of(&format!("{view}curve c = implicit (x, y): {curve}"), &[]);
+            assert_eq!(found.len(), 1, "{curve}");
+            let points = &found[0].points;
+            for p in points {
+                assert!((on[0] * p[0] + on[1] * p[1]).abs() < 1e-9, "{curve}: {p:?}");
+            }
+            // From one side of the view to the other.
+            let (first, last) = (points[0], points[points.len() - 1]);
+            assert!(
+                (first[0] - last[0]).abs() > 4.0,
+                "{curve}: {first:?} {last:?}"
+            );
+        }
+        // A size that would have to be below 0 is still no curve.
+        let doc = format!("{view}curve c = implicit (x, y): abs(x + y) = -1");
+        assert!(lines_of(&doc, &[]).is_empty());
+    }
+
+    /// A hyperbola as one equation is below zero only between its two branches, a sliver the
+    /// grid loses as the branches close on the line they become. Each branch crosses zero.
+    #[test]
+    fn a_hyperbola_is_whole_as_it_closes_to_a_line() {
+        let doc = |sides: [&str; 2]| {
+            format!(
+                "viewport {{ x: -5..5, y: -5..5 }}
+                 param k = 1 in -2..2
+                 let B = (-1.5, 2)
+                 let C = (-1.5, -2)
+                 curve h = implicit (x, y): {} = {}",
+                sides[0], sides[1]
+            )
+        };
+        let forms = [
+            ["abs(dist((x, y), B) - dist((x, y), C))", "abs(k)"],
+            ["(dist((x, y), B) - dist((x, y), C))²", "k²"],
+        ];
+        let apart = |p: &[f64; 2]| (p[0] + 1.5).hypot(p[1] - 2.0) - (p[0] + 1.5).hypot(p[1] + 2.0);
+        for sides in forms {
+            for k in [1.0, 0.004, 0.0, -0.004] {
+                let found = lines_of(&doc(sides), &[("k", k)]);
+                // Two branches, each from one side of the view to the other and on the curve.
+                assert_eq!(found.len(), 2, "{sides:?} at {k}");
+                for line in &found {
+                    let (first, last) = (line.points[0], line.points[line.points.len() - 1]);
+                    assert!((first[0] - last[0]).abs() > 10.0, "{sides:?} at {k}");
+                    for p in &line.points {
+                        let off = apart(p).abs() - k.abs();
+                        assert!(off.abs() < 1e-6, "{sides:?} at {k}: {p:?} is {off} off");
+                    }
+                }
+                // One above the line between the two points and one below, and at 0 both on it.
+                let mut heights: Vec<f64> = found.iter().map(|l| l.points[0][1]).collect();
+                heights.sort_by(f64::total_cmp);
+                if k == 0.0 {
+                    assert!(heights.iter().all(|y| y.abs() < 1e-9), "{heights:?}");
+                } else {
+                    assert!(heights[0] < 0.0 && heights[1] > 0.0, "{heights:?}");
+                }
+            }
+        }
+    }
 
     fn layer_of(doc: &str, sheet: &str, size: u32) -> Vec<f32> {
         let figure = build_figure(doc, &[sheet]).unwrap();

@@ -8,8 +8,8 @@ use crate::diff::derivative;
 use crate::error::Error;
 use crate::eval::{self, Env};
 use crate::ir::{
-    Arc, Binding, Choice, Expr, Expression, Form, Handle, Hang, Image, Mark, Param, Part, Piece,
-    Scene, Shown, Spot, Subject, System, Viewport,
+    Arc, Binding, Branch, Choice, Expr, Expression, Form, Handle, Hang, Image, Mark, Param, Part,
+    Piece, Scene, Shown, Spot, Subject, System, Viewport,
 };
 use crate::parse::{
     CONTROL, CurveSyntax, Document, Item, Listed, MINUS_PLUS, ManyKind, Mapped, Over, PLUS_MINUS,
@@ -2429,6 +2429,96 @@ fn field_form(
     field: &Expr,
     exact: bool,
 ) -> Result<Form, Error> {
+    let (field, grad) = lowered_field(lowerer, vars, field, exact)?;
+    Ok(Form::Field {
+        vars: vars.clone(),
+        field,
+        grad,
+        exact,
+        curvature: None,
+        line: None,
+        branches: Vec::new(),
+    })
+}
+
+/// The curve `lhs = rhs`. Where the two sides can't differ in sign, it's traced as its
+/// branches, and its field is still the one the equation says.
+fn implicit_form(
+    lowerer: &Lowerer,
+    vars: &[String; 2],
+    lhs: &Expr,
+    rhs: &Expr,
+) -> Result<Form, Error> {
+    let mut form = field_form(lowerer, vars, &sub(lhs.clone(), rhs.clone()), false)?;
+    // A branch that isn't a number, as `p - q` isn't where `abs(p) = abs(q)` compares two
+    // points' lengths, isn't one: the curve is traced as it's written.
+    let found = branches(lhs, rhs)
+        .into_iter()
+        .map(|branch| lowered_field(lowerer, vars, &branch, false))
+        .collect::<Result<Vec<_>, Error>>()
+        .unwrap_or_default();
+    if let Form::Field { branches, .. } = &mut form {
+        *branches = found
+            .into_iter()
+            .map(|(field, grad)| Branch { field, grad })
+            .collect();
+    }
+    Ok(form)
+}
+
+/// What an expression that's never below 0 is the size of: `u` for `abs(u)`, and for `u` to an
+/// even power, with the power.
+fn magnitude(e: &Expr) -> Option<(&Expr, Option<f64>)> {
+    match e {
+        Expr::App(head, args) if head == "Abs" && args.len() == 1 => Some((&args[0], None)),
+        Expr::App(head, args) if head == "Power" && args.len() == 2 => match &args[1] {
+            Expr::Num(n) if *n >= 2.0 && n % 2.0 == 0.0 => Some((&args[0], Some(*n))),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The equations whose curves together are `lhs = rhs`'s, each as what's equal to 0, where
+/// neither side can be below 0 and so their difference only touches 0 where it could cross:
+/// `abs(u) = abs(v)` and `u² = v²` are `u = v` or `u = -v`, either against 0 is `u = 0`, and
+/// against a number above 0 it's `u` equal to that size, or to less than 0 by it. Written as a
+/// difference equal to 0, `u² - v² = 0`, it's the same. None for any other equation.
+fn branches(lhs: &Expr, rhs: &Expr) -> Vec<Expr> {
+    let difference = |e: &Expr| match e {
+        Expr::App(head, args) if head == "Subtract" && args.len() == 2 => {
+            Some((args[0].clone(), args[1].clone()))
+        }
+        _ => None,
+    };
+    let (lhs, rhs) = match (lhs, rhs) {
+        (e, zero) | (zero, e) if is_num(zero, 0.0) && difference(e).is_some() => {
+            difference(e).expect("just looked")
+        }
+        _ => (lhs.clone(), rhs.clone()),
+    };
+    let either = |u: &Expr, v: Expr| vec![sub(u.clone(), v.clone()), add(u.clone(), v)];
+    match (magnitude(&lhs), magnitude(&rhs), &lhs, &rhs) {
+        (Some((u, a)), Some((v, b)), ..) if a == b => either(u, v.clone()),
+        (Some((u, power)), None, _, Expr::Num(n)) | (None, Some((u, power)), Expr::Num(n), _) => {
+            match power {
+                _ if *n == 0.0 => vec![u.clone()],
+                _ if *n < 0.0 => Vec::new(),
+                None => either(u, num(*n)),
+                Some(power) => either(u, num(n.powf(1.0 / power))),
+            }
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// A field as it's worked out where the curve is drawn, with its gradient.
+fn lowered_field(
+    lowerer: &Lowerer,
+    vars: &[String; 2],
+    field: &Expr,
+    exact: bool,
+) -> Result<(Expr, [Expr; 2]), Error> {
     let mut locals = Locals::new();
     let turn = lowerer.turn;
     if !exact && (turn.up_z || turn.yaw || turn.pitch) {
@@ -2461,14 +2551,7 @@ fn field_form(
     // Bindings can't use coordinates, so they're constant here and the derivative
     // treats them as symbols, which keeps the gradient small.
     let grad = [derivative(&field, &vars[0])?, derivative(&field, &vars[1])?];
-    Ok(Form::Field {
-        vars: vars.clone(),
-        field,
-        grad,
-        exact,
-        curvature: None,
-        line: None,
-    })
+    Ok((field, grad))
 }
 
 /// A circle's exact distance field, in the coordinates `x` and `y`.
@@ -2504,6 +2587,7 @@ fn circle_form(name: &str) -> Result<Form, Error> {
             range: [num(0.0), mul(num(2.0), Expr::sym("Pi"))],
             depth: None,
         }),
+        branches: Vec::new(),
     })
 }
 
@@ -2556,6 +2640,7 @@ fn cycle_form(name: &str) -> Form {
             range: [num(0.0), mul(num(2.0), Expr::sym("Pi"))],
             depth: None,
         }),
+        branches: Vec::new(),
     }
 }
 
@@ -4641,8 +4726,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 let fail = at_line(*line);
                 match form {
                     CurveSyntax::Implicit { vars, lhs, rhs } => {
-                        let field = sub(lhs.clone(), rhs.clone());
-                        let form = field_form(&lowerer, vars, &field, false).map_err(fail)?;
+                        let form = implicit_form(&lowerer, vars, lhs, rhs).map_err(fail)?;
                         mark!(name.clone(), form, "curve");
                     }
                     CurveSyntax::Sdf { vars, field } => {
@@ -5881,6 +5965,68 @@ mod tests {
 
     fn near(a: f64, b: f64) -> bool {
         (a - b).abs() < 1e-9
+    }
+
+    /// How many branches each curve of a scene is traced as: none where it's traced as written.
+    fn branch_counts(src: &str) -> Vec<usize> {
+        let marks = scene(src).unwrap().marks;
+        let count = |m: &Mark| match &m.form {
+            Form::Field { branches, .. } => branches.len(),
+            other => panic!("{other:?}"),
+        };
+        marks.iter().map(count).collect()
+    }
+
+    #[test]
+    fn an_equation_of_two_sizes_is_traced_as_its_branches() {
+        // Each side a size, or one against 0 or a number above it, and a difference against 0.
+        let found = branch_counts(
+            "param k = 1 in -2..2
+             curve a = implicit (x, y): abs(x + y) = abs(k)
+             curve b = implicit (x, y): (x - y)² = k²
+             curve c = implicit (x, y): (x - y)^4 = k^4
+             curve d = implicit (x, y): (x - y)² = 0
+             curve e = implicit (x, y): 0 = abs(x + y)
+             curve f = implicit (x, y): (x - y)² - k² = 0
+             curve g = implicit (x, y): 0 = abs(x) - abs(y)
+             curve h = implicit (x, y): abs(x) = 2
+             curve j = implicit (x, y): 4 = y²",
+        );
+        assert_eq!(found, [2, 2, 2, 1, 1, 2, 2, 2, 2]);
+        // And nothing else: a sum, a side that could be below 0, sizes of two kinds, an odd
+        // power, the lengths of two points, and a size that would have to be below 0.
+        let found = branch_counts(
+            "param k = 1 in -2..2
+             let P = (1, 2)
+             curve a = implicit (x, y): x² + y² = 1
+             curve b = implicit (x, y): abs(x) = k
+             curve c = implicit (x, y): abs(x) = y²
+             curve d = implicit (x, y): x² = y^4
+             curve e = implicit (x, y): x³ = y³
+             curve f = implicit (x, y): abs((x, y)) = abs(P)
+             curve g = implicit (x, y): abs(x) = -1",
+        );
+        assert_eq!(found, [0; 7]);
+
+        // The branches are `u - v` and `u + v`, with their own gradients, and the field is
+        // still the equation's.
+        let s = scene("curve c = implicit (x, y): (x - 3·y)² = 4").unwrap();
+        let Form::Field {
+            field, branches, ..
+        } = &s.marks[0].form
+        else {
+            panic!("not a field");
+        };
+        let mut env = env_of(&s, 0.0);
+        env.set("x", 5.0);
+        env.set("y", 1.0);
+        let at = |e: &Expr| eval::real(e, &env).unwrap();
+        assert!(near(at(field), 0.0));
+        let values: Vec<[f64; 3]> = branches
+            .iter()
+            .map(|b| [at(&b.field), at(&b.grad[0]), at(&b.grad[1])])
+            .collect();
+        assert_eq!(values, [[0.0, 1.0, -3.0], [4.0, 1.0, -3.0]]);
     }
 
     #[test]

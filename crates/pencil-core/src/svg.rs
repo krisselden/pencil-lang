@@ -729,6 +729,7 @@ fn curve_lines(
             exact,
             curvature,
             line: Some(_),
+            branches,
         },
     ) = (lines.is_empty(), form)
     {
@@ -739,6 +740,7 @@ fn curve_lines(
             exact: *exact,
             curvature: curvature.clone(),
             line: None,
+            branches: branches.clone(),
         };
         lines = stroke::lines(&traced, env, view, width, height, false, reach)?;
     }

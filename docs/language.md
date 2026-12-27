@@ -120,6 +120,17 @@ is steps without risers. The line stops at the edge of the grid cell the pole or
 runs along its asymptote, within a cell of the pole, that can be a long stretch, and writing the curve without the pole,
 `x·y = 1` for `y = 1/x`, draws it whole.
 
+A square or an `abs` reaches zero without going below it, so an equation of two of them has no change of sign to trace
+where it's a single line, and only a sliver of one between two lines that run close. Such an equation is traced as its
+branches: `abs(u) = abs(v)` and `u² = v²`, or any even power on both sides, are `u = v` or `u = -v`, and each of those
+crosses zero. Against 0 it's `u = 0`, and against a number above 0, `u` is that size or less than 0 by it. Written as a
+difference, `u² - v² = 0`, it's read the same. So `(x - y)² = 0` is the line, and a hyperbola as one equation,
+`abs(dist((x, y), B) - dist((x, y), C)) = abs(k)`, stays whole as `k` goes to 0, where it's the line halfway between `B`
+and `C`, traced twice. It's still one curve, with the sides its equation gives it: below zero between the branches. The
+rule reads the equation as it's written. `abs(u) = k` isn't two branches, since `k` could be below 0, where there's no
+curve: write `abs(k)`. Any other expression that only touches zero, as `x² - 2·x·y + y² = 0` does, has no change of sign
+and isn't traced, and nothing says so.
+
 A parametric range can run down as well as up, and the curve is drawn from its first bound, so
 `for u in 0..t` sweeps an angle from 0 to `t` whichever sign `t` has. `trim` and a `head` follow that
 direction. A collection's `for i in a..b` counts up, and is empty when `b` is below `a`.
