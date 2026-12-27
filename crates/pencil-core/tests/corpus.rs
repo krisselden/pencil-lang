@@ -2620,6 +2620,22 @@ fn the_fast_evaluator_agrees_with_the_real_one() {
                                         check(&b[1], &env);
                                         check(c, &env);
                                     }
+                                    Shape::Fields {
+                                        vars,
+                                        field,
+                                        grad,
+                                        branches,
+                                    } => {
+                                        env.set(&vars[0], 0.75);
+                                        env.set(&vars[1], -0.5);
+                                        let own = [field, &grad[0], &grad[1]];
+                                        let traced = branches
+                                            .iter()
+                                            .flat_map(|b| [&b.field, &b.grad[0], &b.grad[1]]);
+                                        for e in own.into_iter().chain(traced) {
+                                            check(e, &env);
+                                        }
+                                    }
                                 }
                             }
                         }

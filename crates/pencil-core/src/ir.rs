@@ -336,6 +336,14 @@ pub enum Shape {
     },
     /// A parametric curve, whose own parameter runs over its range in every instance.
     Curves(Arc),
+    /// An implicit curve, traced in every instance: where `field` is zero, in the coordinates
+    /// `vars`, or where each of its branches is, as `Form::Field` has them.
+    Fields {
+        vars: [String; 2],
+        field: Expr,
+        grad: [Expr; 2],
+        branches: Vec<Branch>,
+    },
 }
 
 /// Which end of an expression sits at its place.
@@ -505,6 +513,13 @@ fn pair(p: &[Expr; 2]) -> Value {
     json!([p[0].to_mathjson(), p[1].to_mathjson()])
 }
 
+fn branches_json(branches: &[Branch]) -> Value {
+    branches
+        .iter()
+        .map(|b| json!({ "field": b.field.to_mathjson(), "grad": pair(&b.grad) }))
+        .collect()
+}
+
 fn arc_json(a: &Arc) -> Value {
     let mut arc = json!({
         "var": a.var,
@@ -541,10 +556,7 @@ impl Scene {
                         form["curvature"] = curvature.to_mathjson();
                     }
                     if !branches.is_empty() {
-                        form["branches"] = branches
-                            .iter()
-                            .map(|b| json!({ "field": b.field.to_mathjson(), "grad": pair(&b.grad) }))
-                            .collect();
+                        form["branches"] = branches_json(branches);
                     }
                     form
                 }
@@ -589,6 +601,22 @@ impl Scene {
                             "r": r.to_mathjson(),
                         }),
                         Shape::Curves(arc) => json!({ "curves": arc_json(arc) }),
+                        Shape::Fields {
+                            vars,
+                            field,
+                            grad,
+                            branches,
+                        } => {
+                            let mut fields = json!({
+                                "vars": vars,
+                                "field": field.to_mathjson(),
+                                "grad": pair(grad),
+                            });
+                            if !branches.is_empty() {
+                                fields["branches"] = branches_json(branches);
+                            }
+                            json!({ "fields": fields })
+                        }
                         Shape::Cycles { a, b, c } => json!({
                             "cycles": {
                                 "a": a.to_mathjson(),

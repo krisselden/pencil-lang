@@ -72,6 +72,7 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `circles c = circle(C(i), T(i)) for i in 1..n` | The same, as circles. |
 | `curves c = parametric (t): P(t, i) for t in a..b for i in 1..n` | The same, as curves. |
 | `curves h = parametric (t): (±cosh(t), sinh(t)) for t in -2..2` | Both signs: a collection with `±` draws each instance twice, the + branch first (see Collections). |
+| `curves level = implicit (x, y): F(x, y) = c for c in 1..n` | Implicit curves, one equation for each instance (see Collections). |
 | `dots d = (i, s) for i in 0..n, s in {-1, 1}` | A variable over a list, in the order written (see Collections). |
 | `group g(k) { … }` | Things to draw in more than one place, declared once in their own coordinates. |
 | `use g(2)`, `use g(2) through f as up` | Draws a group here, optionally through a function and under a prefix (see Panels). |
@@ -129,7 +130,8 @@ difference, `u² - v² = 0`, it's read the same. So `(x - y)² = 0` is the line,
 and `C`, traced twice. It's still one curve, with the sides its equation gives it: below zero between the branches. The
 rule reads the equation as it's written. `abs(u) = k` isn't two branches, since `k` could be below 0, where there's no
 curve: write `abs(k)`. Any other expression that only touches zero, as `x² - 2·x·y + y² = 0` does, has no change of sign
-and isn't traced, and nothing says so.
+and isn't traced, and nothing says so. To style the two branches apart, write them as a collection of two,
+`curves h = implicit (x, y): u = ±k` (see Collections).
 
 A parametric range can run down as well as up, and the curve is drawn from its first bound, so
 `for u in 0..t` sweeps an angle from 0 to `t` whichever sign `t` has. `trim` and a `head` follow that
@@ -514,7 +516,24 @@ A curve has its own parameter too, which runs smoothly, and comes first. So what
 
 `curves across = parametric (t): x0 + s·r / 3 + t·i for t in -r..r for s in -3..3`
 
-Its range can read what counts it, and `with` names can be used in both. `curves` can go `through` a map, and a viewport can `fit` one, which fits all of them. It's lines, so it has a `stroke`
+**`curves` can be implicit,** an equation in the plane's coordinates that reads what counts the curves and their `with`
+names on either side, with no parameter of its own:
+
+`curves level = implicit (x, y): x·y = c / 2 for c in -4..4`
+
+Each instance is a curve traced as a `curve` of that equation is (see Curve forms), an equation of two sizes as its
+branches too. A `±` in it is two curves and needs no `for`, so a hyperbola's two branches are one statement, and a
+style tells them apart by `self.sign`:
+
+`curves h = implicit (x, y): dist((x, y), B) - dist((x, y), C) = ±k`
+
+It's styled as other `curves` are: one `stroke` or a color for each, a `width` for each, dashes, and no `fill`, since
+it's lines and its curves have no sides. As a traced curve has no start, it has no `trim`, and `self.t` in its `width`
+runs along each line as it was traced. It can't go `through` a map and a viewport can't `fit` it, which take a curve's
+points one by one. Every curve is traced each frame that something the collection reads changes, at what each would
+cost as a `curve`, and not at all while nothing does.
+
+A parametric curve's range can read what counts it, and `with` names can be used in both. `curves` can go `through` a map, and a viewport can `fit` one, which fits all of them. It's lines, so it has a `stroke`
 and no `fill`, and that `stroke` can be one color for all of them or one for each (below). Its `width` can vary per curve, and along each with `self.t`, and each gets its own dashes and head. Where curves in one collection cross, they don't darken each other, as they do when they're separate marks.
 
 - **It's one mark,** so one rule styles it all, and the count can follow a param from frame to frame.
@@ -562,7 +581,7 @@ panel log "Log space" "T(w) = 2πi·w / A" {
 }
 ```
 
-- **What goes through:** parametric curves, two-point segments, dots, labels, and `dots` and `curves` collections. A segment becomes the map's
+- **What goes through:** parametric curves, two-point segments, dots, labels, and `dots` and parametric `curves` collections. A segment becomes the map's
   image of it, so it can bend. A construction or a `circles` collection can't, since the image of a circle isn't a circle: map a
   center in its `with` instead.
 - **`use` brings a group's names in as they're written, and `through` maps what it draws.** A `let` stays what was written, in
@@ -597,7 +616,7 @@ as a marker, even when what it marks is only a few pixels across.
 A mark carries its panel's name as a tag, so `style steps.whole { … }` styles it in that panel alone, and `style steps`
 styles it in all of them. A rule that names a mark has to find it in at least one panel. `style title { fill: ink; size: 14px }`
 styles panel titles, and `style title.whole` and `style formula.whole` style one panel's, as `style panel.whole` does its
-frame. A name that isn't a panel's is a mistake. `fit` can name parametric curves and `curves` collections as well as points and circles.
+frame. A name that isn't a panel's is a mistake. `fit` can name parametric curves and `curves` collections of them as well as points and circles.
 
 ### Expressions that move
 

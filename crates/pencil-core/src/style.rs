@@ -1618,7 +1618,7 @@ fn apply(
     if matches!(
         form,
         Form::Many {
-            shape: Shape::Curves(_),
+            shape: Shape::Curves(_) | Shape::Fields { .. },
             ..
         }
     ) && let Some((prop, _)) = decls

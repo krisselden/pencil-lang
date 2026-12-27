@@ -2429,7 +2429,7 @@ fn field_form(
     field: &Expr,
     exact: bool,
 ) -> Result<Form, Error> {
-    let (field, grad) = lowered_field(lowerer, vars, field, exact)?;
+    let (field, grad) = lowered_field(lowerer, vars, field, exact, &Locals::new())?;
     Ok(Form::Field {
         vars: vars.clone(),
         field,
@@ -2441,29 +2441,30 @@ fn field_form(
     })
 }
 
-/// The curve `lhs = rhs`. Where the two sides can't differ in sign, it's traced as its
-/// branches, and its field is still the one the equation says.
-fn implicit_form(
+/// The curve `lhs = rhs`: its field and gradient, and what it's traced as where the two sides
+/// can't differ in sign, its branches. Its field is still the one the equation says. `around`
+/// is what the equation can read besides its coordinates, as a collection's variables.
+fn implicit(
     lowerer: &Lowerer,
     vars: &[String; 2],
     lhs: &Expr,
     rhs: &Expr,
-) -> Result<Form, Error> {
-    let mut form = field_form(lowerer, vars, &sub(lhs.clone(), rhs.clone()), false)?;
+    around: &Locals,
+) -> Result<(Expr, [Expr; 2], Vec<Branch>), Error> {
+    let whole = sub(lhs.clone(), rhs.clone());
+    let (field, grad) = lowered_field(lowerer, vars, &whole, false, around)?;
     // A branch that isn't a number, as `p - q` isn't where `abs(p) = abs(q)` compares two
     // points' lengths, isn't one: the curve is traced as it's written.
     let found = branches(lhs, rhs)
         .into_iter()
-        .map(|branch| lowered_field(lowerer, vars, &branch, false))
+        .map(|branch| lowered_field(lowerer, vars, &branch, false, around))
         .collect::<Result<Vec<_>, Error>>()
         .unwrap_or_default();
-    if let Form::Field { branches, .. } = &mut form {
-        *branches = found
-            .into_iter()
-            .map(|(field, grad)| Branch { field, grad })
-            .collect();
-    }
-    Ok(form)
+    let branches = found
+        .into_iter()
+        .map(|(field, grad)| Branch { field, grad })
+        .collect();
+    Ok((field, grad, branches))
 }
 
 /// What an expression that's never below 0 is the size of: `u` for `abs(u)`, and for `u` to an
@@ -2512,14 +2513,16 @@ fn branches(lhs: &Expr, rhs: &Expr) -> Vec<Expr> {
     }
 }
 
-/// A field as it's worked out where the curve is drawn, with its gradient.
+/// A field as it's worked out where the curve is drawn, with its gradient. It reads its
+/// coordinates, and what's `around` it.
 fn lowered_field(
     lowerer: &Lowerer,
     vars: &[String; 2],
     field: &Expr,
     exact: bool,
+    around: &Locals,
 ) -> Result<(Expr, [Expr; 2]), Error> {
-    let mut locals = Locals::new();
+    let mut locals = around.clone();
     let turn = lowerer.turn;
     if !exact && (turn.up_z || turn.yaw || turn.pitch) {
         // An implicit curve is in the plane z = 0, and a turned view draws that plane's point
@@ -2923,6 +2926,7 @@ fn renamed_items(
                 kind,
                 value,
                 param,
+                equals,
                 vars,
                 lets,
                 line,
@@ -2934,9 +2938,14 @@ fn renamed_items(
                 let param = param.map(|(var, range)| {
                     (var, [rename(&range[0], &local), rename(&range[1], &local)])
                 });
+                // And an equation's coordinates, on both its sides.
                 let mut own = bound.clone();
                 own.extend(param.iter().map(|(var, _)| var));
+                own.extend(equals.iter().flat_map(|(coordinates, _)| coordinates));
                 let value = rename(&value, &without(&own));
+                let equals = equals
+                    .as_ref()
+                    .map(|(coordinates, rhs)| (coordinates.clone(), rename(rhs, &without(&own))));
                 let tag = name.clone();
                 (
                     Item::Many {
@@ -2944,6 +2953,7 @@ fn renamed_items(
                         kind,
                         value,
                         param,
+                        equals,
                         vars: vars
                             .iter()
                             .map(|(v, over)| (v.clone(), over.map(|e| rename(e, &local))))
@@ -3167,6 +3177,7 @@ fn through(items: Vec<Item>, map: &str) -> Result<Vec<Item>, Error> {
                 kind: kind @ (ManyKind::Dots | ManyKind::Curves),
                 value,
                 param,
+                equals: None,
                 vars,
                 lets,
                 line,
@@ -3175,10 +3186,25 @@ fn through(items: Vec<Item>, map: &str) -> Result<Vec<Item>, Error> {
                 kind,
                 value: image(value),
                 param,
+                equals: None,
                 vars,
                 lets,
                 line,
             }),
+            Item::Many {
+                name,
+                equals: Some(_),
+                line,
+                ..
+            } => {
+                return Err(Error::at(
+                    line,
+                    1,
+                    format!(
+                        "`{name}` can't go through `{map}`: a map takes a curve's points one by one, which a parametric curve has and an implicit one doesn't"
+                    ),
+                ));
+            }
             Item::Many {
                 name,
                 kind: ManyKind::Circles,
@@ -3517,6 +3543,7 @@ fn needs(item: &Item) -> Vec<String> {
         Item::Many {
             value,
             param,
+            equals,
             vars,
             lets,
             ..
@@ -3524,6 +3551,7 @@ fn needs(item: &Item) -> Vec<String> {
             all(
                 &mut [value]
                     .into_iter()
+                    .chain(equals.iter().map(|(_, rhs)| rhs))
                     .chain(param.iter().flat_map(|(_, r)| r))
                     .chain(vars.iter().flat_map(|(_, over)| over.exprs()))
                     .chain(lets.iter().map(|(_, e)| e)),
@@ -4726,7 +4754,17 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 let fail = at_line(*line);
                 match form {
                     CurveSyntax::Implicit { vars, lhs, rhs } => {
-                        let form = implicit_form(&lowerer, vars, lhs, rhs).map_err(fail)?;
+                        let (field, grad, branches) =
+                            implicit(&lowerer, vars, lhs, rhs, &none).map_err(fail)?;
+                        let form = Form::Field {
+                            vars: vars.clone(),
+                            field,
+                            grad,
+                            exact: false,
+                            curvature: None,
+                            line: None,
+                            branches,
+                        };
                         mark!(name.clone(), form, "curve");
                     }
                     CurveSyntax::Sdf { vars, field } => {
@@ -5134,6 +5172,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 kind,
                 value,
                 param,
+                equals,
                 vars,
                 lets,
                 line,
@@ -5144,6 +5183,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 // a last variable over `{1, -1}`, which `self.sign` names.
                 let signed = [value]
                     .into_iter()
+                    .chain(equals.iter().map(|(_, rhs)| rhs))
                     .chain(param.iter().flat_map(|(_, r)| r))
                     .chain(lets.iter().map(|(_, e)| e))
                     .any(says_sign);
@@ -5164,19 +5204,22 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                         ),
                     ));
                 }
-                let (value, param, lets) = if signed {
+                let (value, param, equals, lets) = if signed {
                     (
                         &unsigned(value),
                         &param
                             .as_ref()
                             .map(|(v, [lo, hi])| (v.clone(), [unsigned(lo), unsigned(hi)])),
+                        &equals
+                            .as_ref()
+                            .map(|(coordinates, rhs)| (coordinates.clone(), unsigned(rhs))),
                         &lets
                             .iter()
                             .map(|(n, e)| (n.clone(), unsigned(e)))
                             .collect::<Vec<_>>(),
                     )
                 } else {
-                    (value, param, lets)
+                    (value, param, equals, lets)
                 };
                 // A later variable's range can use an earlier one. What counts the instances sets
                 // only the variables, so a list's value is written out there, from its index,
@@ -5250,12 +5293,30 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                         depth,
                     })
                 });
-                let lowered_value = match curve {
-                    Some(_) => Val::Scalar(num(0.0)),
-                    None => lowerer.lower(value, &locals, 0).map_err(&fail)?,
+                // An equation reads its coordinates beside what counts its curves.
+                let fields = equals
+                    .as_ref()
+                    .map(|(coordinates, rhs)| {
+                        let (field, grad, branches) =
+                            implicit(&lowerer, coordinates, value, rhs, &locals)?;
+                        Ok::<_, Error>(crate::ir::Shape::Fields {
+                            vars: coordinates.clone(),
+                            field,
+                            grad,
+                            branches,
+                        })
+                    })
+                    .transpose()
+                    .map_err(&fail)?;
+                let lowered_value = match (&curve, &fields) {
+                    (None, None) => lowerer.lower(value, &locals, 0).map_err(&fail)?,
+                    _ => Val::Scalar(num(0.0)),
                 };
                 let curve = curve.transpose().map_err(&fail)?;
                 let (shape, tag) = match (kind, lowered_value) {
+                    (ManyKind::Curves, _) if fields.is_some() => {
+                        (fields.expect("just looked"), "curves")
+                    }
                     (ManyKind::Curves, _) => (
                         crate::ir::Shape::Curves(
                             curve.expect("the parser gives `curves` a parameter"),
@@ -6027,6 +6088,112 @@ mod tests {
             .map(|b| [at(&b.field), at(&b.grad[0]), at(&b.grad[1])])
             .collect();
         assert_eq!(values, [[0.0, 1.0, -3.0], [4.0, 1.0, -3.0]]);
+    }
+
+    /// A collection's variables with how many values each counts, and its implicit shape.
+    fn fields_of<'a>(s: &'a Scene, id: &str) -> (Vec<&'a str>, &'a crate::ir::Shape) {
+        let mark = s.marks.iter().find(|m| m.id == id).unwrap();
+        match &mark.form {
+            Form::Many { vars, shape, .. } => {
+                (vars.iter().map(|(v, _)| v.as_str()).collect(), shape)
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn curves_can_be_implicit() {
+        let s = scene(
+            "param k = 1 in -2..2
+             let B = (-1.5, 2)
+             let C = (-1.5, -2)
+             curves level = implicit (x, y): x·y = c / 2 for c in -4..4
+             curves either = implicit (x, y): dist((x, y), B) - dist((x, y), C) = s·k for s in {-1, 1}
+             curves both = implicit (x, y): dist((x, y), B) - dist((x, y), C) = ±k
+             curves rings = implicit (x, y): (x - a)² + y² = r² for a in -3..3 with r = 0.2 + 0.05·a
+             curves pairs = implicit (x, y): abs(x - y) = abs(n) for n in 0..2",
+        )
+        .unwrap();
+        let counted = |id: &str| fields_of(&s, id).0;
+        assert_eq!(counted("level"), ["c"]);
+        assert_eq!(counted("either"), ["s.index"]);
+        // With a `±` and no `for`, it's a collection of two.
+        assert_eq!(counted("both"), ["self.sign.index"]);
+        assert_eq!(counted("rings"), ["a"]);
+        for id in ["level", "either", "both", "rings", "pairs"] {
+            let mark = s.marks.iter().find(|m| m.id == id).unwrap();
+            assert!(mark.tags.contains(&"curves".to_string()), "{id}");
+            let crate::ir::Shape::Fields {
+                vars,
+                field,
+                grad,
+                branches,
+            } = fields_of(&s, id).1
+            else {
+                panic!("{id} isn't implicit");
+            };
+            assert_eq!(vars, &["x".to_string(), "y".to_string()]);
+            // Each curve is an equation of two sizes, so each is its two branches.
+            assert_eq!(branches.len(), if id == "pairs" { 2 } else { 0 }, "{id}");
+            // The field reads what counts the curves and its `with` names as it finds them.
+            let mut env = env_of(&s, 0.0);
+            for (name, value) in [("x", 2.0), ("y", 0.5), ("c", 2.0), ("a", 1.0), ("r", 0.25)] {
+                env.set(name, value);
+            }
+            for (name, value) in [("s", 1.0), ("self.sign", 1.0), ("n", 1.5)] {
+                env.set(name, value);
+            }
+            let at = |e: &Expr| eval::real(e, &env).unwrap();
+            match id {
+                "level" => assert_eq!([at(field), at(&grad[0]), at(&grad[1])], [0.0, 0.5, 2.0]),
+                "rings" => assert!(near(at(field), 1.0 + 0.25 - 0.0625)),
+                "pairs" => assert_eq!(
+                    branches.iter().map(|b| at(&b.field)).collect::<Vec<_>>(),
+                    [0.0, 3.0]
+                ),
+                _ => assert!(at(field).is_finite()),
+            }
+        }
+    }
+
+    #[test]
+    fn an_implicit_collection_says_what_it_cant_be() {
+        for (doc, says) in [
+            (
+                "curves c = sdf (x, y): x - s for s in 0..1",
+                "`curves` draws `parametric` or `implicit` curves",
+            ),
+            ("curves c = implicit (x, y): x = 1", "expected `for`"),
+            (
+                "fn f(w) = w
+                 group g() { curves c = implicit (x, y): x = s for s in 0..1 }
+                 use g() through f",
+                "an implicit one doesn't",
+            ),
+            (
+                "let P = (1, 2)
+                 curves c = implicit (x, y): (x, y) = s·P for s in 0..1",
+                "expected a number",
+            ),
+        ] {
+            let err = scene(doc).unwrap_err();
+            assert!(err.message.contains(says), "{doc}: {err}");
+        }
+        // A group's arguments and its `as` reach both sides of the equation, and leave its
+        // coordinates alone.
+        let s = scene(
+            "group g(k) { curves c = implicit (x, y): x·y = k·n for n in 1..2 }
+             use g(3) as up",
+        )
+        .unwrap();
+        let crate::ir::Shape::Fields { field, .. } = fields_of(&s, "up_c").1 else {
+            panic!("not implicit");
+        };
+        let mut env = env_of(&s, 0.0);
+        for (name, value) in [("x", 2.0), ("y", 4.0), ("n", 2.0)] {
+            env.set(name, value);
+        }
+        assert_eq!(eval::real(field, &env).unwrap(), 2.0);
     }
 
     #[test]

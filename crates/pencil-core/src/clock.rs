@@ -198,6 +198,19 @@ fn scene_exprs(scene: &Scene, f: &mut impl FnMut(&Expr)) {
                         f(c);
                     }
                     Shape::Curves(a) => arc(a, f),
+                    Shape::Fields {
+                        field,
+                        grad,
+                        branches,
+                        ..
+                    } => {
+                        f(field);
+                        pair(grad, f);
+                        for branch in branches {
+                            f(&branch.field);
+                            pair(&branch.grad, f);
+                        }
+                    }
                 }
             }
             Form::Term { .. } | Form::Outline { .. } => {}

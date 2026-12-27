@@ -11,7 +11,7 @@ use crate::error::Error;
 use crate::eval::{self, Env};
 use crate::fast;
 use crate::frame::{self, DEFAULT_STROKE_WIDTH};
-use crate::ir::{Arc, Expr, Form, Part, Shape, Viewport};
+use crate::ir::{Arc, Branch, Expr, Form, Part, Shape, Viewport};
 use crate::style::{Cap, MarkStyle, SELF_SCALE, SELF_T, SELF_Z};
 use crate::trace::Polyline;
 
@@ -750,6 +750,39 @@ fn is_constant(e: &Expr) -> bool {
     constant
 }
 
+/// An implicit curve's lines: its field's, or each of its branches' one after another, since
+/// each of those crosses zero where the curve's own field may only touch it. `programs` are
+/// the traced fields as they were last resolved, and are left as they're resolved now, so a
+/// collection's next curve, or the next frame, only gives them new values.
+fn field_lines(
+    (vars, field, grad, branches): (&[String; 2], &Expr, &[Expr; 2], &[Branch]),
+    env: &Env,
+    view: &Viewport,
+    [width, height]: [u32; 2],
+    reach: f64,
+    programs: &mut Vec<Option<fast::Program>>,
+) -> Result<Vec<Polyline>, Error> {
+    let cols = (width as f64 / CELL_PX).ceil() as u32;
+    let rows = (height as f64 / CELL_PX).ceil() as u32;
+    // A stroke ends square across its line, so its end can come back as far as its half
+    // width toward the frame, and a pixel more for its edge. Thin strokes need only the
+    // one cell, as before.
+    let margin = ((reach.max(0.0) + 1.0) / CELL_PX).ceil().max(1.0) as u32;
+    let own = [(field, grad)];
+    let traced: Vec<(&Expr, &[Expr; 2])> = match branches {
+        [] => own.to_vec(),
+        branches => branches.iter().map(|b| (&b.field, &b.grad)).collect(),
+    };
+    programs.resize_with(traced.len(), || None);
+    let mut lines = Vec::new();
+    for ((field, grad), program) in traced.into_iter().zip(programs) {
+        lines.extend(crate::trace::trace_with(
+            program, vars, field, grad, env, view, cols, rows, margin,
+        )?);
+    }
+    Ok(lines)
+}
+
 /// The lines a mark's stroke follows, in world coordinates. A traced curve runs `reach` device
 /// pixels past the frame, so a stroke that wide doesn't show where it ends.
 pub fn lines(
@@ -796,39 +829,17 @@ pub fn lines_kept(
             branches,
             ..
         } => {
-            let cols = (width as f64 / CELL_PX).ceil() as u32;
-            let rows = (height as f64 / CELL_PX).ceil() as u32;
-            // A stroke ends square across its line, so its end can come back as far as its half
-            // width toward the frame, and a pixel more for its edge. Thin strokes need only the
-            // one cell, as before.
-            let margin = ((reach.max(0.0) + 1.0) / CELL_PX).ceil().max(1.0) as u32;
-            // A curve with branches is each of theirs, one after another: each crosses zero
-            // where the curve's own field may only touch it.
-            let own = [(field, grad)];
-            let traced: Vec<(&Expr, &[Expr; 2])> = match branches.as_slice() {
-                [] => own.to_vec(),
-                branches => branches.iter().map(|b| (&b.field, &b.grad)).collect(),
+            let mut programs = match kept {
+                Some((kept, mark)) => kept.take_fields(mark, branches.len().max(1)),
+                None => Vec::new(),
             };
-            let mut lines = Vec::new();
-            for (branch, (field, grad)) in traced.into_iter().enumerate() {
-                let mut program = kept.and_then(|(kept, mark)| kept.take_field(mark, branch));
-                let found = crate::trace::trace_with(
-                    &mut program,
-                    vars,
-                    field,
-                    grad,
-                    env,
-                    view,
-                    cols,
-                    rows,
-                    margin,
-                );
-                if let (Some((kept, mark)), Some(program)) = (kept, program) {
-                    kept.keep_field(mark, branch, program);
-                }
-                lines.extend(found?);
+            let size = [width, height];
+            let curve = (vars, field, grad, branches.as_slice());
+            let lines = field_lines(curve, env, view, size, reach, &mut programs);
+            if let Some((kept, mark)) = kept {
+                kept.keep_fields(mark, programs);
             }
-            Ok(lines)
+            lines
         }
         Form::Parametric(arc) => {
             let mut program = ArcProgram::new(arc, env, std::iter::empty());
@@ -1303,6 +1314,91 @@ pub fn build(
                 let run = family.flatten().map(|family| family.program);
                 figure.kept.keep_points(i, [point, run.or(family_before)]);
             }
+            layers.push(segments);
+            inks.push(layer_inks);
+            continue;
+        }
+        if let Form::Many {
+            vars,
+            lets,
+            shape:
+                shape @ Shape::Fields {
+                    vars: plane,
+                    field,
+                    grad,
+                    branches,
+                },
+        } = &mark.form
+        {
+            let mut local = env.clone();
+            local.set(SELF_SCALE, width as f64 / (view.x[1] - view.x[0]) / dpr);
+            // Every curve is traced as far past the frame as the widest of them needs.
+            let mut reach: f64 = 0.0;
+            for_each(vars, &mut local, &mut 0, &mut |env| {
+                if instance(lets, shape, env)?.is_some() {
+                    reach = reach.max(half_width(style, env, dpr)?);
+                }
+                Ok(())
+            })?;
+            // All of them are the same while nothing they read changes, as one curve's trace
+            // is. Each curve's lines end with an empty one, so the curves can be told apart.
+            let (w, h) = (f64::from(width), f64::from(height));
+            let frame = [view.x[0], view.x[1], view.y[0], view.y[1], w, h, reach, 2.0];
+            let exprs = [field, &grad[0], &grad[1]].into_iter();
+            let exprs = exprs.chain(
+                branches
+                    .iter()
+                    .flat_map(|b| [&b.field, &b.grad[0], &b.grad[1]]),
+            );
+            let exprs = exprs.chain(lets.iter().map(|(_, e)| e));
+            let exprs = exprs.chain(vars.iter().flat_map(|(_, range)| range));
+            let key = figure.kept.key(i, exprs, env, &frame);
+            let traced = figure.kept.trace(i, key, || {
+                // The field is resolved once, and each curve gives it its own values.
+                let mut programs = figure.kept.take_fields(i, branches.len().max(1));
+                let mut found = Vec::new();
+                let mut local = local.clone();
+                let curve = (plane, field, grad, branches.as_slice());
+                for_each(vars, &mut local, &mut 0, &mut |env| {
+                    if instance(lets, shape, env)?.is_some() {
+                        let size = [width, height];
+                        found.extend(field_lines(curve, env, view, size, reach, &mut programs)?);
+                    }
+                    found.push(Polyline {
+                        points: Vec::new(),
+                        closed: false,
+                        params: Vec::new(),
+                    });
+                    Ok(())
+                })?;
+                figure.kept.keep_fields(i, programs);
+                Ok(found)
+            })?;
+            let mut curves = traced.split(|line| line.points.is_empty());
+            for_each(vars, &mut local, &mut 0, &mut |env| {
+                let lines = curves.next().unwrap_or_default();
+                // Its `with` names, for what its style reads.
+                if lines.is_empty() || instance(lets, shape, env)?.is_none() {
+                    return Ok(());
+                }
+                let before = segments.len();
+                for line in lines {
+                    push_line(line, style, env, dpr, size, &to_device, None, &mut segments)?;
+                }
+                if inked {
+                    ink(
+                        lets,
+                        shape,
+                        style,
+                        env,
+                        before,
+                        &segments,
+                        &mut layer_inks,
+                        &mut colors,
+                    )?;
+                }
+                Ok(())
+            })?;
             layers.push(segments);
             inks.push(layer_inks);
             continue;
@@ -1885,7 +1981,7 @@ impl Instance {
             Shape::Dots(_) => Instance::Dot([n[0], n[1]]),
             Shape::Circles { .. } => Instance::Circle([n[0], n[1]], n[2]),
             Shape::Cycles { .. } => Instance::Cycle([n[0], n[1], n[2], n[3]]),
-            Shape::Curves(_) => Instance::Curve,
+            Shape::Curves(_) | Shape::Fields { .. } => Instance::Curve,
         }
     }
 }
@@ -1895,7 +1991,7 @@ pub(crate) fn shape_exprs(shape: &Shape) -> Vec<&Expr> {
         Shape::Dots(at) => at.iter().collect(),
         Shape::Circles { center, r } => vec![&center[0], &center[1], r],
         Shape::Cycles { a, b, c } => vec![a, &b[0], &b[1], c],
-        Shape::Curves(_) => Vec::new(),
+        Shape::Curves(_) | Shape::Fields { .. } => Vec::new(),
     }
 }
 
@@ -2825,6 +2921,99 @@ mod tests {
             viewport { x: 0..10, y: 0..10 } style figure { width: 100px }
             param n = 3 in 0..9
             dots d = (i, 5) for i in 1..n";
+
+        /// Each curve of an implicit collection is traced with its own values, and styled by
+        /// them: here three circles, each as wide as its radius says and in its own color.
+        #[test]
+        fn implicit_curves_are_traced_one_for_each_instance() {
+            let doc = "
+                viewport { x: -4..4, y: -4..4 }
+                param k = 1 in 0..2
+                param other = 0 in 0..1
+                curves rings = implicit (x, y): x² + y² = (k·r)² for r in 1..3";
+            let sheet = "style rings { stroke: hue(r / 3); width: r·1px }";
+            let figure = build(doc, &[sheet]).unwrap();
+            let at = |k: f64, other: f64| {
+                let inputs = Inputs {
+                    time: 0.0,
+                    params: vec![("k".to_string(), k), ("other".to_string(), other)],
+                };
+                prepare(&figure, &inputs, 400, 400, 1.0).unwrap()
+            };
+            let whole = at(1.0, 0.0);
+            let radii = |strokes: &[f32]| {
+                let mut found = std::collections::BTreeMap::new();
+                for s in strokes.chunks(FLOATS_PER_SEGMENT) {
+                    // A segment's half width is its curve's `r`, halved, and it's on that circle.
+                    let r = f64::from(s[4]) * 2.0;
+                    for end in [[s[0], s[1]], [s[2], s[3]]] {
+                        let x = -4.0 + f64::from(end[0]) / 50.0;
+                        let y = 4.0 - f64::from(end[1]) / 50.0;
+                        let off = x.hypot(y) / r;
+                        let (least, most) = found.entry(r as u32).or_insert((off, off));
+                        (*least, *most) = (least.min(off), most.max(off));
+                    }
+                }
+                found
+            };
+            let found = radii(&whole.strokes[0]);
+            assert_eq!(found.keys().copied().collect::<Vec<_>>(), [1, 2, 3]);
+            for (r, (least, most)) in &found {
+                assert!(
+                    (least - 1.0).abs() < 1e-3 && (most - 1.0).abs() < 1e-3,
+                    "{r}"
+                );
+            }
+            // A color for each, in the order they're drawn, and every segment names its own.
+            assert_eq!(whole.colors.len(), 3 * 4);
+            let (strokes, inks) = (&whole.strokes[0], &whole.inks[0]);
+            assert_eq!(inks.len(), strokes.len() / FLOATS_PER_SEGMENT);
+            for (s, ink) in strokes.chunks(FLOATS_PER_SEGMENT).zip(inks) {
+                assert_eq!(f64::from(s[4]) * 2.0, f64::from(*ink), "the ink of a width");
+            }
+            // What they read moves them, and what they don't read leaves them as they were.
+            let half = radii(&at(0.5, 0.0).strokes[0]);
+            for (least, most) in half.values() {
+                assert!((least - 0.5).abs() < 1e-3 && (most - 0.5).abs() < 1e-3);
+            }
+            assert_eq!(at(1.0, 1.0).strokes[0], whole.strokes[0]);
+            assert_eq!(at(1.0, 0.0).strokes[0], whole.strokes[0]);
+        }
+
+        /// A `±` in an equation is its two curves, which is how a hyperbola's two branches are
+        /// one statement, and where they meet both are the line between.
+        #[test]
+        fn an_equation_with_both_signs_is_two_curves() {
+            let doc = "
+                viewport { x: -5..5, y: -5..5 }
+                param k = 1 in -2..2
+                let B = (-1.5, 2)
+                let C = (-1.5, -2)
+                curves h = implicit (x, y): dist((x, y), B) - dist((x, y), C) = ±k";
+            let sheet = "style h { stroke: black; width: 2px + self.sign·1px }";
+            let figure = build(doc, &[sheet]).unwrap();
+            for k in [1.0, 0.004, 0.0] {
+                let inputs = Inputs {
+                    time: 0.0,
+                    params: vec![("k".to_string(), k)],
+                };
+                let strokes = prepare(&figure, &inputs, 400, 400, 1.0).unwrap().strokes;
+                let mut seen = [false; 2];
+                for s in strokes[0].chunks(FLOATS_PER_SEGMENT) {
+                    // The + curve is 3 pixels wide and the - curve 1.
+                    let sign = if s[4] == 1.5 { 1.0 } else { -1.0 };
+                    seen[usize::from(sign < 0.0)] = true;
+                    let x = -5.0 + f64::from(s[0]) / 40.0;
+                    let y = 5.0 - f64::from(s[1]) / 40.0;
+                    let apart = (x + 1.5).hypot(y - 2.0) - (x + 1.5).hypot(y + 2.0);
+                    assert!(
+                        (apart - sign * k).abs() < 1e-3,
+                        "{k}: {apart} at ({x}, {y})"
+                    );
+                }
+                assert_eq!(seen, [true, true], "{k}");
+            }
+        }
 
         /// Exactly at the pole, and either side of it, nothing is drawn through infinity.
         #[test]

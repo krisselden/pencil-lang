@@ -1574,16 +1574,22 @@ pub struct Kept {
 const ENVS_KEPT: usize = 4;
 
 impl Kept {
-    /// A mark's resolved field, taken out to be used: the one it's traced as, or that one of
-    /// its branches.
-    pub(crate) fn take_field(&self, mark: usize, branch: usize) -> Option<fast::Program> {
+    /// A mark's resolved fields, taken out to be used: the one it's traced as, or each of its
+    /// branches.
+    pub(crate) fn take_fields(&self, mark: usize, count: usize) -> Vec<Option<fast::Program>> {
         let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
-        fields.remove(&(mark, branch))
+        (0..count)
+            .map(|branch| fields.remove(&(mark, branch)))
+            .collect()
     }
 
-    pub(crate) fn keep_field(&self, mark: usize, branch: usize, program: fast::Program) {
+    pub(crate) fn keep_fields(&self, mark: usize, programs: Vec<Option<fast::Program>>) {
         let mut fields = self.fields.lock().unwrap_or_else(|e| e.into_inner());
-        fields.insert((mark, branch), program);
+        for (branch, program) in programs.into_iter().enumerate() {
+            if let Some(program) = program {
+                fields.insert((mark, branch), program);
+            }
+        }
     }
 
     /// A collection's resolved points, taken out to be used.

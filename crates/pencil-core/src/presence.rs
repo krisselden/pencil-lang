@@ -87,6 +87,19 @@ fn form_exprs(form: &Form) -> Vec<&Expr> {
                     out.extend(b);
                     out.push(c);
                 }
+                Shape::Fields {
+                    field,
+                    grad,
+                    branches,
+                    ..
+                } => {
+                    out.push(field);
+                    out.extend(grad);
+                    for branch in branches {
+                        out.push(&branch.field);
+                        out.extend(&branch.grad);
+                    }
+                }
             }
         }
         // Where it sits is the expression's business, per state.

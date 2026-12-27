@@ -200,8 +200,11 @@ pub enum Item {
         name: String,
         kind: ManyKind,
         value: Expr,
-        /// A curve's own parameter and its range, for `curves`.
+        /// A curve's own parameter and its range, for `curves` of parametric curves.
         param: Option<(String, [Expr; 2])>,
+        /// For `curves` of implicit curves, the coordinates and the equation's right side.
+        /// `value` is its left.
+        equals: Option<([String; 2], Expr)>,
         vars: Vec<(String, Over)>,
         lets: Vec<(String, Expr)>,
         line: usize,
@@ -1810,9 +1813,24 @@ impl Parser {
         let name = self.ident("a collection's name")?;
         self.expect("=")?;
         // A curve has its own parameter, which runs smoothly, before what counts the curves.
+        // An implicit curve is an equation in the plane's coordinates, and has none.
         let mut param = None;
-        let value = if kind == ManyKind::Curves {
-            self.keyword("parametric")?;
+        let mut equals = None;
+        let value = if kind == ManyKind::Curves && self.at_word("implicit") {
+            self.bump();
+            let coordinates = self.coordinates()?;
+            let lhs = self.expr()?;
+            self.expect("=")?;
+            equals = Some((coordinates, self.expr()?));
+            lhs
+        } else if kind == ManyKind::Curves {
+            if !self.at_word("parametric") {
+                return Err(self.error(format!(
+                    "`curves` draws `parametric` or `implicit` curves, and this is {}",
+                    self.peek()
+                )));
+            }
+            self.bump();
             self.expect("(")?;
             let var = self.ident("a parameter")?;
             self.expect(")")?;
@@ -1901,6 +1919,7 @@ impl Parser {
             kind,
             value,
             param,
+            equals,
             vars,
             lets,
             line,

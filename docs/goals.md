@@ -476,6 +476,10 @@ Built, and wrong or short in a known way. None has blocked a figure.
 - **A curve that touches zero without crossing it** isn't traced, since tracing looks for a change of sign, and nothing says
   so. One written as two sizes, `u² = v²` or `abs(u) = abs(v)`, is traced as its branches since 2026-12-26 (#68;
   `language.md`, Curve forms), and one that isn't, as `x² - 2·x·y + y² = 0`, still draws nothing.
+- **A collection of implicit curves** (`curves … = implicit …`, 2026-12-26, #69) traces each of its curves on a grid of its
+  own. Nine hyperbolas `dist(p, B) - dist(p, C) = k·c / 3` at 1200 pixels are 6.0 ms a frame while `k` moves, as nine
+  `curve` statements are, and 0.08 ms while nothing they read changes. Curves that differ only in a level, `F(x, y) = c`,
+  could share one grid's corners (#70), which no figure has needed.
 - **A traced curve's dashes and taper** measure along the line as traced, so they depend on how far past the frame it runs.
 - **Tracing** uses a fixed 6-pixel cell, so it misses fine detail and is the least accurate path at small sizes. It still evaluates
   through `eval`, about 6 ms a frame for one curve in WASM, since `fast.rs` only serves curves and collections.
