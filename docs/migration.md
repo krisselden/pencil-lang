@@ -238,7 +238,7 @@ The home page's hero canvas and the header's logo are listed apart, at the end. 
 | `SkewSliders` | doyle-spiral-touch | primary | Same: `027-skew-sliders` | Nothing | Done |
 | `BoundsConstruction` | doyle-spiral-touch | primary | Same: `004-bounds` | Nothing | Done |
 | `NewtonLine` | doyle-spiral-solve | aside | Same: `030-newton-line` | Nothing | Done |
-| `NewtonDoyle` | doyle-spiral-solve | primary | Related: `lab/zoom` (not Pencil) | Newton's steps, 3D, moves between views, panel sizes | Design |
+| `NewtonDoyle` | doyle-spiral-solve | primary | Same: `032-newton-doyle` | Nothing | Done |
 | `DigitsChart` | doyle-spiral-solve | supporting | Same: `029-digits-chart` | Nothing | Done |
 | Hero canvas (`hero.glsl`) | home page | — | None | Field coloring, pointer as input, a page overlay | Design |
 | Logo (`FlowerMark`) | every page | — | None | Output as SVG | Design |
@@ -391,7 +391,7 @@ A 3D form (points with three coordinates and a camera in the viewport) replaces 
 looking down z, with a viewport's `yaw`, and since 2026-12-04 a `pitch`, `up: z` as `wire3d.ts` has it, and `handle view`, the
 view's own handle, which a drag anywhere in the panel or the keys on it turn. `LevelCurve` is `024-level-curve`. A handle
 now sets two params, and the view's is on no mark, so the first item of the list above is built, and the third follows
-from it. `NewtonDoyle` still needs the polygon cut off at a box.
+from it. `NewtonDoyle` is `032-newton-doyle`, and didn't need the polygon cut off at a box: its floor is laid out from the view.
 
 ## Keyboard, hover and linked panels
 
@@ -1086,7 +1086,7 @@ is ported once this exists and nothing else does.
 | A color per instance in `curves` and `dots` | 1: `ArmColors` (and `RollTube`, `CameraLog` more simply) | 1 | Style: **built 2026-11-24**, a collection's `stroke` and a `dots` fill read its variables |
 | Separate beats per panel | 1: `LimaconConstruction` | 1 | Design, or linked elements |
 | A clock that doesn't loop, and axes whose ticks vary | 1: `ZoomLoop` | 0 | Language: **built 2026-12-02**, `duration ∞` and the element's `start-time`. Ticks are written out |
-| Moving between two views along a path | 1: `NewtonDoyle` | 0 | Not built, chosen in `lab/zoom` |
+| Moving between two views along a path | 1: `NewtonDoyle` | 0 | Sheet: **built 2026-12-18**, a panel's `transition`. `NewtonDoyle` is done with it |
 | Buttons that run a step and write params | 1: `SkewSliders` | 0 | Design: actions |
 | SVG output | 1: the logo | 0 | Host |
 | Stroke color along a line | 1: `circumcircle.glsl`'s hue drift, which is decoration | 0 | Style |

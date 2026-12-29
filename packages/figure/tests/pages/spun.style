@@ -1,0 +1,2 @@
+// A step moves the view there over two seconds, and a turn is shown at once.
+style panel { transition: 2; transition_out: 0.8 }

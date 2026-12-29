@@ -8584,17 +8584,27 @@ fn doyle_step(k: f64) -> pencil_core::frame::Inputs {
     }
 }
 
+/// A frame's values in a view this size, with the view that's shown among what they read: which
+/// step is drawn depends on it.
+fn doyle_env(
+    figure: &pencil_core::Figure,
+    inputs: &pencil_core::frame::Inputs,
+    [w, h]: [u32; 2],
+) -> pencil_core::eval::Env {
+    let seen = pencil_core::frame::seen(figure, inputs, w, h).unwrap();
+    pencil_core::eval::frame_env(figure, &seen).unwrap()
+}
+
 /// The figure's points are Newton's for the site's system, each step solved by Cramer's rule
 /// from gradients taken another way, and they land on a point where both equations hold.
 #[test]
 fn newton_doyle_steps_are_newtons_and_land_on_the_spiral() {
-    use pencil_core::eval::frame_env;
     let composition = newton_doyle();
     let plane = panel(&composition, "plane");
     let mut v = [0.0, 1.0];
     let mut misses = Vec::new();
     for k in 0..5 {
-        let env = frame_env(plane, &doyle_step(k as f64)).unwrap();
+        let env = doyle_env(plane, &doyle_step(k as f64), [1600, 840]);
         let [from, to] = doyle_ends(&env);
         assert!(near(from, v, 1e-12), "step {k} leaves {from:?}, not {v:?}");
         let [f, g] = doyle_f(from);
@@ -8621,7 +8631,7 @@ fn newton_doyle_steps_are_newtons_and_land_on_the_spiral() {
     let [f, g] = doyle_f(v);
     assert!(f.hypot(g) < 1e-14, "{f} {g}");
     // The answer the views are sized around is that point.
-    let env = frame_env(plane, &doyle_step(4.0)).unwrap();
+    let env = doyle_env(plane, &doyle_step(4.0), [1600, 840]);
     let root = [env.get("mu").unwrap(), env.get("nu").unwrap()];
     assert!(near(root, v, 1e-13), "{root:?} {v:?}");
 }
@@ -8715,7 +8725,6 @@ fn newton_doyle_keeps_nothing_a_frame_can_see() {
 
 #[test]
 fn newton_doyle_draws_each_step_in_place() {
-    use pencil_core::eval::frame_env;
     use pencil_core::frame::{Inputs, device, dot_slot, prepare, view_for};
     use pencil_core::stroke::FLOATS_PER_SEGMENT;
     let composition = newton_doyle();
@@ -8747,7 +8756,7 @@ fn newton_doyle_draws_each_step_in_place() {
         // The plane.
         let plane = panel(&composition, "plane");
         let at = doyle_step(k as f64);
-        let env = frame_env(plane, &at).unwrap();
+        let env = doyle_env(plane, &at, [1600, 840]);
         let [from, to] = doyle_ends(&env);
         let root = [env.get("mu").unwrap(), env.get("nu").unwrap()];
         let (w, h) = (1600, 840);
@@ -8827,7 +8836,7 @@ fn newton_doyle_draws_each_step_in_place() {
                     ("tilt".to_string(), tilt),
                 ],
             };
-            let env = frame_env(surface, &turned).unwrap();
+            let env = doyle_env(surface, &turned, [800, 660]);
             let lift = env.get(["lift_F", "lift_G"][which]).unwrap();
             // The scale of heights: the surface climbs 0.6 for each 1 across at the answer.
             let steep = doyle_grads(root)[which];
@@ -8888,6 +8897,95 @@ fn newton_doyle_draws_each_step_in_place() {
             assert!(miss < 0.05, "{case} {name}: {miss}");
         }
     }
+}
+
+/// The step that's drawn is the slider's with the views at rest, and on a view's way out to an
+/// earlier step it's the first one, from that step on, that's in sight. Through it all the two
+/// equations are named at places on their curves, in the frame.
+#[test]
+fn newton_doyle_holds_a_step_in_sight() {
+    use pencil_core::frame::{showing, view_for, window};
+    use pencil_core::zoom::Window;
+    let composition = newton_doyle();
+    for (name, w, h) in [
+        ("plane", 1600, 840),
+        ("plane", 686, 540),
+        ("height_F", 800, 660),
+        ("height_G", 686, 540),
+    ] {
+        let figure = panel(&composition, name);
+        let rest: Vec<Window> = (0..5)
+            .map(|k| window(&view_for(figure, &doyle_step(k as f64), w, h).unwrap()))
+            .collect();
+        for (k, shown) in rest.iter().enumerate() {
+            let env = doyle_env(
+                figure,
+                &showing(&doyle_step(k as f64), Some(*shown)),
+                [w, h],
+            );
+            assert_eq!(env.get("n"), Some(k as f64), "{name}, at rest at step {k}");
+        }
+        // Out from the last step to each earlier one, the way straight between the two views.
+        for k in 0..4 {
+            let mut last = 4.0;
+            for i in 0..=400 {
+                let part = i as f64 / 400.0;
+                let wide = rest[4][2] * (rest[k][2] / rest[4][2]).powf(part);
+                let along = (wide - rest[4][2]) / (rest[k][2] - rest[4][2]);
+                let shown = [
+                    rest[4][0] + along * (rest[k][0] - rest[4][0]),
+                    rest[4][1] + along * (rest[k][1] - rest[4][1]),
+                    wide,
+                ];
+                let env = doyle_env(figure, &showing(&doyle_step(k as f64), Some(shown)), [w, h]);
+                let case = format!("{name}, {part} of the way from step 4 to {k}");
+                let n = env.get("n").unwrap();
+                assert!(n >= k as f64 && n <= last, "{case}: {n} after {last}");
+                last = n;
+                let mid = [env.get("mid.x").unwrap(), env.get("mid.y").unwrap()];
+                for end in doyle_ends(&env) {
+                    let off = (end[0] - mid[0]).abs().max((end[1] - mid[1]).abs());
+                    assert!(off < 0.3 * wide, "{case}: {end:?} is off the floor");
+                }
+                if name != "plane" {
+                    continue;
+                }
+                for (id, which) in [("on_zero_F", 0), ("on_zero_G", 1)] {
+                    let at = [
+                        env.get(&format!("{id}.x")).unwrap(),
+                        env.get(&format!("{id}.y")).unwrap(),
+                    ];
+                    let grad = doyle_grads(at)[which];
+                    let away = doyle_f(at)[which].abs() / grad[0].hypot(grad[1]);
+                    assert!(away < 1e-3 * wide, "{case}: {id} is {away} off, of {wide}");
+                    let tall = wide * h as f64 / w as f64;
+                    assert!(
+                        (at[0] - shown[0]).abs() < 0.45 * wide
+                            && (at[1] - shown[1]).abs() < 0.45 * tall,
+                        "{case}: {id} is out of the frame, at {at:?}"
+                    );
+                }
+            }
+            assert_eq!(last, k as f64, "{name}, arrived at step {k}");
+        }
+    }
+}
+
+/// Played, the figure stops at each step in turn, for a video.
+#[test]
+fn newton_doyle_plays_through_its_steps() {
+    use pencil_core::eval::frame_env;
+    use pencil_core::frame::Inputs;
+    let composition = newton_doyle();
+    let plane = panel(&composition, "plane");
+    let at = |time: f64| {
+        frame_env(plane, &Inputs::at(time))
+            .unwrap()
+            .get("k")
+            .unwrap()
+    };
+    let seen: Vec<f64> = [0.0, 1.4, 4.0, 6.8, 10.2, 14.8, 16.0].map(at).to_vec();
+    assert_eq!(seen, [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 0.0]);
 }
 
 /// A trace works its field out only where a block of its grid might hold a zero, which it tells
