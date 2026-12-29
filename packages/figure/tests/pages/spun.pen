@@ -1,0 +1,24 @@
+// A square on the floor, far from the origin, which the view fits and a reader turns. A step makes
+// it a tenth the size, somewhere else. Its middle and one of its corners have handles, which say
+// where the view is: each is wherever its point is drawn.
+doc spun
+param k "step" = 0 in 0..1 step 1
+param turn = -0.5 in -π..π
+param tilt = 0.9 in 0.1..1.45
+param a = 0 in -1..1
+param b = 0 in -1..1
+let c = (5 + 3·k, 2)
+let r = 10^(-k)
+fn floor_at(d) = (c.x + r·d.x, c.y + r·d.y, 0)
+let one = floor_at((-1, -1))
+let two = floor_at((1, -1))
+let three = floor_at((1, 1))
+let four = floor_at((-1, 1))
+viewport { fit: one two three four, pad: 0.3, up: z, yaw: turn, pitch: tilt }
+handle view sets turn = mod(pointer.yaw + π, 2·π) - π, tilt = pointer.pitch
+region square = one, two, three, four
+let middle = floor_at((0, 0))
+let corner = floor_at((1, 1))
+dot middle, corner
+handle middle sets a = pointer.x
+handle corner sets b = pointer.x

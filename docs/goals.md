@@ -127,6 +127,20 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
    - **Started 2026-12-18: `NewtonDoyle` as `corpus/032-newton-doyle`** (issue #7): the plane of (μ, ν) over two
      surfaces, the heights F and G, each with its tangent plane at the step's point. The system and Newton's steps are
      `028-doyle-flower`'s. What's left is in the issue.
+     - **Finished 2026-12-29,** all but placing it in its post, which needs a release of the package and the blog on it.
+       - **There's a step to look at all the way out.** Going from step 4 back to step 0, step 0 is out of sight until
+         the view is nearly there. The document draws the first step, from the one asked for on, that fits well inside
+         the floor, `v_n` with `n` worked out from `view.center` and `view.width`, so it's a function of the view
+         and the slider alone, as `lab/zoom` chose. The views fit the step that was asked for, since a view can't be
+         worked out from itself. It's the site's `heldSubject` without its 160 ms fade: a step takes over at once.
+       - **What's what is said in the figure:** `F = 0` and `G = 0` on their curves, at a place found by Newton's
+         method from the view, so they're in sight at every zoom; μ and ν by arrows along the floor, which turn with
+         it; and the fainter shade in each surface's title.
+       - **It plays,** a beat for each move and a pause to look, so a video goes through the steps. A page that wants
+         a reader to step it holds it `paused`, as this site's does.
+       - **`narrow.style`** is one column for a phone.
+       - **What it costs:** natively at 1624×1980 and 2×, a frame while the views move is about 7 ms where it was
+         5.6, and a turning one is what it was.
      - **Speed, 2026-12-20:** a frame took about 1060 ms, natively and in WASM alike, at 1624×1620 and 2×, so a move
        of the views was a frame a second. It's 31 to 45 ms natively now, by step, and 35 to 55 ms on the page. Nothing
        drawn changed: 120 renders across the corpus are the same to the byte as before. What it was, most first:

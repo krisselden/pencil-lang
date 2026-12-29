@@ -28,6 +28,13 @@ style to { fill: ink; radius: 4.5px }
 // A step's two names stay exactly where they're put, to the right of the step: a name that
 // settles lags its point while the view closes in, and arrives after it.
 style name_from, name_to { place: fixed }
+style .equations, .axis_names { place: fixed }
+// The equations are clear of their curves, which are straight lines past them once zoomed in.
+style .equations { distance: 1.6em }
+style name_F { fill: accent }
+style name_G { fill: green }
+style .axis_names { fill: muted; distance: 0px }
+style .axes { stroke: muted; width: 1.5px; head: 8px }
 
 style .floors { stroke: muted; width: 1px }
 style .planes { width: 1.5px; fill_opacity: 0.16; opacity: 0.5 }

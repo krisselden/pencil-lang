@@ -623,10 +623,12 @@ export const DEMOS: Demo[] = [
       {
         pen: 'corpus/032-newton-doyle/newton-doyle.pen',
         sheets: [THEME, 'corpus/032-newton-doyle/plain.style'],
+        narrow: ['corpus/032-newton-doyle/narrow.style'],
         dark: [DARK],
         playground: 'newton-doyle',
       },
     ],
+    paused: true,
   },
   {
     id: 'explainer',
