@@ -8653,7 +8653,7 @@ fn newton_doyle_keeps_nothing_a_frame_can_see() {
     };
     // A step, the views on their way to the next step's, the next step turned, back again, and
     // the first once more.
-    let moments: [(Inputs, [Option<pencil_core::zoom::Window>; 3]); 7] = [
+    let mut moments: Vec<(Inputs, [Option<pencil_core::zoom::Window>; 3])> = vec![
         (at(&[("k", 0.0)]), [None; 3]),
         (
             at(&[("k", 1.0)]),
@@ -8668,6 +8668,18 @@ fn newton_doyle_keeps_nothing_a_frame_can_see() {
         (at(&[("k", 1.0)]), [None; 3]),
         (at(&[("k", 0.0)]), [None; 3]),
     ];
+    // And playing: in a move, just after its beat, in the pauses, on the way back out and round
+    // to the start, and stepped or turned by a reader while it plays.
+    for time in [
+        1.6, 1.62, 2.4, 2.9, 4.2, 7.0, 7.1, 12.0, 13.2, 14.9, 15.2, 0.1,
+    ] {
+        moments.push((Inputs::at(time), [None; 3]));
+        if time > 7.0 {
+            let mut inputs = at(&[("k", 2.0), ("turn", 0.4)]);
+            inputs.time = time;
+            moments.push((inputs, [None; 3]));
+        }
+    }
     for (i, (inputs, shown)) in moments.iter().enumerate() {
         let draw = |composition: &pencil_core::Composition| {
             composition

@@ -684,7 +684,12 @@ fn moved(
             time: time.max(0.0),
             params: inputs.params.clone(),
         };
-        Ok(window(&own_view(figure, &at, aspect)?))
+        // The same for as long as nothing but the time moves, and a beat has two of these.
+        let mut key = eval::env_key(figure, &unheld(figure, &at, false));
+        key.push(aspect.to_bits());
+        figure
+            .kept
+            .asked(key, || Ok(window(&own_view(figure, &at, aspect)?)))
     };
     let mut flight: Option<Flight> = None;
     for &edge in &edges[first..] {
@@ -1555,6 +1560,10 @@ pub struct Kept {
     /// than once, a host asks again for its labels and its views, and while a view moves nothing
     /// they read changes. The last few, since a view that's held asks without its handle too.
     envs: Mutex<Vec<(Vec<u64>, Env)>>,
+    /// The windows a view asks for on each side of the beats behind a moment, for `moved`. Every
+    /// frame of a figure that plays asks for the same ones, some for each beat that a move could
+    /// have carried on from.
+    asked: Mutex<Vec<(Vec<u64>, crate::zoom::Window)>>,
     /// For each collection of curves, the first points sampled on each of its curves, under all
     /// they depend on. A collection can be thousands of curves, as a grid at every scale is, and
     /// which of them a view shows is found from these points, so they're most of its cost.
@@ -1572,6 +1581,9 @@ pub struct Kept {
 
 /// How many inputs' values are kept.
 const ENVS_KEPT: usize = 4;
+
+/// How many beats' sides have their windows kept: both sides of 32 beats' starts and ends.
+const ASKED_KEPT: usize = 64;
 
 impl Kept {
     /// A mark's resolved fields, taken out to be used: the one it's traced as, or each of its
@@ -1689,14 +1701,32 @@ impl Kept {
         firsts.insert(mark, (key, kept));
     }
 
+    /// The window kept under `key`, or `work`'s, which is then kept.
+    fn asked(
+        &self,
+        key: Vec<u64>,
+        work: impl FnOnce() -> Result<crate::zoom::Window, Error>,
+    ) -> Result<crate::zoom::Window, Error> {
+        let mut asked = self.asked.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, window)) = asked.iter().find(|(known, _)| *known == key) {
+            return Ok(*window);
+        }
+        let window = work()?;
+        if asked.len() == ASKED_KEPT {
+            asked.remove(0);
+        }
+        asked.push((key, window));
+        Ok(window)
+    }
+
     /// The values kept under `key`, or `work`'s, which are then kept. `work` is given the values
-    /// kept last for the same time and the same inputs with other values, if any were, and which
-    /// of the inputs differ, as their places in the key: most of a frame's values read none of
-    /// those, and are what they were.
+    /// kept last for the same inputs with other values or at another time, if any were, and what
+    /// differs: whether the time does, and which of the inputs, as their places in the key. Most
+    /// of a frame's values read none of those, and are what they were.
     pub(crate) fn env(
         &self,
         key: Vec<u64>,
-        work: impl FnOnce(Option<(&Env, Vec<u64>)>) -> Result<Env, Error>,
+        work: impl FnOnce(Option<(&Env, bool, Vec<u64>)>) -> Result<Env, Error>,
     ) -> Result<Env, Error> {
         let mut envs = self.envs.lock().unwrap_or_else(|e| e.into_inner());
         if let Some((_, env)) = envs.iter().find(|(known, _)| *known == key) {
@@ -1705,17 +1735,20 @@ impl Kept {
         // A key is the time, and then each input's binding and its value.
         let alike = |known: &[u64]| {
             known.len() == key.len()
-                && known[0] == key[0]
                 && known[1..]
                     .chunks(2)
                     .zip(key[1..].chunks(2))
                     .all(|(a, b)| a[0] == b[0])
         };
-        let near = envs.iter().rev().find(|(known, _)| alike(known));
+        let nearest = |same: bool| {
+            let alike = |known: &[u64]| alike(known) && (!same || known[0] == key[0]);
+            envs.iter().rev().find(|(known, _)| alike(known))
+        };
+        let near = nearest(true).or_else(|| nearest(false));
         let near = near.map(|(known, env)| {
             let pairs = known[1..].chunks(2).zip(key[1..].chunks(2));
             let moved = pairs.filter(|(a, b)| a[1] != b[1]).map(|(a, _)| a[0]);
-            (env, moved.collect())
+            (env, known[0] != key[0], moved.collect())
         });
         let env = work(near)?;
         if envs.len() == ENVS_KEPT {
@@ -4028,6 +4061,60 @@ mod tests {
         };
         let v = window(&view_for(&moving, &held, 200, 200).unwrap());
         assert!(near(v, stepped_window(1.0)), "{v:?}");
+    }
+
+    #[test]
+    fn a_figure_that_plays_works_out_only_what_time_moves() {
+        let read = |path: &str| {
+            let corpus = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/");
+            std::fs::read_to_string(format!("{corpus}{path}")).unwrap()
+        };
+        let figure = crate::compose(
+            &read("032-newton-doyle/newton-doyle.pen"),
+            &[&read("theme.style"), &read("032-newton-doyle/plain.style")],
+        )
+        .unwrap();
+        let bindings: usize = figure
+            .panels
+            .iter()
+            .map(|p| p.figure.scene.bindings.len())
+            .sum();
+        // What a page asks of a frame: each view, the frame, and where the handles are.
+        let frame = |time: f64, params: &[(&str, f64)]| {
+            let mut inputs = held(params);
+            inputs.time = time;
+            let (width, height) = (812, 810);
+            let before = eval::WORKED.get();
+            for (i, panel) in figure.panels.iter().enumerate() {
+                let [_, _, w, h] = figure.rect_px(i, width, height);
+                unturned(&panel.figure, &inputs, w, h).unwrap();
+                handle_places(&panel.figure, &inputs, w, h).unwrap();
+            }
+            let text = crate::terms::Estimate;
+            figure
+                .prepare(&inputs, width, height, 1.0, None, &text)
+                .unwrap();
+            eval::WORKED.get() - before
+        };
+        // In the pause after the fourth move, which is as near the ones before it as a move is
+        // long, so where the view is goes back through every beat to the first. Nothing moves,
+        // and most of a frame is what the last one was. It was 76 times over every binding.
+        for params in [&[][..], &[("k", 0.0)], &[("k", 0.0), ("turn", 0.3)]] {
+            frame(13.2, params);
+            for i in 1..6 {
+                let worked = frame(13.2 + i as f64 / 60.0, params);
+                assert!(
+                    worked < bindings / 2,
+                    "{params:?}, frame {i}: {worked} of {bindings} bindings"
+                );
+            }
+        }
+        // And a reader's turn of a figure that has played and is paused there.
+        frame(13.3, &[("turn", 0.0)]);
+        for i in 1..6 {
+            let worked = frame(13.3, &[("turn", 0.1 * i as f64)]);
+            assert!(worked < bindings, "turn {i}: {worked} of {bindings}");
+        }
     }
 
     #[test]
