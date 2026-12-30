@@ -136,8 +136,10 @@ GLSL shaders draw through one SVG system (`src/lib/plot.ts`), and nothing is mad
        - **What's what is said in the figure:** `F = 0` and `G = 0` on their curves, at a place found by Newton's
          method from the view, so they're in sight at every zoom; μ and ν by arrows along the floor, which turn with
          it; and the fainter shade in each surface's title.
-       - **It plays,** a beat for each move and a pause to look, so a video goes through the steps. A page that wants
-         a reader to step it holds it `paused`, as this site's does.
+       - **It played for a day,** a beat for each move and a pause to look, and Kris took that out on 2026-12-30: the
+         move is for a reader who jumps the step. Where a view is while a figure plays is worked out from the beats
+         behind it, and that took a frame to 500 ms (`docs/decisions.md`). A video of it needs its steps in time again,
+         as `031-newton-zoom` has them.
        - **`narrow.style`** is one column for a phone.
        - **What it costs:** natively at 1624×1980 and 2×, a frame while the views move is about 7 ms where it was
          5.6, and a turning one is what it was.

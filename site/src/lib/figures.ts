@@ -628,7 +628,6 @@ export const DEMOS: Demo[] = [
         playground: 'newton-doyle',
       },
     ],
-    paused: true,
   },
   {
     id: 'explainer',

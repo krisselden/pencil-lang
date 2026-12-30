@@ -464,22 +464,28 @@ pub fn param_range(param: &Param, env: &Env) -> Result<[f64; 2], Error> {
     Ok(range)
 }
 
-/// The values of a frame's bindings and signals. An input overrides a param.
-pub fn frame_env(figure: &Figure, inputs: &Inputs) -> Result<Env, Error> {
-    // All that the values read of the inputs: the time, and each binding an input sets.
+/// All that a frame's values read of its inputs, as a key: the time, and then each binding an
+/// input sets, as its place and its value.
+pub(crate) fn env_key(figure: &Figure, inputs: &Inputs) -> Vec<u64> {
     let mut key = vec![inputs.time.to_bits()];
     for (i, binding) in figure.scene.bindings.iter().enumerate() {
         if let Some((_, value)) = inputs.params.iter().find(|(id, _)| *id == binding.id) {
             key.extend([i as u64, value.to_bits()]);
         }
     }
-    figure.kept.env(key, |near| {
+    key
+}
+
+/// The values of a frame's bindings and signals. An input overrides a param.
+pub fn frame_env(figure: &Figure, inputs: &Inputs) -> Result<Env, Error> {
+    figure.kept.env(env_key(figure, inputs), |near| {
         let scene = &figure.scene;
-        let near = near.map(|(before, moved)| Near {
+        let near = near.map(|(before, later, moved)| Near {
             before,
             moved: moved
                 .iter()
                 .map(|i| &*scene.bindings[*i as usize].id)
+                .chain(later.then_some("time"))
                 .collect(),
             reads: figure.kept.reads(scene),
         });
@@ -487,13 +493,21 @@ pub fn frame_env(figure: &Figure, inputs: &Inputs) -> Result<Env, Error> {
     })
 }
 
-/// The values a scene had at the same time under other inputs, for `scene_env_near`.
+/// The values a scene had at another time or under other inputs, for `scene_env_near`.
 struct Near<'a> {
     before: &'a Env,
-    /// The bindings whose values aren't what they were: the inputs that differ, to start with.
+    /// The names whose values aren't what they were: the inputs that differ, to start with, and
+    /// `time` if it does.
     moved: Vec<&'a str>,
     /// The names each binding reads.
     reads: &'a [Vec<String>],
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many bindings' values were worked out and not taken from before, for the tests that
+    /// hold a frame to what has moved.
+    pub(crate) static WORKED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 pub fn scene_env(scene: &Scene, inputs: &Inputs, memo: Option<&Solved>) -> Result<Env, Error> {
@@ -529,6 +543,8 @@ fn scene_env_near<'a>(
             }
             continue;
         }
+        #[cfg(test)]
+        WORKED.set(WORKED.get() + 1);
         let value = match (input, &binding.expr) {
             (Some((_, value)), _) => Ok(*value),
             (None, Expr::App(head, args)) if head == "Solved" => {
