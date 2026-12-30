@@ -8519,6 +8519,36 @@ fn newton_doyle() -> pencil_core::Composition {
     pencil_core::compose(&square_read("032-newton-doyle/newton-doyle.pen"), &sheets).unwrap()
 }
 
+/// The figure with time taking it through its steps, as `031-newton-zoom` has it. Its steps are a
+/// reader's to take, and a figure can be both.
+fn newton_doyle_played() -> pencil_core::Composition {
+    let sheets = [
+        square_read("theme.style"),
+        square_read("032-newton-doyle/plain.style"),
+    ];
+    let sheets: Vec<&str> = sheets.iter().map(String::as_str).collect();
+    let document = square_read("032-newton-doyle/newton-doyle.pen");
+    let turn = "param turn =";
+    assert!(document.contains(turn));
+    let played = "pause 1.5\n\
+         beat first for 0.8\n\
+         pause 1.8\n\
+         beat second for 1\n\
+         pause 1.8\n\
+         beat third for 1.6\n\
+         pause 1.8\n\
+         beat fourth for 2.2\n\
+         pause 2.4\n\
+         beat back for 0.8\n\
+         pause 0.4\n\
+         bind k = mod(ceil(beat), 5)\n";
+    pencil_core::compose(
+        &document.replacen(turn, &format!("{played}{turn}"), 1),
+        &sheets,
+    )
+    .unwrap()
+}
+
 #[test]
 fn newton_doyle_ir_matches_golden() {
     let composition = newton_doyle();
@@ -8645,7 +8675,7 @@ fn newton_doyle_steps_are_newtons_and_land_on_the_spiral() {
 #[test]
 fn newton_doyle_keeps_nothing_a_frame_can_see() {
     use pencil_core::frame::Inputs;
-    let kept = newton_doyle();
+    let kept = newton_doyle_played();
     let at = |params: &[(&str, f64)]| {
         let mut inputs = Inputs::at(0.0);
         inputs.params = params.iter().map(|(n, v)| (n.to_string(), *v)).collect();
@@ -8694,7 +8724,7 @@ fn newton_doyle_keeps_nothing_a_frame_can_see() {
                 )
                 .unwrap()
         };
-        let (again, fresh) = (draw(&kept), draw(&newton_doyle()));
+        let (again, fresh) = (draw(&kept), draw(&newton_doyle_played()));
         for (panel, (a, b)) in again.iter().zip(&fresh).enumerate() {
             let case = format!("moment {i}, panel {panel}");
             let bits = |strokes: &[Vec<f32>]| -> Vec<Vec<u32>> {
@@ -8981,23 +9011,6 @@ fn newton_doyle_holds_a_step_in_sight() {
             assert_eq!(last, k as f64, "{name}, arrived at step {k}");
         }
     }
-}
-
-/// Played, the figure stops at each step in turn, for a video.
-#[test]
-fn newton_doyle_plays_through_its_steps() {
-    use pencil_core::eval::frame_env;
-    use pencil_core::frame::Inputs;
-    let composition = newton_doyle();
-    let plane = panel(&composition, "plane");
-    let at = |time: f64| {
-        frame_env(plane, &Inputs::at(time))
-            .unwrap()
-            .get("k")
-            .unwrap()
-    };
-    let seen: Vec<f64> = [0.0, 1.4, 4.0, 6.8, 10.2, 14.8, 16.0].map(at).to_vec();
-    assert_eq!(seen, [0.0, 0.0, 1.0, 2.0, 3.0, 4.0, 0.0]);
 }
 
 /// A trace works its field out only where a block of its grid might hold a zero, which it tells

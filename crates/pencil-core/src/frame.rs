@@ -4069,8 +4069,25 @@ mod tests {
             let corpus = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/");
             std::fs::read_to_string(format!("{corpus}{path}")).unwrap()
         };
+        // The figure's steps are a reader's to take, so here time is given them too, as
+        // `031-newton-zoom` gives it its own.
+        let document = read("032-newton-doyle/newton-doyle.pen");
+        let turn = "param turn =";
+        assert!(document.contains(turn));
+        let played = "pause 1.5\n\
+             beat first for 0.8\n\
+             pause 1.8\n\
+             beat second for 1\n\
+             pause 1.8\n\
+             beat third for 1.6\n\
+             pause 1.8\n\
+             beat fourth for 2.2\n\
+             pause 2.4\n\
+             beat back for 0.8\n\
+             pause 0.4\n\
+             bind k = mod(ceil(beat), 5)\n";
         let figure = crate::compose(
-            &read("032-newton-doyle/newton-doyle.pen"),
+            &document.replacen(turn, &format!("{played}{turn}"), 1),
             &[&read("theme.style"), &read("032-newton-doyle/plain.style")],
         )
         .unwrap();

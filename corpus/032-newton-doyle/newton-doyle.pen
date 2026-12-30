@@ -15,20 +15,6 @@ let p = 1
 // on the fifth point.
 let N = 5
 param k "Newton step" = 0 in 0..4 step 1
-// Time takes it through the steps, a move of the views for each, and a reader can take it over.
-// A beat is as long as its move, and the pause after it is for looking.
-pause 1.5
-beat first for 0.8
-pause 1.8
-beat second for 1
-pause 1.8
-beat third for 1.6
-pause 1.8
-beat fourth for 2.2
-pause 2.4
-beat back for 0.8
-pause 0.4
-bind k = mod(ceil(beat), 5)
 // Both surfaces turn together, whichever is dragged.
 param turn = -0.5 in -π..π
 param tilt = 0.9 in 0.1..1.45
