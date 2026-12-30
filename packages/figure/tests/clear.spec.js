@@ -75,6 +75,10 @@ test.describe('what is around the panels', () => {
     const poster = page.locator('#poster');
     await expect(poster).toBeVisible();
     await expect(poster).toHaveJSProperty('complete', true);
+    // Until the element is defined, the figure is an inline box a line high with the poster hanging out
+    // of it, and `complete` is an image that has loaded, not one that's ready to paint.
+    await page.waitForFunction(() => document.querySelector('#figure').shadowRoot);
+    await poster.evaluate((img) => img.decode());
     expect((await events(page)).draw).toBe(0);
     const before = await page.locator('#figure').boundingBox();
     looksFramedOnThePage(await colors(page), 'the poster');
