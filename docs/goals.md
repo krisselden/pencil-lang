@@ -1425,10 +1425,13 @@ owns the canvas, its labels, the GPU and the clock, so a page only says which fi
 every figure page in `web/` draw through it, and their controls only set and read the element. Checked in headless Chrome on
 the M1 Pro, on WebGPU and `?gl`.
 
-- **The clock is a Web Animations `Animation`** on the element, `animate([], { duration, iterations: Infinity })`, so pausing,
-  seeking and `playbackRate` are the browser's, and DevTools' Animations panel lists it as `pencil <file>`. The element reads it
-  each frame while it runs, as `progress × duration`. While paused it keeps its own time, since a time at the very end of a loop
-  would read back as 0. A figure with no `duration` loops on 10 s, as before.
+- **The clock is an `Animation`** on the element, so pausing, seeking and `playbackRate` are the browser's, and DevTools'
+  Animations panel lists it as `pencil <file>`. The element reads it each frame while it runs, as `progress × duration`. A
+  figure with no `duration` loops on 10 s. Since 2026-12-31 it's the only clock (issue 76): a CSS animation, `pencil-clock`,
+  with no keyframes and the document's settings in `:host`, so a page changes it in CSS or on the animation, and the figure and
+  its controls follow. Before, it was a scripted `animate([], …)` and the element kept its own pause and time beside it, which
+  a page's `pause()`, seek or scroll timeline left out of step. A scripted one still stands in where there can't be a CSS one.
+  The end of a pass is also the start of the next, so a seek remembers which was meant.
 - **The core says what time drives.** `clock::time_driven` lists the bindings whose values follow time, through the bindings
   they read and through a `solve`'s inputs. `clock::uses_time` says whether anything does, counting `time` read directly by a mark
   (the limaçon's rings read it in a `with`), a style (`bands.style`) or the paper. `Player.info()` carries both, as `timeDriven`

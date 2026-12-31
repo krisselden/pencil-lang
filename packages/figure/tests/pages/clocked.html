@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A figure whose animation the page changes</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; }
+  .sides { width: 300px; margin: 0 auto; }
+  .scroll { height: 3000px; }
+  pencil-figure.back { animation-direction: reverse; }
+  pencil-figure.there-and-back { animation-direction: alternate; }
+  pencil-figure.once { animation-iteration-count: 1; }
+  pencil-figure.quick { animation-duration: 0.4s; }
+  pencil-figure.waits { animation-play-state: paused; }
+  pencil-figure.scrolled { animation-timeline: view(); animation-iteration-count: 1; }
+  pencil-figure.fades { animation: fade 0.2s; }
+  pencil-figure.away { display: none; }
+  body.less * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  @keyframes fade { from { opacity: 0; } }
+</style>
+<!-- `?class=back` puts that class on the figure before it's defined. -->
+<div class="sides">
+  <pencil-figure id="figure" src="timed.pen" sheets="../../../../corpus/theme.style"></pencil-figure>
+</div>
+<div class="scroll"></div>
+<script>
+  const asked = new URLSearchParams(location.search);
+  document.getElementById('figure').className = asked.get('class') ?? '';
+  document.body.className = asked.get('body') ?? '';
+</script>
+<script type="module" src="./boot.js"></script>
+</html>
