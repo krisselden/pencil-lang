@@ -16,6 +16,8 @@ const said = async (page) => (({ play, pause }) => ({ play, pause }))((await eve
 /** Whether time goes up or down over the next while, away from where it wraps. */
 const way = (page) =>
   onFigure(page, async (f) => {
+    // A change of rate waits for the browser, and time goes on the old way until then.
+    await f.clock.ready;
     const before = f.time;
     await new Promise((done) => setTimeout(done, 300));
     return Math.sign(f.time - before);
