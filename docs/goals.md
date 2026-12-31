@@ -788,8 +788,9 @@ each one changes the language or the frame's order, so they come before more fig
      and treat a stretch as a decision.
    - **Views (built 2026-12-18, chosen in `lab/zoom`, committed on the site):** the site moves between a step's views along the van Wijk and Nuij path
      (`src/lib/zoom.ts`, used by `NewtonDoyle`). In Pencil a sheet gives a panel's view a `transition` (`docs/language.md`, A view
-     that moves): the view a frame is asked for stays what `fit` says, and a jump in it is shown as a move along the path, timed by the
-     path's length, from a beat's time in a video and from the view on screen for a reader. `031-newton-zoom` is the corpus figure. It
+     that moves): the view a frame is asked for stays what `fit` says, and a reader's jump in it is shown as a move along the path, timed by
+     the path's length, from the view on screen. A beat's jump was shown so too until 2026-12-31. Now a figure that plays has
+     its view follow a number along the path, `fit: … at j = s` (#76). `031-newton-zoom` is the corpus figure. It
      draws every step all the time, which is the lab's "subject held" at its simplest: nothing appears as a move starts. Its five
      steps end in a view about 9×10⁻⁸ wide around √2, which a shader's single precision can't resolve, so what has to hold there is
      worked out on the CPU (#65, 2026-12-18): a dot's center reaches the shader in device pixels, and a parametric curve's sampling

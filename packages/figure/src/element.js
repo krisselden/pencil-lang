@@ -621,7 +621,7 @@ export class PencilFigure extends HTMLElement {
       else this.#held.delete(name);
     }
     this.#shape(info.size);
-    this.#clock.retime(this.duration);
+    this.#clock.retime(this.duration, info.direction ?? 'normal');
     this.#operable();
     this.#readouts = null;
     this.#controlsReady();

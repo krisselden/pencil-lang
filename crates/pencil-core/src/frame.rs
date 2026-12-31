@@ -476,24 +476,9 @@ fn unturned_at(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport
     let view = &figure.scene.viewport;
     let held = |id: &str| inputs.params.iter().find(|(name, _)| name == id);
     if let [Some((_, x)), Some((_, y)), Some((_, w))] = SHOWN_VIEW.map(held) {
-        return Ok(Viewport {
-            x: [x - w / 2.0, x + w / 2.0],
-            y: [y - w * aspect / 2.0, y + w * aspect / 2.0],
-            ..view.clone()
-        });
+        return Ok(onto(view, [*x, *y, *w], aspect));
     }
-    let own = own_view(figure, inputs, aspect)?;
-    let Some(transition) = &view.transition else {
-        return Ok(own);
-    };
-    match moved(figure, inputs, aspect, transition, window(&own))? {
-        Some([x, y, w]) => Ok(Viewport {
-            x: [x - w / 2.0, x + w / 2.0],
-            y: [y - w * aspect / 2.0, y + w * aspect / 2.0],
-            ..own
-        }),
-        None => Ok(own),
-    }
+    own_view(figure, inputs, aspect)
 }
 
 /// Whether a figure reads the view that's shown: its scene has `compile::SEEN`'s bindings.
@@ -614,7 +599,7 @@ fn turned_by(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<[f64; 2], 
     }
     let middle = |inputs: &Inputs| -> Result<[f64; 2], Error> {
         let env = eval::frame_env(figure, inputs)?;
-        let [x, y, _] = window(&fit_window(view, &env, aspect)?);
+        let [x, y, _] = window(&fitted(view, &env, aspect)?);
         Ok([x, y])
     };
     let (was, is) = (middle(&level)?, middle(&turned)?);
@@ -628,80 +613,45 @@ fn own_view(figure: &Figure, inputs: &Inputs, aspect: f64) -> Result<Viewport, E
         return Ok(equal_scales(view, aspect));
     }
     let env = eval::frame_env(figure, &unheld(figure, inputs, false))?;
-    fit_window(view, &env, aspect)
+    fitted(view, &env, aspect)
 }
 
-/// How near a beat's edge the view is asked for on each side of it, in seconds, to see whether it
-/// jumps there.
-const BESIDE: f64 = 1e-6;
+/// A view that shows this window, at this shape.
+fn onto(view: &Viewport, [x, y, w]: crate::zoom::Window, aspect: f64) -> Viewport {
+    Viewport {
+        x: [x - w / 2.0, x + w / 2.0],
+        y: [y - w * aspect / 2.0, y + w * aspect / 2.0],
+        ..view.clone()
+    }
+}
 
-/// Where a view with a `transition` is on its way to `to`, if a beat made it jump and it isn't
-/// there yet. A move starts where a beat starts or ends, which is a time the figure knows, so
-/// the view at any time is worked out from that time alone, and seeking into a move shows what
-/// playing to it does. A jump anywhere else isn't looked for.
-fn moved(
-    figure: &Figure,
-    inputs: &Inputs,
-    aspect: f64,
-    transition: &crate::zoom::Transition,
-    to: crate::zoom::Window,
-) -> Result<Option<crate::zoom::Window>, Error> {
-    use crate::compile::BEAT_PARAM;
-    use crate::zoom::{Flight, differ};
-    // A reader who holds `beat` steps it, and that move is the host's, from what's on screen.
-    let scene = &figure.scene;
-    if inputs.params.iter().any(|(id, _)| id == BEAT_PARAM) {
-        return Ok(None);
-    }
-    let Some(Expr::App(head, windows)) = scene
-        .bindings
-        .iter()
-        .find(|b| b.id == BEAT_PARAM)
-        .map(|b| &b.expr)
-    else {
-        return Ok(None);
+/// What a view fits, with these bindings. One that fits a step (`at j = s`) is on that step's
+/// window where `s` is whole, and otherwise as far along the path from one step's window to the
+/// next's as `s` is between them. So it's a function of `s` alone, however `s` is driven.
+fn fitted(view: &Viewport, env: &Env, aspect: f64) -> Result<Viewport, Error> {
+    let Some((step, by)) = &view.at else {
+        return fit_window(view, env, aspect);
     };
-    if head != "Timeline" {
-        return Ok(None);
-    }
-    let mut edges: Vec<f64> = windows[1..]
-        .iter()
-        .filter_map(|e| match e {
-            Expr::Num(at) if *at <= inputs.time => Some(*at),
-            _ => None,
-        })
-        .collect();
-    edges.dedup();
-    // Only as far back as a move could still be under way, one into the next.
-    let mut first = edges.len();
-    let mut later = inputs.time;
-    while first > 0 && later - edges[first - 1] < transition.longest {
-        first -= 1;
-        later = edges[first];
-    }
-    let asked = |time: f64| -> Result<crate::zoom::Window, Error> {
-        let at = Inputs {
-            time: time.max(0.0),
-            params: inputs.params.clone(),
-        };
-        // The same for as long as nothing but the time moves, and a beat has two of these.
-        let mut key = eval::env_key(figure, &unheld(figure, &at, false));
-        key.push(aspect.to_bits());
-        figure
-            .kept
-            .asked(key, || Ok(window(&own_view(figure, &at, aspect)?)))
+    let by = match eval::real(by, env) {
+        Ok(by) if by.is_finite() => by,
+        // With no step to be at, the declared window stands.
+        Ok(_) => return Ok(equal_scales(view, aspect)),
+        Err(e) if e.absent => return Ok(equal_scales(view, aspect)),
+        Err(e) => return Err(e),
     };
-    let mut flight: Option<Flight> = None;
-    for &edge in &edges[first..] {
-        let (before, after) = (asked(edge - BESIDE)?, asked(edge + BESIDE)?);
-        if !differ(before, after) {
-            continue;
-        }
-        // From where the view is: on its way still, or where it was asked to be.
-        let from = flight.and_then(|f| f.at(edge, before)).unwrap_or(before);
-        flight = Some(Flight::new(from, after, edge, transition));
+    let mut env = env.clone();
+    let mut at = |whole: f64| {
+        env.set(step, whole);
+        fit_window(view, &env, aspect)
+    };
+    let nearest = by.round();
+    // As near a step as adding up a few easings can come.
+    if (by - nearest).abs() < 1e-12 * nearest.abs().max(1.0) {
+        return at(nearest);
     }
-    Ok(flight.and_then(|f| f.at(inputs.time, to)))
+    let (from, to) = (window(&at(by.floor())?), window(&at(by.ceil())?));
+    let shown = crate::zoom::Path::new(from, to).at(by - by.floor());
+    Ok(onto(view, shown, aspect))
 }
 
 /// These inputs with a window for the frame to show in place of its own, as a host does while a
@@ -1560,10 +1510,6 @@ pub struct Kept {
     /// than once, a host asks again for its labels and its views, and while a view moves nothing
     /// they read changes. The last few, since a view that's held asks without its handle too.
     envs: Mutex<Vec<(Vec<u64>, Env)>>,
-    /// The windows a view asks for on each side of the beats behind a moment, for `moved`. Every
-    /// frame of a figure that plays asks for the same ones, some for each beat that a move could
-    /// have carried on from.
-    asked: Mutex<Vec<(Vec<u64>, crate::zoom::Window)>>,
     /// For each collection of curves, the first points sampled on each of its curves, under all
     /// they depend on. A collection can be thousands of curves, as a grid at every scale is, and
     /// which of them a view shows is found from these points, so they're most of its cost.
@@ -1581,9 +1527,6 @@ pub struct Kept {
 
 /// How many inputs' values are kept.
 const ENVS_KEPT: usize = 4;
-
-/// How many beats' sides have their windows kept: both sides of 32 beats' starts and ends.
-const ASKED_KEPT: usize = 64;
 
 impl Kept {
     /// A mark's resolved fields, taken out to be used: the one it's traced as, or each of its
@@ -1699,24 +1642,6 @@ impl Kept {
     pub(crate) fn keep_firsts(&self, mark: usize, key: Vec<u64>, kept: Firsts) {
         let mut firsts = self.firsts.lock().unwrap_or_else(|e| e.into_inner());
         firsts.insert(mark, (key, kept));
-    }
-
-    /// The window kept under `key`, or `work`'s, which is then kept.
-    fn asked(
-        &self,
-        key: Vec<u64>,
-        work: impl FnOnce() -> Result<crate::zoom::Window, Error>,
-    ) -> Result<crate::zoom::Window, Error> {
-        let mut asked = self.asked.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, window)) = asked.iter().find(|(known, _)| *known == key) {
-            return Ok(*window);
-        }
-        let window = work()?;
-        if asked.len() == ASKED_KEPT {
-            asked.remove(0);
-        }
-        asked.push((key, window));
-        Ok(window)
     }
 
     /// The values kept under `key`, or `work`'s, which are then kept. `work` is given the values
@@ -2785,7 +2710,8 @@ mod tests {
         dot P
         handle P sets a = atan2(max(pointer.y, 0), pointer.x)";
 
-    /// A param with steps lands on one however it's driven: its default, time, a reader, a drag.
+    /// A param with steps lands on one wherever a reader puts it, and at its default. A `bind` can take
+    /// it between them, and still only within its range.
     #[test]
     fn a_stepped_param_only_takes_its_steps() {
         let doc = "
@@ -2803,7 +2729,17 @@ mod tests {
             Some(0.95),
             "the default goes to the nearest step"
         );
-        assert_eq!(env.get("n"), Some(3.0), "so does a binding");
+        assert!(
+            (env.get("n").unwrap() - 3.4).abs() < 1e-12,
+            "a binding doesn't"
+        );
+        let late = eval::frame_env(&f, &Inputs::at(20.0)).unwrap();
+        assert_eq!(late.get("n"), Some(10.0), "but it stays in its range");
+        let set = Inputs {
+            time: 2.4,
+            params: vec![("n".into(), 4.4)],
+        };
+        assert_eq!(eval::frame_env(&f, &set).unwrap().get("n"), Some(4.0));
         let read = Inputs {
             time: 0.0,
             params: vec![("a".into(), 1.3)],
@@ -3993,74 +3929,91 @@ mod tests {
     }
 
     #[test]
-    fn a_view_with_a_transition_moves_from_a_beats_time() {
-        use crate::zoom::{Path, Transition, ease};
-        let plain = build(STEPPED, &[]).unwrap();
-        let moving = build(STEPPED, &[MOVES]).unwrap();
-        let at = |f: &Figure, time: f64| window(&view_for(f, &Inputs::at(time), 200, 200).unwrap());
-        // With no transition the view is where it's asked to be, at once.
-        assert!(near(at(&plain, 1.0), stepped_window(0.0)));
-        assert!(near(at(&plain, 1.001), stepped_window(1.0)));
-        // With one it leaves when the beat starts, from where it was.
-        assert!(near(at(&moving, 0.5), stepped_window(0.0)));
-        assert!(near(at(&moving, 1.0), stepped_window(0.0)));
-        let path = Path::new(stepped_window(0.0), stepped_window(1.0));
-        let timing = Transition {
-            longest: 2.0,
-            out: 0.8,
-        };
-        let takes = timing.duration(&path);
-        assert!((0.5..2.0).contains(&takes), "by its length: {takes}");
-        for part in [0.1, 0.5, 0.9] {
-            let shown = at(&moving, 1.0 + part * takes);
-            let expected = path.at(ease(false, part));
-            assert!(near(shown, expected), "{part}: {shown:?} for {expected:?}");
+    fn time_never_moves_a_view_by_its_transition() {
+        // `transition` is for a reader's jump, which is the page's to show. With time the view is
+        // what the document says, with the sheet or without it.
+        for sheets in [&[][..], &[MOVES]] {
+            let f = build(STEPPED, sheets).unwrap();
+            let at = |time: f64| window(&view_for(&f, &Inputs::at(time), 200, 200).unwrap());
+            assert!(near(at(1.0), stepped_window(0.0)));
+            assert!(near(at(1.001), stepped_window(1.0)));
+            assert!(near(at(11.251), stepped_window(0.0)));
         }
-        // And it's there when its time is up, and stays.
-        assert!(near(at(&moving, 1.0 + takes), stepped_window(1.0)));
-        assert!(near(at(&moving, 4.5), stepped_window(1.0)));
     }
 
-    #[test]
-    fn a_move_that_meets_another_starts_from_where_the_view_is() {
-        use crate::zoom::{Path, Transition};
-        let moving = build(STEPPED, &[MOVES]).unwrap();
-        let at = |time: f64| window(&view_for(&moving, &Inputs::at(time), 200, 200).unwrap());
-        let timing = Transition {
-            longest: 2.0,
-            out: 0.8,
-        };
-        // The move to the second circle starts at 5 and the third's beat at 5.25, before it's
-        // there.
-        let second = timing.duration(&Path::new(stepped_window(1.0), stepped_window(2.0)));
-        assert!(second > 0.25);
-        let (before, after) = (at(5.25 - 1e-4), at(5.25 + 1e-4));
-        let apart = (before[0] - after[0]).hypot(before[1] - after[1]) / before[2];
-        assert!(
-            apart < 1e-2,
-            "no jump on the way: {before:?} then {after:?}"
-        );
-        assert!(
-            crate::zoom::differ(before, stepped_window(2.0)),
-            "not there yet"
-        );
-        // It ends at the third, and the way back out is quicker than the sheet's longest.
-        assert!(near(at(5.25 + 2.0), stepped_window(3.0)));
-        assert!(near(at(11.25), stepped_window(3.0)));
-        assert!(crate::zoom::differ(at(11.25 + 0.7), stepped_window(0.0)));
-        assert!(near(at(11.25 + 0.8), stepped_window(0.0)));
-    }
+    /// The same circles, with the view following `s` from each to the next.
+    const FOLLOWS: &str = "param s = 0 in 0..3 step 1
+         bind s = time
+         viewport { fit: (3·j - 10^(-j), 0) (3·j + 10^(-j), 0) at j = s, pad: 0 }
+         dot O
+         let O = (0, 0)";
 
     #[test]
-    fn a_reader_who_holds_the_beat_gets_the_view_asked_for() {
-        // Their move is the host's, from what's on screen, so the frame's own is where it ends.
-        let moving = build(STEPPED, &[MOVES]).unwrap();
+    fn a_view_follows_a_number_from_step_to_step() {
+        use crate::zoom::Path;
+        let figure = build(FOLLOWS, &[]).unwrap();
+        let moving = build(FOLLOWS, &[MOVES]).unwrap();
+        let at = |f: &Figure, s: f64| window(&view_for(f, &Inputs::at(s), 200, 200).unwrap());
+        for k in 0..=3 {
+            assert!(near(at(&figure, k as f64), stepped_window(k as f64)), "{k}");
+        }
+        for i in 0..=30 {
+            let s = i as f64 / 10.0;
+            let (from, to) = (s.floor(), s.floor() + 1.0);
+            let path = Path::new(stepped_window(from), stepped_window(to));
+            let (shown, expected) = (at(&figure, s), path.at(s - from));
+            assert!(near(shown, expected), "{s}: {shown:?} for {expected:?}");
+            // However a sheet has a reader's jump shown.
+            assert_eq!(at(&moving, s), shown);
+        }
+        // It arrives and leaves without a jump, on both sides of a step.
+        for side in [-1e-9, 1e-9] {
+            let (a, b) = (at(&figure, 2.0 + side), at(&figure, 2.0));
+            assert!(((a[0] - b[0]) / b[2]).abs() < 1e-5, "{a:?} for {b:?}");
+        }
+        // A reader can only put it on a step.
         let held = Inputs {
-            time: 1.2,
-            params: vec![("beat".to_string(), 1.0)],
+            time: 0.4,
+            params: vec![("s".to_string(), 1.8)],
         };
-        let v = window(&view_for(&moving, &held, 200, 200).unwrap());
-        assert!(near(v, stepped_window(1.0)), "{v:?}");
+        let shown = window(&view_for(&figure, &held, 200, 200).unwrap());
+        assert!(near(shown, stepped_window(2.0)), "{shown:?}");
+    }
+
+    #[test]
+    fn a_view_at_a_step_can_fit_names_beside_it() {
+        // `O` is in the view at every step, and the point goes on by a unit.
+        let doc = "param s = 0 in 0..3 step 1
+             bind s = time
+             viewport { fit: O (2·j + 2, 0) at j = s, pad: 0 }
+             let O = (0, 0)
+             dot O";
+        let figure = build(doc, &[]).unwrap();
+        for k in 0..3 {
+            let v = view_for(&figure, &Inputs::at(k as f64), 200, 200).unwrap();
+            assert!(
+                (v.x[1] - v.x[0] - (2.0 * k as f64 + 2.0)).abs() < 1e-9,
+                "{:?}",
+                v.x
+            );
+        }
+        for (doc, says) in [
+            (
+                "param s = 0 in 0..3\nviewport { fit: O at j = s }\nlet O = (0, 0)\ndot O",
+                "nothing this view fits reads `j`",
+            ),
+            (
+                "param s = 0 in 0..3\nviewport { fit: (i, 0) at j = s }\nlet O = (0, 0)\ndot O",
+                "nothing this view fits reads `j`",
+            ),
+            (
+                "viewport { fit: (j, 0) at j = view.width }\nlet O = (0, 0)\ndot O",
+                "`view.width`",
+            ),
+        ] {
+            let error = build(doc, &[]).unwrap_err();
+            assert!(error.message.contains(says), "{doc}: {error}");
+        }
     }
 
     #[test]

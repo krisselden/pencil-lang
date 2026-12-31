@@ -12,9 +12,9 @@ fn f(x) = (x² - 2) / 4
 sequence x_0 = 2.8, x_{j+1} = x_j - f(x_j) / f'(x_j) for j in 0..4
 let root = sqrt(2)
 
-// The step the figure is at. Time takes it through them, a move of the view for each, and a
-// reader can take it over.
-param k "step" = 0 in 0..4 step 1
+// The step the figure is at. Time takes it from each to the next, a beat for each, and all the way
+// back in the last one. A reader can take it over, a whole step at a time.
+param s "step" = 0 in 0..4 step 1
 pause 0.6
 beat one for 1.6
 pause 0.8
@@ -26,14 +26,11 @@ beat four for 2.2
 pause 1.2
 beat back for 0.8
 pause 0.4
-bind k = mod(ceil(beat), 5)
+bind s = snap(one) + snap(two) + snap(three) + snap(four) - 4·snap(back)
 
-// The view is on the step's triangle. Every step is drawn the whole time, so when the step
-// changes nothing appears or goes: only the view moves.
-let guess = (x_k, 0)
-let top = (x_k, f(x_k))
-let landed = (x_{k+1}, 0)
-viewport { fit: guess top landed, pad: 0.3 }
+// The view is on the step's triangle, and between two steps it's that far along the way from one
+// to the other. Every step is drawn the whole time, so nothing appears or goes: only the view moves.
+viewport { fit: (x_j, 0) (x_j, f(x_j)) (x_{j+1}, 0) at j = s, pad: 0.3 }
 
 segment axis = (0.2, 0), (3.2, 0)
 curve graph = parametric (x): (x, f(x)) for x in 0.2..3.1
@@ -56,4 +53,6 @@ use step(x_4, x_5) as fifth
 let root_at = (root, 0)
 dot root_at
 
+// The step it's nearest.
+let k = floor(s + 1/2)
 label about = "$x = {x_k}$"

@@ -50,6 +50,7 @@ import { FAMILY } from './labels.js';
  * @property {boolean} usesTime
  * @property {string[]} [timeDriven] The params time drives.
  * @property {number | null} [duration]
+ * @property {PlaybackDirection} [direction] Which way time goes through each pass, as CSS's `animation-direction`.
  * @property {boolean} [endless] Whether its time runs on, `duration ∞`.
  * @property {(string | null)[]} [beats] Each beat's caption.
  * @property {number[]} [beatLengths]

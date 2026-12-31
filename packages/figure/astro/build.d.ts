@@ -59,6 +59,8 @@ export interface FigureInfo {
   duration: number | null;
   /** Whether its time runs on and never loops, as `duration ∞` says. */
   endless: boolean;
+  /** Which way time goes through each pass, as CSS's `animation-direction`. */
+  direction: 'normal' | 'reverse' | 'alternate' | 'alternate-reverse';
   viewport: { x: [number, number]; y: [number, number]; width: number; height: number };
   beats: string[];
   beatLengths: number[];

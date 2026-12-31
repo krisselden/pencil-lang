@@ -1,0 +1,17 @@
+// A figure whose view follows its step: a ring a tenth the size at each one, three along. The
+// origin's handle says where the view is, as in `zoomed.pen`.
+doc stepped
+direction alternate
+param k "step" = 0 in 0..2 step 1
+param b = 0 in -1..1
+pause 1
+beat one for 2
+pause 1
+beat two for 2
+pause 1
+bind k = snap(one) + snap(two)
+viewport { fit: (3·j - 10^(-j), -10^(-j)) (3·j + 10^(-j), 10^(-j)) at j = k, pad: 0 }
+circles ring = circle((3·i, 0), 10^(-i)) for i in 0..2
+let Q = (b, 0)
+dot Q
+handle Q sets b = pointer.x

@@ -239,6 +239,7 @@ fn scene_exprs(scene: &Scene, f: &mut impl FnMut(&Expr)) {
     }
     let view = &scene.viewport;
     view.fit.iter().flatten().for_each(&mut *f);
+    view.at.iter().for_each(|(_, by)| f(by));
     view.fit_curves.iter().for_each(|a| arc(a, f));
     for family in &view.fit_families {
         family.vars.iter().for_each(|(_, range)| pair(range, f));

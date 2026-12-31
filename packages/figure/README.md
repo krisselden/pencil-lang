@@ -39,7 +39,7 @@ under `prefers-reduced-motion`, and every handle and beat can be worked from the
 events are described at the top of [`src/element.js`](src/element.js).
 
 The clock is an animation on the element, `figure.clock` or `figure.getAnimations()`, and the figure follows whatever a page
-does to it. It's a CSS animation with the document's duration, looping, so `animation-direction`, `animation-iteration-count`,
+does to it. It's a CSS animation with the document's `duration` and `direction`, looping, so `animation-direction`, `animation-iteration-count`,
 `animation-duration`, `animation-delay`, `animation-play-state` and `animation-timeline` on `pencil-figure` change it, and
 `updateTiming`, `playbackRate`, `currentTime`, `play()` and `pause()` on it win over those, as on any CSS animation. A page's
 own `animation` on the element takes its place, and a scripted one with the document's settings stands in: put a fade on a

@@ -41,13 +41,14 @@ that names them. `lab/explainer/limacon.pen` is the example: a file to each part
 | `doc name` | Names the document. |
 | `duration 13` | How long one pass of the time bindings takes, for looping and video. Any constant will do (see Constants): `duration 2·π` loops once per turn of `time`. An expression reads it as `duration`. |
 | `duration ∞` | Time runs on and never loops, as an animation's `duration: Infinity` does on a page. `duration infinity` is the same, unless the figure names something `infinity`. Such a figure has no length, so reading `duration` is an error, a video needs `--seconds`, and beats that are moves play once and hold. `∞` is only written here. Where a page starts its time is the page's: the element's `start-time`. |
+| `direction alternate` | Which way time goes through each pass, as CSS's `animation-direction` says it: `normal`, which a figure has with nothing said, `reverse`, `alternate` or `alternate-reverse` (see Direction). |
 | `poster { time: 3.5, roll: 0.6 }` | The moment a still of the figure shows: a time, and params held at values, as a reader could set them. A build draws it for a page to show until the figure runs (see Posters). |
 | `viewport { … }` | The world window (see below). |
 | `let x = expr` | A named value: a number, point, circle or line. |
 | `fn f(a, b) = expr` | A function, inlined where it's called. No recursion. |
 | `param a = 1 in 0..2·π` | A root that time or a reader can drive. It stays in its range however it's driven: its default, a binding, a reader's control and a drag all stop at the range's ends. |
 | `param p = 2 in 0..q step 1` | A range whose end follows other params, here one that says `p` can't pass `q`. An end is numbers, constants (see Constants), and params, declared before or after it: not a `let` that a param or `time` moves, a choice's value or `time`. The figure keeps `p` inside the range as it stands each frame, so a reader who lowers `q` below `p` brings `p` down with it. What the reader set isn't lost: raise `q` again and `p` goes back to it. A page reads the widest the range gets and which params move it (`info.params`: `min`, `max`, `follows`), and the range as it stands (`figure.range("p")`), so a control built from them stops where the figure does. The widest is found at the ends of the ranges it reads, which is right for an end that only rises or falls with each. A range that ends before it starts leaves its start. |
-| `param n = 3 in 1..12 step 1` | A param that only takes its range's start plus whole steps, however it's driven: its default, a binding, a reader or a drag goes to the nearest one. A step of 1 makes it a whole number, and a page's control steps the same way. The step is a constant (see Constants). |
+| `param n = 3 in 1..12 step 1` | A param a reader sets in whole steps from its range's start: its default, a control, a key and a drag each go to the nearest one. A `bind` can put it between two, as a step that time is passing through is (see A view that follows a step). What needs a whole one rounds it, as `floor(n + 1/2)` does. A step of 1 makes it a whole number, and a page's control steps the same way. The step is a constant (see Constants). |
 | `param axis in {ω, 1, 1 + ω}` | A param that's one of these values, the first unless `= 1` names another as written. They can be any one kind, and numbers go with points as points on the real axis. The name is the chosen value, so the math can use it directly: `imag(conj(axis)·P)` is the cross product with whichever direction was chosen. The param a reader sets is `axis.index`, which option it is, from 0, and a page labels each option with its text, or with its name: in `{"p = 0": 2·π / q, "q = 2p": …}` a page shows the names and the math gets the values, and `= "q = 2p"` starts there. |
 | `param q "arms" = 8 in 3..16 step 1` | A caption, after the name, as a beat's is: what the param's control on a page says, in words. A choice takes one the same way, `param along "direction" in {1, i, 1 + i}`. Without one, a control says the param's name (see Controls and readouts). |
 | `solve (x, y) from 0, 1: f(x, y) = 0, g(x, y) = 2` | Unknowns defined by equations (see below). |
@@ -185,7 +186,8 @@ range still counts whole numbers (see Collections).
   Its bounds are constants (see Constants), so they can't read `time` or a param. To follow something that moves, `fit` it.
 - `fit: a b c`: bounds these points and circles each frame instead of a fixed window, ignoring
   any param a handle has taken over, so a drag doesn't rescale the figure under the pointer. A point in space is
-  bounded where the view draws it.
+  bounded where the view draws it. A point can be written there too, in its parentheses: `fit: (0, 0) P`.
+- `fit: (x_j, 0) (x_{j+1}, 0) at j = s`: a view that follows a number from step to step (see below).
 - `pad: 0.04`: extra space around a `fit`, as a fraction of its size. A constant (see Constants).
 - `yaw: 0.45·roll`: how far the view is turned about its vertical axis, for points in space (see Points in space). It can
   read params and `time`, so a view can turn as a figure plays.
@@ -193,36 +195,56 @@ range still counts whole numbers (see Collections).
 - `up: z`: which axis stands up when the view is level, `y` (with nothing said) or `z`. With `up: z` the plane is the floor
   and `z` is a height over it.
 
+#### A view that follows a step
+
+A figure that goes through steps can have its view go with them. The `fit` says what one step shows, by the step's
+number, and `at` says which number the view follows:
+
+```
+param s "step" = 0 in 0..4 step 1
+bind s = snap(one) + snap(two) + snap(three) + snap(four)
+
+viewport { fit: (x_j, 0) (x_j, f(x_j)) (x_{j+1}, 0) at j = s }
+```
+
+- **Where `s` is whole the view fits that step,** and between two steps it's that far along the path from one's view to
+  the next's: van Wijk and Nuij's, which pulls back while it travels and closes in at the end, so the most stays in sight.
+  Between two views of one place it only zooms.
+- **It reads `s` and nothing else,** so a moment has one view however it's reached. Scrubbing back shows the same frames
+  the other way, and a video matches a page.
+- **The easing is the document's,** in how `s` follows the beats: `snap` gets there fast and settles, and `smoothstep`
+  starts gently too.
+- **`j` is a whole number, and only the points written in the `fit` can read it.** A name there is fitted at every step.
+
+`031-newton-zoom` follows the steps of a `sequence` across seven digits of zoom.
+
 #### A view that moves
 
-A `fit` view is worked out afresh for each frame, so when what it fits jumps, as when a step changes, so does the view.
-A sheet can have it travel there instead, as a CSS `transition` shows a change to a value that's still exact:
+A `fit` view is worked out afresh for each frame, so when a reader picks another step the view is there at once. A sheet
+can have it travel there instead, as a CSS `transition` shows a change to a value that's still exact:
 
 ```
 style panel { transition: 2.2; transition_out: 0.8 }
 ```
 
+- **It's for a reader's change only,** whatever set the param: a control, a key or an action. Time never uses it. A figure
+  that plays says how its view moves with `at`, above, and one whose view jumps on a beat shows the jump.
 - **What the view is asked to show doesn't change:** it's still what `fit` says for the time and the params. The
   transition is how getting there is shown, so it's a sheet's, and a figure reads the same with or without it.
-- **The way there is the path of van Wijk and Nuij,** which pulls back while it travels and closes in at the end, so the
-  most stays in sight. Between two views of one place it only zooms.
+- **The way there is the same path,** straight from the view on screen to the new one, also when that's several steps off.
 - **It takes as long as the way is,** 0.26 seconds for each unit of the path's length (a zoom of about four times is one unit),
   and never under half a second, so a short hop is quick and a deep zoom takes its time. `transition` is the longest it
   takes. A move to a wider view starts at once and settles, and `transition_out` is the longest that takes: going out
   there's nothing to follow, and a reader who asked to start again shouldn't wait.
-- **A reader's change starts a move from the view on screen,** whatever set the param: a control, a key or an action. A
-  handle's drag doesn't, since a `fit` leaves out what a handle sets. A second change while the view is on its way starts from where it has got to. A reader who asked their
-  system for less motion gets the new view at once.
-- **A beat's change starts a move at the beat's time.** A view that jumps where a beat starts or ends leaves from
-  there, so the view at any time is worked out from that time alone: seeking into a move shows what playing to it
-  shows, and a video is the same. A jump at any other time isn't looked for, and stays a jump.
+- **A second change while the view is on its way** starts from where it has got to. A handle's drag starts no move, since a
+  `fit` leaves out what a handle sets. A reader who asked their system for less motion gets the new view at once.
 - **Marks read the view that's shown,** so what reads `view.width` follows the move, as a grid that fades with zoom does,
   and so does what's laid out from the view (see below).
 - **Every change to what's fitted starts a move,** as every change to a value starts a CSS transition. A view that
-  should stay locked to something a reader drags declares no transition.
+  should stay locked to something a reader sets declares no transition.
 - **It's each panel's own:** `style panel.closeup { transition: 2.2 }` moves one panel's view and leaves the others'.
 
-`031-newton-zoom` steps a `sequence` by a param and its view follows.
+`032-newton-doyle` steps a `sequence` by a param and its view follows.
 
 #### Laying something out from the view
 
@@ -396,6 +418,26 @@ beat gone for 0.5 drop c, P
   `duration` counts it. A second is a first guess that nobody wrote, so say `for` once a move's timing matters.
 - **Moves and steps can't be mixed in one figure.** A name makes a beat a move, so giving each step one is how a
   figure of steps becomes a figure of moves.
+
+### Direction
+
+`direction` says which way time goes through each pass of the `duration`, with CSS's words for `animation-direction`:
+
+| `direction` | Each pass | At its end |
+|---|---|---|
+| `normal` | Forward | Cuts to the start |
+| `reverse` | Backward | Cuts to the end |
+| `alternate` | Forward, then backward | Turns round |
+| `alternate-reverse` | Backward, then forward | Turns round |
+
+- **It's time that runs back,** so everything that reads time does: the beats, the pauses, and the marks a beat shows, which
+  go again. An easing runs back too, so a `snap` that settles going forward starts slowly going back, and a pause at an
+  end is held in both passes.
+- **Nothing is implied.** Under `normal` the end cuts to the start. A figure that wants a way back that isn't the whole
+  pass again writes it as a beat, as `031-newton-zoom` does.
+- **A video** is as many passes as it takes to be back at its start: two for an alternating figure, and one otherwise.
+- **A page can set its own,** with `animation-direction` on `<pencil-figure>` or on its animation.
+- **`duration ∞` has no end,** so a direction with it is an error.
 
 ### Equations
 
@@ -1227,7 +1269,7 @@ style panel.closeup { span: 2; height: 320px }
 | `style panel`, `style panel.whole` | `width`, `height` | In `px`, a panel's design size. Defaults to 400. Its `width` is its column's, and its `height` its row's, so two panels that share one and disagree are an error. A figure without panels is sized by `style figure`, and these in its sheets are an error. |
 | | `span` | How many columns the panel takes, a whole number, as CSS's `grid-column: span 2`. Defaults to 1. Its `width` is each column's, so it's that many widths wide with the gaps between them, and the columns it spans have to be one width. That departs from CSS, where a spanning item's `width` is its own box, so that `style panel { width }` holds for every panel. It starts where the panel before it ends, and a row without room for it is an error, where CSS would leave a hole. A figure without panels has no columns to span. |
 | | `pad` | How much room a `fit` leaves around what it fits, as a fraction of its size. Defaults to 0.1, and wins over the viewport's. |
-| | `transition` | In seconds, the longest the panel's view takes to get to a new window when what it shows jumps (see A view that moves). Without one, or with `transition: 0`, it's there at once, and `transition: none` takes back an earlier rule's. A time has no unit here, as a beat's length has none, where CSS writes `2.2s`. |
+| | `transition` | In seconds, the longest the panel's view takes to get to a new window when a reader changes what it shows (see A view that moves). Without one, or with `transition: 0`, it's there at once, and `transition: none` takes back an earlier rule's. A time has no unit here, as a beat's length has none, where CSS writes `2.2s`. |
 | | `transition_out` | In seconds, the longest a move to a wider view takes. Defaults to the `transition`, and can't be longer. |
 | | `stroke` | The color of the panel's frame, or `none` for no frame. |
 | | `border` | In `px`, how wide the frame is. It lies inside the panel's edge, as a CSS border does, so the panel keeps its size, and it's drawn over the marks. Without a `border`, or with `border: 0`, there's no frame, and the panel still draws its paper. `border: none` takes back an earlier rule's. A frame at least half as wide as the panel fills it. |
