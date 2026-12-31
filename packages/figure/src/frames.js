@@ -41,11 +41,6 @@ export class Frames {
     this.#asked = requestAnimationFrame(this.#frame);
   }
 
-  /** Whether it's drawing frames, one after another, and not resting. */
-  get busy() {
-    return !this.#resting;
-  }
-
   /** Drops the frame asked for, as when the player goes. What changed is still to paint. */
   stop() {
     cancelAnimationFrame(this.#asked);

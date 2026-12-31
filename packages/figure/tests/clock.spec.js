@@ -191,6 +191,23 @@ test.describe('from a script', () => {
     expect(await onFigure(page, (f) => f.playbackRate)).toBe(-0.5);
   });
 
+  test('the time is the animation\'s when it\'s asked, before the next frame', async ({ page }) => {
+    await clocked(page);
+    expect(
+      await onFigure(page, (f) => {
+        const times = [];
+        f.clock.currentTime = 2000;
+        times.push(f.time);
+        f.pause();
+        f.clock.currentTime = 3000;
+        times.push(f.time);
+        f.clock.currentTime = 1500;
+        times.push(f.time);
+        return times;
+      }),
+    ).toEqual([2, 3, 1.5].map((t) => expect.closeTo(t, 6)));
+  });
+
   test('one that\'s canceled is stopped, and Play carries on', async ({ page }) => {
     await clocked(page);
     await onFigure(page, (f) => (f.time = 2));

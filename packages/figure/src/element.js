@@ -889,13 +889,12 @@ export class PencilFigure extends HTMLElement {
     this.#frames.wake();
   }
 
-  /** Looks at a clock that's at rest, in case the page moved it or set it going. One that's
-   * running is read each frame. */
+  /** Looks at the clock now, in case the page moved it or set it going since the last frame, or
+   * at rest, when there are no frames. */
   #look() {
-    if (this.#frames.busy) return;
     const moved = this.#clock.read();
     if (moved) {
-      this.#watching = performance.now() + WATCH;
+      if (!this.#clock.running) this.#watching = performance.now() + WATCH;
       this.#invalidate();
     } else if (this.#wanted && (this.#clock.running || this.#clock.paused !== this.#saidPaused)) {
       this.#frames.wake();

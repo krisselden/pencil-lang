@@ -320,7 +320,10 @@ export class Clock {
     if (this.#animation.playState === 'running') {
       this.#away.scripted = true;
       this.#stop(this.#animation);
+    } else {
+      this.#settle(this.#animation);
     }
+    this.read();
   }
 
   /** Finds the animation that's the clock now: the CSS one if there is one to use, or the one
@@ -408,8 +411,14 @@ export class Clock {
   /** @param {Animation} animation */
   #stop(animation) {
     animation.pause();
-    // A pause waits for the next frame, and the time would move on until then.
-    if (!this.driven) animation.currentTime = animation.currentTime;
+    this.#settle(animation);
+  }
+
+  /** Ends a pause's wait, a script's or CSS's: it takes hold in the next frame, and the time
+   * would move on until then.
+   * @param {Animation} animation */
+  #settle(animation) {
+    if (animation.pending && !this.driven) animation.currentTime = animation.currentTime;
   }
 
   /** The last seek, if the animation is still where it went.
