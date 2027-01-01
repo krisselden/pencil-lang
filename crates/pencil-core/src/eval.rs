@@ -565,9 +565,12 @@ fn scene_env_near<'a>(
             (None, Expr::App(head, _)) if head == crate::compile::SHOWN => Err(Error::absent()),
             (None, _) => real(&binding.expr, &env),
         };
-        // A param stays in its range and on its steps, however it's driven.
+        // A param stays in its range, however it's driven, and a reader's on its steps.
         let value = match (value, scene.params.iter().find(|p| p.id == binding.id)) {
-            (Ok(v), Some(param)) => param_range(param, &env).map(|range| param.settle(v, range)),
+            (Ok(v), Some(param)) => param_range(param, &env).map(|range| match input {
+                Some(_) => param.settle(v, range),
+                None => param.driven(v, range),
+            }),
             (value, _) => value,
         };
         match value {

@@ -8348,9 +8348,8 @@ fn newton_zoom_ir_matches_golden() {
 }
 
 /// The guesses are Newton's for x² − 2 from 2.8, the old rule of averaging a guess with 2 over
-/// it. While the figure holds, its view is the step's triangle with
-/// its room around it. And the view gets from each to the next without a jump: it's where it was
-/// when a beat starts, on its way a little later, and there before the beat is over.
+/// it. While the figure holds, its view is the step's triangle with its room around it. Between two
+/// steps it's as far along the way as `s` is, so it never jumps, and the way back is the same frames.
 #[test]
 fn newton_zoom_moves_its_view_from_each_step_to_the_next() {
     use pencil_core::frame::{Inputs, view_for, window};
@@ -8385,24 +8384,38 @@ fn newton_zoom_moves_its_view_from_each_step_to_the_next() {
     ] {
         assert!(near(shown(time), steps[step]), "{time}: {:?}", shown(time));
     }
-    // Each beat's move: no jump as it starts, and not there at once.
-    for (start, to) in [(0.6, 1), (3.0, 2), (5.4, 3), (7.8, 4), (11.2, 0)] {
-        // The way out leaves at full speed, so it's looked at very near its start.
+    // Between them the view is `s` of the way, whatever drives it: here the beats, eased.
+    let step_at = |time: f64| {
+        let env = pencil_core::eval::frame_env(&figure, &Inputs::at(time)).unwrap();
+        env.get("s").unwrap()
+    };
+    let on_the_way = |s: f64| {
+        let from = (s.floor() as usize).min(3);
+        pencil_core::zoom::Path::new(steps[from], steps[from + 1]).at(s - from as f64)
+    };
+    let mut between = 0;
+    for i in 0..=1240 {
+        let time = i as f64 / 100.0;
+        let s = step_at(time);
+        assert!(near(shown(time), on_the_way(s)), "{time}, step {s}");
+        between += usize::from(s.fract() > 0.01 && s.fract() < 0.99);
+    }
+    assert!(between > 100, "only {between} frames between steps");
+    // No jump as a beat starts, in or out.
+    for start in [0.6, 3.0, 5.4, 7.8, 11.2] {
         let (before, after) = (shown(start - 1e-5), shown(start + 1e-5));
         let apart = ((before[0] - after[0]).hypot(before[1] - after[1]) / before[2])
             .max((before[2] / after[2]).ln().abs());
         assert!(apart < 1e-2, "{start}: {before:?} then {after:?}");
-        assert!(!near(shown(start + 0.25), steps[to]), "{start}");
     }
-    // The way back out to the first step takes the sheet's 0.8 seconds and no longer.
-    assert!(!near(shown(11.2 + 0.7), steps[0]));
-    assert!(near(shown(11.2 + 0.8), steps[0]));
+    // The last beat goes all the way back, through every step.
+    assert!(near(shown(12.0), steps[0]));
     // A reader who holds the step gets its view from the frame: the move from what was on
     // screen is their page's.
     for (k, step) in steps.iter().enumerate() {
         let held = Inputs {
             time: 6.0,
-            params: vec![("k".to_string(), k as f64)],
+            params: vec![("s".to_string(), k as f64)],
         };
         assert!(near(
             window(&view_for(&figure, &held, w, h).unwrap()),

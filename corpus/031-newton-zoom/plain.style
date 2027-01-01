@@ -1,7 +1,7 @@
 // The curve in ink, the step in the accent and the root green, as `030-newton-line` has them.
 style figure { width: 480px; height: 320px }
-// The view moves to each step's triangle, taking as long as the way there is, up to 2.2 seconds,
-// and gets back out to the first in under one.
+// When a reader picks a step the view moves there, taking as long as the way is, up to 2.2 seconds,
+// and gets back out to the first in under one. As it plays, the view goes with the step.
 style panel { transition: 2.2; transition_out: 0.8 }
 
 style axis { stroke: muted; width: 1.25px }

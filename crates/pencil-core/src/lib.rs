@@ -544,6 +544,7 @@ impl Composition {
             })).collect::<Vec<_>>(),
             "duration": figure.scene.duration,
             "endless": figure.scene.endless,
+            "direction": figure.scene.direction.word(),
             "viewport": {
                 "x": figure.scene.viewport.x,
                 "y": figure.scene.viewport.y,

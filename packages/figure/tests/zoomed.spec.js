@@ -119,3 +119,63 @@ test.describe('a view with a transition, for a reader who asked for less motion'
     expect(arrived(seen)).toBeLessThan(0.2);
   });
 });
+
+// `stepped.pen` has the same views at its steps, with the view following the step as it plays:
+// step 1 is there from 3 s to 4 s, and step 2 from 6 s to 7 s, where it turns round.
+test.describe('a view that follows a step', () => {
+  test.use({ reducedMotion: 'no-preference' });
+  const at = (page, time) => onFigure(page, async (f, t) => {
+    f.pause();
+    f.time = t;
+    await new Promise((done) => f.addEventListener('draw', done, { once: true }));
+  }, time);
+
+  test('is where the time says, both ways, with no move of its own', async ({ page }) => {
+    await open(page, 'stepped');
+    await drawn(page);
+    const times = [0.5, 1.2, 3.5, 4.2, 6.5];
+    const there = [];
+    for (const t of times) {
+      await at(page, t);
+      there.push(await origin(page));
+    }
+    expect(there[0]).toBeCloseTo(AT[0], 2);
+    expect(there[2]).toBeCloseTo(AT[1], 2);
+    expect(there[4]).toBeCloseTo(AT[2], 1);
+    for (const [k, t] of [...times.entries()].reverse()) {
+      await at(page, t);
+      expect(await origin(page)).toBe(there[k]);
+    }
+  });
+
+  test('stays where it is when Play is pressed after a step is picked', async ({ page }) => {
+    await open(page, 'stepped');
+    await drawn(page);
+    await at(page, 0);
+    await stepped(page, 2, 2.6);
+    expect(await origin(page)).toBeCloseTo(AT[2], 1);
+    // The pause at the step is a second long, so the view is still for a while.
+    const seen = await onFigure(page, async (f) => {
+      const handle = f.shadowRoot.querySelector('.handle');
+      const xs = [];
+      f.addEventListener('draw', () => {
+        const [box, own] = [handle.getBoundingClientRect(), f.getBoundingClientRect()];
+        xs.push((box.left + box.width / 2 - (own.left + own.width / 2)) / own.width);
+      });
+      f.play();
+      await new Promise((done) => setTimeout(done, 500));
+      return { xs, time: f.time };
+    });
+    expect(seen.time).toBeGreaterThan(5);
+    expect(seen.xs.length).toBeGreaterThan(1);
+    for (const x of seen.xs) expect(Math.abs(x - AT[2])).toBeLessThan(0.5);
+  });
+
+  test('turns round at the end, as its `direction` says', async ({ page }) => {
+    await open(page, 'stepped');
+    await drawn(page);
+    expect(await onFigure(page, (f) => [f.duration, f.clock.effect.getComputedTiming().direction])).toEqual([7, 'alternate']);
+    await onFigure(page, (f) => { f.clock.pause(); f.clock.currentTime = 8000; });
+    expect(await onFigure(page, (f) => f.time)).toBeCloseTo(6, 6);
+  });
+});

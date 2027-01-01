@@ -1801,6 +1801,7 @@ fn declare_beat(scene: &mut Scene, lowerer: &mut Lowerer) {
         range: [0.0, 0.0],
         limits: [None, None],
         step: None,
+        bound: false,
         choice: None,
         caption: None,
     });
@@ -3481,6 +3482,7 @@ fn needs(item: &Item) -> Vec<String> {
         Item::Choice { options, .. } => all(&mut options.iter().map(|(e, _)| e), &mut out),
         Item::Duration { expr: e, .. } | Item::Pause { expr: e, .. } => refers(e, &mut out),
         Item::Poster { values, .. } => all(&mut values.iter().map(|(_, e)| e), &mut out),
+        Item::Direction { .. } => {}
         Item::Curve { form, .. } => match form {
             CurveSyntax::Implicit { lhs, rhs, .. } => all(&mut [lhs, rhs].into_iter(), &mut out),
             CurveSyntax::Sdf { field, .. } => refers(field, &mut out),
@@ -3618,6 +3620,19 @@ fn needs(item: &Item) -> Vec<String> {
     }
     out.retain(|n| !own.contains(&n.as_str()));
     out
+}
+
+/// Whether an expression, as written, reads this step: by itself, or as an index, `x_j`.
+fn reads_step(e: &Expr, step: &str) -> bool {
+    let mut found = false;
+    e.visit_syms(&mut |s| {
+        let name = s.split('.').next().unwrap_or(s);
+        found |= name == step
+            || name
+                .rsplit_once('_')
+                .is_some_and(|(_, index)| index == step);
+    });
+    found
 }
 
 /// The names a value definition gives: `let`, `fn`, `param`, a choice, `solve`.
@@ -3841,6 +3856,7 @@ fn line_of(item: &Item) -> usize {
         | Item::Solve { line, .. }
         | Item::Sequence { line, .. }
         | Item::Duration { line, .. }
+        | Item::Direction { line, .. }
         | Item::Bind { line, .. }
         | Item::Poster { line, .. }
         | Item::Curve { line, .. }
@@ -4064,6 +4080,7 @@ fn view_reads_nothing_seen(scene: &Scene) -> Result<(), Error> {
     }
     let view = &scene.viewport;
     let mut fitted: Vec<&Expr> = view.fit.iter().flatten().collect();
+    fitted.extend(view.at.iter().map(|(_, by)| by));
     fitted.extend(view.fit_curves.iter().flat_map(arc));
     for family in &view.fit_families {
         fitted.extend(family.vars.iter().flat_map(|(_, range)| range));
@@ -4351,6 +4368,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
         viewport: Viewport::default(),
         duration: None,
         endless: false,
+        direction: Default::default(),
         beats: Vec::new(),
         beat_lengths: Vec::new(),
         handles: Vec::new(),
@@ -4384,8 +4402,11 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
     let mut story = Story::default();
     // The marks the latest statement made, for a trailing `tag`.
     let mut last_marks = 0..0;
-    // Fit names resolve at the end, since a viewport comes before what it fits.
-    let mut fit_names: Vec<String> = Vec::new();
+    // What's fitted resolves at the end, since a viewport comes before what it fits.
+    let mut fitted: Vec<crate::parse::Fitted> = Vec::new();
+    let mut fitted_at: Option<(String, Expr)> = None;
+    let mut fit_line = 0;
+    let mut directed: Option<usize> = None;
     // Where each handle and each param it sets are written, checked once every param is known.
     let mut handle_lines: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
     let mut action_lines: Vec<(usize, Vec<(usize, usize)>)> = Vec::new();
@@ -4630,6 +4651,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     range: [0.0, (values.len() - 1) as f64],
                     limits: [None, None],
                     step: Some(1.0),
+                    bound: false,
                     choice: Some(Choice {
                         of: name.clone(),
                         options: labels,
@@ -4692,6 +4714,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     range,
                     limits,
                     step,
+                    bound: false,
                     choice: None,
                     caption: caption.clone(),
                 });
@@ -4731,6 +4754,18 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     lowerer.duration = Length::Known(duration);
                     scene.duration = Some(duration);
                 }
+            }
+            Item::Direction { direction, line } => {
+                if let Some(first) = directed {
+                    return Err(Error::at(
+                        *line,
+                        1,
+                        format!("`direction` is already set, on {}", Error::line_text(first)),
+                    )
+                    .also(first));
+                }
+                directed = Some(*line);
+                scene.direction = *direction;
             }
             Item::Poster { values, line } => {
                 if scene.poster.is_some() {
@@ -5689,6 +5724,7 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 x,
                 y,
                 fit,
+                at,
                 pad,
                 yaw,
                 pitch,
@@ -5741,13 +5777,16 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                     fit: Vec::new(),
                     fit_curves: Vec::new(),
                     fit_families: Vec::new(),
+                    at: None,
                     pad: optional(pad, "a viewport's pad")
                         .map_err(&fail)?
                         .unwrap_or(0.1),
                     up_z: lowerer.turn.up_z,
                     transition: None,
                 };
-                fit_names = fit.clone();
+                fitted = fit.clone();
+                fitted_at = at.clone();
+                fit_line = *line;
                 let v = &scene.viewport;
                 if v.x[0] >= v.x[1] || v.y[0] >= v.y[1] {
                     return Err(fail(Error::new("a viewport's bounds must increase")));
@@ -5774,7 +5813,49 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
             }
         }
     }
-    for name in fit_names {
+    if let Some(line) = directed
+        && scene.endless
+        && scene.direction != crate::ir::Direction::Normal
+    {
+        return Err(Error::at(
+            line,
+            1,
+            format!(
+                "this figure's time runs on, as `duration ∞` says, so it has no end to turn at or start from, and no `direction {}`",
+                scene.direction.word()
+            ),
+        ));
+    }
+    // What's fitted can read the step it's fitted at, which is no value anywhere else.
+    let mut around = Locals::new();
+    if let Some((step, by)) = &fitted_at {
+        let by = lowerer.scalar(by, &none).map_err(at_line(fit_line))?;
+        around.insert(step.clone(), Val::Scalar(Expr::sym(step)));
+        let reads = fitted.iter().any(|item| match item {
+            crate::parse::Fitted::Point(e) => reads_step(e, step),
+            crate::parse::Fitted::Name(_) => false,
+        });
+        if !reads {
+            return Err(Error::at(
+                fit_line,
+                1,
+                format!(
+                    "nothing this view fits reads `{step}`, so it's the same at every step: write the points that change in the `fit`, as `fit: (x_{step}, 0) at {step} = s`"
+                ),
+            ));
+        }
+        scene.viewport.at = Some((step.clone(), by));
+    }
+    for item in fitted {
+        let name = match item {
+            crate::parse::Fitted::Name(name) => name,
+            crate::parse::Fitted::Point(e) => {
+                let point = lowerer.point(&e, &around).map_err(at_line(fit_line))?;
+                let [x, y] = point;
+                scene.viewport.fit.push([x, y, num(0.0)]);
+                continue;
+            }
+        };
         let curve = scene.marks.iter().find_map(|m| match &m.form {
             Form::Parametric(arc) if m.id == name => Some(arc.clone()),
             _ => None,
@@ -5879,13 +5960,14 @@ fn compile_flat(name: Option<String>, items: &[Item]) -> Result<Scene, Error> {
                 format!("`bind {name}`: no param named `{name}`"),
             ));
         };
-        if !scene.params.iter().any(|p| p.id == name) {
+        let Some(param) = scene.params.iter_mut().find(|p| p.id == name) else {
             return Err(Error::at(
                 line,
                 1,
                 format!("`bind {name}`: `{name}` isn't a param"),
             ));
-        }
+        };
+        param.bound = true;
         binding.expr = expr;
     }
     for (k, (handle, (line, _))) in scene.handles.iter().zip(&handle_lines).enumerate() {

@@ -52,6 +52,9 @@ export class Clock {
   #standin = false;
   /** The document's duration in seconds, `Infinity` for one that runs on. */
   #duration;
+  /** The document's direction, as CSS writes it.
+   * @type {PlaybackDirection} */
+  #direction = 'normal';
   /** Whether a figure has said its duration. */
   #timed = false;
   /** Whether the figure starts paused: the attribute, or a reader who asked for less motion. */
@@ -255,18 +258,21 @@ export class Clock {
     };
   }
 
-  /** Follows a figure's duration, keeping the time where it is.
-   * @param {number} duration */
-  retime(duration) {
+  /** Follows a figure's duration and direction, keeping the time where it is.
+   * @param {number} duration
+   * @param {PlaybackDirection} direction */
+  retime(duration, direction) {
     const first = !this.#timed;
     this.#timed = true;
-    if (duration === this.#duration) return;
+    if (duration === this.#duration && direction === this.#direction) return;
     this.read();
     const time = this.#time;
     const before = this.#duration * 1000;
+    const went = this.#direction;
     // A figure that has just loaded hasn't moved, unless its page put it somewhere.
     const keep = !first || this.#sought !== null;
     this.#duration = duration;
+    this.#direction = direction;
     this.#write();
     const animation = this.#animation;
     if (!animation) return;
@@ -283,9 +289,11 @@ export class Clock {
       if (away) this.run(false);
       return;
     }
-    // A duration that isn't the document's is the page's, and stays.
-    if (this.#standin && animation.effect?.getTiming().duration === before) {
-      animation.effect.updateTiming({ duration: duration * 1000 });
+    // What isn't the document's is the page's, and stays.
+    if (this.#standin && animation.effect) {
+      const set = animation.effect.getTiming();
+      if (set.duration === before) animation.effect.updateTiming({ duration: duration * 1000 });
+      if (set.direction === went) animation.effect.updateTiming({ direction });
     }
     if (keep && !this.#tied && !this.driven) this.seek(time > duration ? time % duration : time);
     else this.read();
@@ -345,7 +353,12 @@ export class Clock {
     if (held) this.#write();
     if (this.#standin) last?.cancel();
     this.#standin = !css;
-    const animation = css ?? element.animate([], { duration: this.#duration * 1000, iterations: Infinity, fill: 'both' });
+    const animation = css ?? element.animate([], {
+      duration: this.#duration * 1000,
+      iterations: Infinity,
+      direction: this.#direction,
+      fill: 'both',
+    });
     animation.id = this.#name;
     this.#animation = animation;
     this.#sought = null;
@@ -370,7 +383,7 @@ export class Clock {
       return;
     }
     const held = this.#away ? ' animation-play-state: paused !important;' : '';
-    this.#style.textContent = `:host { animation: ${NAME} ${this.#duration}s linear infinite both${this.#still ? ' paused' : ''};${held} }`;
+    this.#style.textContent = `:host { animation: ${NAME} ${this.#duration}s linear infinite ${this.#direction} both${this.#still ? ' paused' : ''};${held} }`;
   }
 
   /** Where the clock is among the element's CSS animations, or -1. */

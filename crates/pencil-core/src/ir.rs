@@ -84,6 +84,10 @@ pub struct Param {
     /// The param only takes the values its range's start plus a whole number of these, as a
     /// whole number does with a step of 1.
     pub step: Option<f64>,
+    /// Whether a `bind` drives it. What time gives it can then lie between its steps, which are
+    /// where a reader can put it.
+    #[serde(default)]
+    pub bound: bool,
     /// For a param that's one of a list of values, the value's name and what each option says.
     /// The param itself is which one, counting from 0.
     pub choice: Option<Choice>,
@@ -101,7 +105,16 @@ pub struct Choice {
 }
 
 impl Param {
-    /// The value it takes in a range, however it's driven: within the range, and on a step
+    /// The value its binding gives it: within the range, and between its steps if a `bind` puts
+    /// it there. A default goes to a step, as what a reader sets does.
+    pub fn driven(&self, value: f64, range: [f64; 2]) -> f64 {
+        match self.bound {
+            true => value.max(range[0]).min(range[1].max(range[0])),
+            false => self.settle(value, range),
+        }
+    }
+
+    /// The value it takes in a range when a reader sets it: within the range, and on a step
     /// counted from the range's start. The range's end counts only if it's on a step, and a
     /// range that ends before it starts leaves only its start.
     pub fn settle(&self, value: f64, [lo, hi]: [f64; 2]) -> f64 {
@@ -447,13 +460,18 @@ pub struct Viewport {
     pub fit_curves: Vec<Arc>,
     /// Collections of curves the view fits, by sampling every one.
     pub fit_families: Vec<Family>,
+    /// `at j = s`: what the view fits reads `j`, a whole step, and the view follows `s` along the
+    /// path from each step's window to the next's.
+    #[serde(default)]
+    pub at: Option<(String, Expr)>,
     pub pad: f64,
     /// `up: z`: the plane is the floor, and z stands up from it. A frame reads it to find the
     /// point of the plane at the view's middle, and it's already in every point's expressions.
     #[serde(default)]
     pub up_z: bool,
-    /// How the view gets to a new window when what it shows jumps, from a sheet's `style panel`,
-    /// so it's set after styling as the design size is. Without one, it's there at once.
+    /// How the view gets to a new window when a reader makes what it shows jump, from a sheet's
+    /// `style panel`, so it's set after styling as the design size is. Without one, it's there at
+    /// once. Time never moves a view this way.
     #[serde(default)]
     pub transition: Option<crate::zoom::Transition>,
 }
@@ -469,6 +487,7 @@ impl Default for Viewport {
             fit: Vec::new(),
             fit_curves: Vec::new(),
             fit_families: Vec::new(),
+            at: None,
             pad: 0.1,
             up_z: false,
             transition: None,
@@ -487,6 +506,9 @@ pub struct Scene {
     pub duration: Option<f64>,
     /// Whether time runs on and never loops, as `duration ∞` says. Such a figure has no length.
     pub endless: bool,
+    /// Which way each pass of time goes.
+    #[serde(default)]
+    pub direction: Direction,
     pub beats: Vec<String>,
     /// How long each beat takes in seconds, written or not, when the beats are moves, and empty
     /// when they're steps.
@@ -500,6 +522,60 @@ pub struct Scene {
     pub systems: Vec<System>,
     /// The moment a still of the figure shows, if the document says.
     pub poster: Option<Poster>,
+}
+
+/// Which way time goes through a figure, pass by pass, as CSS's `animation-direction` says.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Direction {
+    #[default]
+    Normal,
+    Reverse,
+    Alternate,
+    AlternateReverse,
+}
+
+impl Direction {
+    pub const ALL: [Direction; 4] = [
+        Direction::Normal,
+        Direction::Reverse,
+        Direction::Alternate,
+        Direction::AlternateReverse,
+    ];
+
+    /// How CSS and the document write it.
+    pub fn word(self) -> &'static str {
+        match self {
+            Direction::Normal => "normal",
+            Direction::Reverse => "reverse",
+            Direction::Alternate => "alternate",
+            Direction::AlternateReverse => "alternate-reverse",
+        }
+    }
+
+    /// How many passes there are before it's back where it began, going the way it began.
+    pub fn passes(self) -> u32 {
+        match self {
+            Direction::Normal | Direction::Reverse => 1,
+            Direction::Alternate | Direction::AlternateReverse => 2,
+        }
+    }
+
+    /// The figure's time once it has played for this long, in seconds. A figure that only goes
+    /// forward is taken as running on past its end, as its beats hold there.
+    pub fn time(self, played: f64, duration: f64) -> f64 {
+        if self == Direction::Normal {
+            return played;
+        }
+        let pass = (played / duration).floor();
+        let into = played - pass * duration;
+        let back = match self {
+            Direction::Normal => false,
+            Direction::Reverse => true,
+            Direction::Alternate => pass % 2.0 == 1.0,
+            Direction::AlternateReverse => pass % 2.0 == 0.0,
+        };
+        if back { duration - into } else { into }
+    }
 }
 
 /// A moment of a figure: a time, and params held at values, as a reader could set them.
@@ -753,6 +829,12 @@ impl Scene {
                 "pad": self.viewport.pad,
             },
         });
+        if self.direction != Direction::Normal {
+            scene["direction"] = json!(self.direction.word());
+        }
+        if let Some((step, by)) = &self.viewport.at {
+            scene["viewport"]["at"] = json!({ "step": step, "by": by.to_mathjson() });
+        }
         // Only a figure with a button says so, so the others' IR is as it was.
         if !self.actions.is_empty() {
             scene["actions"] = self
@@ -783,5 +865,56 @@ impl Scene {
             scene["endless"] = json!(true);
         }
         scene
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_direction_goes_through_its_passes_as_css_says() {
+        // A pass of 4 seconds, at a quarter of the way into each of three passes.
+        let times = |d: Direction| [1.0, 5.0, 9.0].map(|played| d.time(played, 4.0));
+        assert_eq!(times(Direction::Reverse), [3.0, 3.0, 3.0]);
+        assert_eq!(times(Direction::Alternate), [1.0, 3.0, 1.0]);
+        assert_eq!(times(Direction::AlternateReverse), [3.0, 1.0, 3.0]);
+        // Forward, a video that's asked for longer than the figure holds its end.
+        assert_eq!(times(Direction::Normal), [1.0, 5.0, 9.0]);
+        for d in Direction::ALL {
+            let length = 4.0 * f64::from(d.passes());
+            assert!(
+                d == Direction::Normal || d.time(length, 4.0) == d.time(0.0, 4.0),
+                "{d:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_documents_direction_is_its_own_statement() {
+        let scene = |doc: &str| crate::build(&format!("{doc}\nlet O = (time, 0)\ndot O"), &[]);
+        for d in Direction::ALL {
+            let f = scene(&format!("duration 4\ndirection {}", d.word())).unwrap();
+            assert_eq!(f.scene.direction, d);
+        }
+        assert_eq!(
+            scene("duration 4").unwrap().scene.direction,
+            Direction::Normal
+        );
+        for (doc, says) in [
+            (
+                "duration 4\ndirection altenate",
+                "did you mean `alternate`?",
+            ),
+            (
+                "duration 4\ndirection reverse\ndirection normal",
+                "`direction` is already set, on line 2",
+            ),
+            ("duration ∞\ndirection alternate", "no end to turn at"),
+        ] {
+            let error = scene(doc).unwrap_err();
+            assert!(error.message.contains(says), "{doc}: {error}");
+        }
+        assert!(scene("duration ∞\ndirection normal").is_ok());
     }
 }

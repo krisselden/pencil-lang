@@ -102,6 +102,11 @@ pub enum Item {
         expr: Expr,
         line: usize,
     },
+    /// Which way time goes through each pass.
+    Direction {
+        direction: crate::ir::Direction,
+        line: usize,
+    },
     Duration {
         expr: Expr,
         line: usize,
@@ -302,7 +307,9 @@ pub enum Item {
     Viewport {
         x: Option<[Expr; 2]>,
         y: Option<[Expr; 2]>,
-        fit: Vec<String>,
+        fit: Vec<Fitted>,
+        /// `at j = s`: the step what's fitted reads, and the number the view follows.
+        at: Option<(String, Expr)>,
         pad: Option<Expr>,
         /// How far the view is turned about its vertical axis, for points in space.
         yaw: Option<Expr>,
@@ -313,6 +320,13 @@ pub enum Item {
         line: usize,
     },
     Style(StyleRule),
+}
+
+/// What a view fits: a mark or a value by name, or a point written there.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fitted {
+    Name(String),
+    Point(Expr),
 }
 
 /// What a collection's variable counts over: the whole numbers of a range, or a list of values in
@@ -1278,6 +1292,31 @@ impl Parser {
             "duration" => {
                 let expr = self.expr()?;
                 items.push(Item::Duration { expr, line });
+            }
+            "direction" => {
+                let mut said = self.ident("a direction, as `alternate`")?;
+                while self.eat("-") {
+                    said = format!(
+                        "{said}-{}",
+                        self.ident("a direction, as `alternate-reverse`")?
+                    );
+                }
+                let all = crate::ir::Direction::ALL;
+                let Some(direction) = all.into_iter().find(|d| d.word() == said) else {
+                    let hint = match crate::suggest::suggestion(&said, all.iter().map(|d| d.word()))
+                    {
+                        Some(hint) => format!(": did you mean {hint}?"),
+                        None => String::new(),
+                    };
+                    return Err(Error::at(
+                        line,
+                        1,
+                        format!(
+                            "a figure's `direction` is `normal`, `reverse`, `alternate` or `alternate-reverse`, not `{said}`{hint}"
+                        ),
+                    ));
+                };
+                items.push(Item::Direction { direction, line });
             }
             "poster" => {
                 self.expect("{")?;
@@ -2444,6 +2483,7 @@ impl Parser {
         self.expect("{")?;
         let (mut x, mut y, mut pad, mut yaw, mut pitch) = (None, None, None, None, None);
         let mut up = None;
+        let mut at = None;
         let mut fit = Vec::new();
         while !self.eat("}") {
             let prop = self.ident("a viewport property")?;
@@ -2472,11 +2512,20 @@ impl Parser {
                         }
                     });
                 }
-                "fit" => {
-                    while matches!(self.peek(), Tok::Ident(_)) {
-                        fit.push(self.ident("a mark")?);
+                "fit" => loop {
+                    match self.peek() {
+                        Tok::Ident(word) if word == "at" => {
+                            self.bump();
+                            let step = self.ident("the step a view fits, as `at j = s`")?;
+                            self.expect("=")?;
+                            at = Some((step, self.expr()?));
+                            break;
+                        }
+                        Tok::Ident(_) => fit.push(Fitted::Name(self.ident("a mark")?)),
+                        Tok::Punct("(") => fit.push(Fitted::Point(self.power()?)),
+                        _ => break,
                     }
-                }
+                },
                 other => return Err(self.error(format!("unknown viewport property `{other}`"))),
             }
             if !self.eat(",") {
@@ -2490,6 +2539,7 @@ impl Parser {
             x,
             y,
             fit,
+            at,
             pad,
             yaw,
             pitch,
@@ -2894,6 +2944,7 @@ mod tests {
                 x: Some([Expr::Num(-2.0), Expr::Num(2.0)]),
                 y: Some([Expr::Num(-1.5), Expr::Num(1.5)]),
                 fit: Vec::new(),
+                at: None,
                 pad: None,
                 yaw: None,
                 pitch: None,

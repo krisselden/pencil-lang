@@ -673,7 +673,10 @@ fn video(args: &Args) -> Result<(), Box<dyn Error>> {
         fs::create_dir_all(parent)?;
     }
     let scene = &composition.panels[0].figure.scene;
-    let seconds = args.seconds.or(scene.duration).ok_or(if scene.endless {
+    // As many passes as it takes to be back where it began, so the video joins up as it loops.
+    let direction = scene.direction;
+    let length = scene.duration.map(|d| d * f64::from(direction.passes()));
+    let seconds = args.seconds.or(length).ok_or(if scene.endless {
         "this figure's time runs on, as `duration ∞` says, so a video needs --seconds"
     } else {
         "video needs --seconds, or a `duration` in the document"
@@ -729,7 +732,10 @@ fn video(args: &Args) -> Result<(), Box<dyn Error>> {
         // Every frame is computed from its own time alone, so frames could be rendered
         // in any order. Nothing carries over from the frame before.
         let inputs = Inputs {
-            time: n as f64 / args.fps as f64,
+            time: match scene.duration {
+                Some(duration) => direction.time(n as f64 / args.fps as f64, duration),
+                None => n as f64 / args.fps as f64,
+            },
             params: params.clone(),
         };
         let mut panels = composition.prepare(&inputs, width, height, 1.0, None, &fonts)?;
