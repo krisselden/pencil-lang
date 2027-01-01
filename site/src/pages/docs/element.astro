@@ -10,7 +10,7 @@ const { version } = JSON.parse(await readRepo('packages/figure/package.json'));
 // The published version this page names a `pencil` for: the commit it was published from, and the
 // core build its WASM is (`pencil --version` says the same build). Nothing in the repo records the
 // commit yet, so it's written here by hand until each version is tagged (issue 43).
-const PUBLISHED = { version: '0.0.15', commit: 'c93d795', build: '08ddf39834bf00b9' };
+const PUBLISHED = { version: '0.0.16', commit: 'd1d0936', build: '88d1a27d43d5f281' };
 const ISSUE = `${REPO}/issues/43`;
 if (version !== PUBLISHED.version) {
   console.warn(
