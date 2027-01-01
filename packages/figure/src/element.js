@@ -6,8 +6,10 @@
 // Importing this module defines the element: `import '@pencil-lang/figure'`. The WASM it runs
 // on is `./host.js`, which a page can call directly too.
 //
-// The clock is a Web Animations `Animation` on the element (`clock`), so its time, pausing and
-// rate are the browser's own, and DevTools' Animations panel can scrub it. Time and a reader's input
+// The clock is an `Animation` on the element (`clock`, or `getAnimations()`), so its time, pausing
+// and rate are the browser's own, and DevTools' Animations panel can scrub it. It's a CSS animation
+// with the document's settings, so a page changes them in CSS (`animation-direction: alternate`)
+// or on the animation, and the figure and its controls follow (`clock.js`). Time and a reader's input
 // both set the figure's bindings, as everywhere else: nothing here works out a value of its own.
 //
 // The GPU starts only when the element comes near the viewport, the clock pauses while it's away,
@@ -81,7 +83,7 @@ import { figure_size, figure_size_compiled, ready, isReady } from './host.js';
 import { Gpu } from './gpu.js';
 import { Loader } from './load.js';
 import { Sources } from './sources.js';
-import { Clock } from './clock.js';
+import { CLOCK_CSS, Clock } from './clock.js';
 import { Frames } from './frames.js';
 import { Poster } from './poster.js';
 import { LABEL_CSS, LabelLayer } from './labels.js';
@@ -96,6 +98,10 @@ const LOOP = 10;
 const REACH = 24;
 // How far from the viewport the GPU starts, so a figure is drawn by the time it's scrolled to.
 const NEAR = '200px';
+// How often a figure at rest looks at its clock, in milliseconds, and how long it then looks each
+// frame once it has found it moved. Nothing says that a page played, paused or sought an animation.
+const LOOK = 250;
+const WATCH = 1000;
 
 const CSS = `
 /* Nothing in a figure is text to select, and a long press on it shows no callout: a handle is
@@ -136,6 +142,7 @@ slot { display: none; }
 .handle.view:focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 2px var(--pencil-focus-halo, Canvas); }
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 slot[name='controls'] { display: block; }
+${CLOCK_CSS}
 ${LABEL_CSS}`;
 
 /** The defaults' styles, made once and shared by every figure's controls the element writes. */
@@ -220,6 +227,9 @@ export class PencilFigure extends HTMLElement {
   #held = new Map();
   #clock; // the figure's time, and the animation that keeps it (`clock.js`)
   #frames; // one frame at a time, while there's something to do (`frames.js`)
+  #saidPaused = true; // what `play` or `pause` last said
+  #looking = 0; // the timer that looks at a resting clock
+  #watching = 0; // until when it's looked at each frame
   #visible = false;
   #fresh = false; // whether what's on the player hasn't been drawn yet
   /** @type {IntersectionObserver | null} */
@@ -244,13 +254,17 @@ export class PencilFigure extends HTMLElement {
     root.append(style, this.#stage);
     this.#canvas = this.#makeCanvas();
     this.#poster = new Poster(this, this.#stage);
-    this.#clock = new Clock({
-      duration: () => this.duration,
-      startTime: () => this.#startTime(),
-    });
+    this.#clock = new Clock(root, LOOP, () => this.#startTime());
     this.#frames = new Frames({
       ready: () => !!this.#player && this.isConnected,
-      running: () => this.#clock.read(),
+      moved: (now) => {
+        if (!this.#wanted) return false;
+        const moved = this.#clock.read();
+        if (moved && !this.#clock.running) this.#watching = now + WATCH;
+        this.#sayPaused();
+        return moved;
+      },
+      running: (now) => this.#wanted && (this.#clock.running || now < this.#watching),
       paint: () => this.#paint(),
       settle: (now) => {
         const settling = this.#layer.tick(now);
@@ -385,6 +399,8 @@ export class PencilFigure extends HTMLElement {
       paused: this.hasAttribute('paused') || matchMedia('(prefers-reduced-motion: reduce)').matches,
       tied: this.hasAttribute('start-time'),
     });
+    this.#saidPaused = this.#clock.paused;
+    for (const type of ['animationstart', 'animationcancel']) this.addEventListener(type, this.#clockChanged);
     this.#seen = new IntersectionObserver(
       (entries) => {
         this.#visible = entries.at(-1)?.isIntersecting ?? false;
@@ -431,6 +447,8 @@ export class PencilFigure extends HTMLElement {
   };
 
   disconnectedCallback() {
+    this.#clock.leave();
+    for (const type of ['animationstart', 'animationcancel']) this.removeEventListener(type, this.#clockChanged);
     document.fonts?.removeEventListener('loadingdone', this.#fontsChanged);
     document.removeEventListener('visibilitychange', this.#shown);
     window.removeEventListener('pageshow', this.#shown);
@@ -603,7 +621,7 @@ export class PencilFigure extends HTMLElement {
       else this.#held.delete(name);
     }
     this.#shape(info.size);
-    this.#retime();
+    this.#clock.retime(this.duration);
     this.#operable();
     this.#readouts = null;
     this.#controlsReady();
@@ -771,6 +789,7 @@ export class PencilFigure extends HTMLElement {
   /** The time last drawn, in seconds. Setting it seeks, and hands every param time drives back
    * to time, as a reader setting any param hands back the params whose bindings read it. */
   get time() {
+    this.#look();
     return this.#time;
   }
 
@@ -781,8 +800,8 @@ export class PencilFigure extends HTMLElement {
     this.#invalidate();
   }
 
-  /** Whether the reader (or the page) has paused it. A figure that's offscreen or never reads
-   * time doesn't run its clock either way. */
+  /** Whether it's stopped: the reader or the page paused it, or it ran as many times as the page
+   * said. A figure that's offscreen or never reads time doesn't run its clock either way. */
   get paused() {
     return this.#clock.paused;
   }
@@ -790,6 +809,7 @@ export class PencilFigure extends HTMLElement {
   /** Plays from where it is. Each param time drives is handed back to time, carrying on from
    * where the reader left the last one they moved. */
   play() {
+    this.#look();
     this.#readouts = null;
     const moved = [...this.#held.keys()].filter((name) => this.#driven.has(name)).pop();
     if (moved && this.#player) {
@@ -798,18 +818,25 @@ export class PencilFigure extends HTMLElement {
       } catch {}
     }
     for (const name of [...this.#held.keys()]) if (this.#driven.has(name)) this.#release(name);
-    const changed = this.#clock.play();
+    this.#clock.play();
     this.#sync();
     this.#invalidate();
-    this.#wiring.paintPlay();
-    if (changed) this.dispatchEvent(new Event('play'));
   }
 
   pause() {
-    const changed = this.#clock.pause();
+    this.#clock.pause();
+    if (this.#clock.read()) this.#invalidate();
     this.#sync();
+  }
+
+  /** Says `play` or `pause` if it has started or stopped since it last said, whoever did it, and
+   * shows it in the controls. */
+  #sayPaused() {
+    const paused = this.#clock.paused;
+    if (paused === this.#saidPaused) return;
+    this.#saidPaused = paused;
     this.#wiring.paintPlay();
-    if (changed) this.dispatchEvent(new Event('pause'));
+    this.dispatchEvent(new Event(paused ? 'pause' : 'play'));
   }
 
   get playbackRate() {
@@ -820,8 +847,10 @@ export class PencilFigure extends HTMLElement {
     this.#clock.rate = rate;
   }
 
-  /** The `Animation` that keeps the figure's time. Read it, but play, pause and seek through
-   * the element, which knows when to draw. */
+  /** The `Animation` that keeps the figure's time, as `getAnimations()` gives it too. Whatever a
+   * page does to it the figure follows, at once while it plays and within a quarter of a second
+   * at rest. Another takes its place when the element is moved or hidden, as for any CSS
+   * animation, so ask for it rather than keep it. */
   get clock() {
     return this.#clock.animation;
   }
@@ -841,22 +870,51 @@ export class PencilFigure extends HTMLElement {
     this.#clock.seek(seconds);
   }
 
-  /** Follows a new figure's duration, keeping the time where it is. */
-  #retime() {
-    this.#clock.retime();
+  /** Whether the clock has something to do: the figure is near the viewport and reads time. */
+  get #wanted() {
+    return this.#visible && this.#installed && !!this.#info?.usesTime;
   }
 
-  /** Runs the clock when the figure is playing, near the viewport and reads time, and stops it
-   * otherwise. */
+  /** Runs the clock when it's wanted, and holds it otherwise. */
   #sync() {
-    if (this.#clock.run(this.#visible && this.#installed && !!this.#info?.usesTime)) this.#frames.wake();
+    const wanted = this.#wanted;
+    this.#clock.run(wanted);
+    this.#sayPaused();
+    if (!wanted) {
+      clearInterval(this.#looking);
+      this.#looking = 0;
+      return;
+    }
+    this.#looking ||= window.setInterval(() => this.#look(), LOOK);
+    this.#frames.wake();
   }
+
+  /** Looks at the clock now, in case the page moved it or set it going since the last frame, or
+   * at rest, when there are no frames. */
+  #look() {
+    const moved = this.#clock.read();
+    if (moved) {
+      if (!this.#clock.running) this.#watching = performance.now() + WATCH;
+      this.#invalidate();
+    } else if (this.#wanted && (this.#clock.running || this.#clock.paused !== this.#saidPaused)) {
+      this.#frames.wake();
+    }
+  }
+
+  /** The clock's CSS animation started or was canceled, as when the page hides the figure or puts
+   * an `animation` of its own on it. */
+  #clockChanged = (/** @type {Event} */ e) => {
+    if (e.target !== this) return;
+    this.#clock.find();
+    this.#sync();
+  };
 
   // ---- Beats ----
 
   /** The figure's `beat` this frame. Setting it seeks time when the beat follows time, so the
    * two can't come apart, and otherwise holds the param. */
   get beat() {
+    this.#look();
     return this.value('beat');
   }
 

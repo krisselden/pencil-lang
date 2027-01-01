@@ -97,10 +97,34 @@ const headings = [
 &lt;/pencil-figure&gt;</code></pre>
   <p>
     It sends <code>load</code> when a figure is ready, <code>draw</code> after each
-    frame, <code>input</code> when a reader sets a param, and <code>error</code> when one can’t load or draw,
+    frame, <code>play</code> and <code>pause</code> when it starts and stops, <code>input</code> when a reader sets a param, and <code>error</code> when one can’t load or draw,
     and a page reads a param with <code>value(name)</code> and sets one
     with <code>hold(name, value)</code>. The attributes, methods and events are described
     at the top of <a href={`${BLOB}/packages/figure/src/element.js`}><code>src/element.js</code></a>.
+  </p>
+
+  <h3 id="animation">Its animation</h3>
+  <p>
+    A figure’s time is an animation on the element, which starts with what the document says. A page
+    changes it as it would any CSS animation’s, and the figure and its controls follow:
+  </p>
+  <pre><code>/* Forward, back, and then rest. */
+pencil-figure.once &#123; animation-direction: alternate; animation-iteration-count: 2 &#125;
+/* Moved by the page’s scrolling. A scroll timeline needs a count that ends. */
+pencil-figure.scrolled &#123; animation-timeline: view(); animation-iteration-count: 1 &#125;</code></pre>
+  <p>
+    A script finds it as <code>figure.clock</code>, or with <code>getAnimations()</code>, and what it sets
+    there wins over the CSS:
+  </p>
+  <pre><code>figure.clock.effect.updateTiming(&#123; direction: 'alternate' &#125;);
+figure.clock.playbackRate = 0.5;
+figure.clock.pause(); // figure.paused is true, and its button says Play</code></pre>
+  <p>
+    A page’s own <code>animation</code> on the element, as to fade it in, takes the place of the
+    figure’s. The figure still plays, but without the page’s <code>animation-*</code> settings, so put a
+    fade on an element around it. <code>animation-timing-function</code> does nothing, since there are
+    no keyframes to ease between. A figure whose time runs on, with <code>duration ∞</code>, takes its
+    settings from a script only.
   </p>
 
   <h3 id="controls">Its controls</h3>

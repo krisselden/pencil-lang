@@ -38,6 +38,17 @@ It owns the canvas, the labels over it, the GPU and the clock. It starts the GPU
 under `prefers-reduced-motion`, and every handle and beat can be worked from the keyboard. Its attributes, methods and
 events are described at the top of [`src/element.js`](src/element.js).
 
+The clock is an animation on the element, `figure.clock` or `figure.getAnimations()`, and the figure follows whatever a page
+does to it. It's a CSS animation with the document's duration, looping, so `animation-direction`, `animation-iteration-count`,
+`animation-duration`, `animation-delay`, `animation-play-state` and `animation-timeline` on `pencil-figure` change it, and
+`updateTiming`, `playbackRate`, `currentTime`, `play()` and `pause()` on it win over those, as on any CSS animation. A page's
+own `animation` on the element takes its place, and a scripted one with the document's settings stands in: put a fade on a
+wrapper instead. Moving or hiding the element starts another animation where the last one was, which keeps its rate and
+whether it's paused, but not what `updateTiming` set. Out of view the element pauses it, and starts only what it paused
+itself. If a script has played or paused the animation, a `pause()` on it while it's out of view can't be told from the
+element's own, so call the figure's `pause()` there. At rest it looks at the animation four times a second, since nothing
+says that a script moved one. [`src/clock.js`](src/clock.js) has the rest.
+
 A figure's shaders are compiled after its sources, while the figure before it, or its poster, stays on screen and draws
 on. Its pipelines are made with wgpu's `create_render_pipeline_async`, which on WebGPU is `createRenderPipelineAsync`,
 so the browser compiles them off the thread that composites the page. Chrome compiles a pipeline made with

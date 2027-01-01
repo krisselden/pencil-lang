@@ -6,7 +6,8 @@
 /**
  * @typedef {object} FramesHost
  * @property {() => boolean} ready Whether there's a player to draw on, on the page.
- * @property {() => boolean} running Reads the clock, and returns whether it runs.
+ * @property {(now: number) => boolean} moved Reads the clock, and returns whether time moved.
+ * @property {(now: number) => boolean} running Whether the clock runs, or may be about to move.
  * @property {() => void} paint Draws the frame.
  * @property {(now: number) => boolean} settle Moves what moves by itself, as label springs, and
  *   returns whether any is still moving.
@@ -47,15 +48,15 @@ export class Frames {
     this.#resting = true;
   }
 
-  /** One frame: read the clock if it runs, paint if anything changed, and move what's settling.
+  /** One frame: read the clock, paint if anything changed, and move what's settling.
    * Another is asked for only while the clock runs or something is still settling.
    * @param {number} now */
   #frame = (now) => {
     this.#asked = 0;
     // What settles takes one frame's step coming out of a rest, not the whole time since.
     if (this.#resting) this.#host.woke(now);
-    const running = this.#host.running();
-    if (running) this.#dirty = true;
+    if (this.#host.moved(now)) this.#dirty = true;
+    const running = this.#host.running(now);
     if (this.#dirty) {
       this.#dirty = false;
       this.#host.paint();
