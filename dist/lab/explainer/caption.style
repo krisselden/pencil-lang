@@ -1,0 +1,5 @@
+style caption { fill: ink; size: 15px; distance: 22px }
+
+// The theme frames every figure for a page. An explainer is a video, a 16:9 frame with no page
+// around it, so it takes the frame and the round corners back: its paper runs to its edges.
+style panel { border: 0; radius: 0 }

@@ -1,0 +1,46 @@
+// The site's look. Each color is one direction of the grid: its pair of neighbors, z and 1/z,
+// the limaçon they're on, the arm through them and its tangent. 1 + ω's two are green and purple.
+style figure { width: 560px; height: 480px }
+
+style circle_1 { stroke: ink; width: 1.5px; fill_opacity: 0.08 }
+style circle_1::inside { fill: ink }
+style pair_1, pair_omega, circle_sum, circle_back { width: 1.5px; fill_opacity: 0.06 }
+style pair_1 { stroke: blue }
+style pair_1::inside { fill: blue }
+style pair_omega { stroke: red }
+style pair_omega::inside { fill: red }
+style circle_sum { stroke: green }
+style circle_sum::inside { fill: green }
+style circle_back { stroke: accent }
+style circle_back::inside { fill: accent }
+
+style unit { stroke: muted; width: 2.25px }
+
+style target { stroke: ink; width: 1.25px; dash: 7px; gap: 5px }
+style limacon_1, limacon_sum, limacon_omega { width: 1.25px }
+style limacon_1 { stroke: blue }
+style limacon_sum { stroke: green }
+style limacon_omega { stroke: red }
+
+style arm_1, arm_sum, arm_back, arm_omega { width: 2.5px }
+style arm_1 { stroke: blue }
+style arm_sum { stroke: green }
+style arm_back { stroke: accent }
+style arm_omega { stroke: red }
+style tangent_1, tangent_sum, tangent_omega { width: 1.25px; dash: 7px; gap: 5px }
+style tangent_1 { stroke: blue }
+style tangent_sum { stroke: green }
+style tangent_omega { stroke: red }
+
+style centers_1 { fill: blue; radius: 3px }
+style centers_omega { fill: red; radius: 3px }
+style z_sum { fill: green; radius: 3px }
+style z_back { fill: accent; radius: 3px }
+style one { fill: ink; radius: 2.5px }
+
+style arc_first, arc_second, arc_third { stroke: ink; width: 1.25px }
+style angle_first, angle_second, angle_third { place: fixed; distance: 0; digits: 1 }
+
+style k { digits: 4 }
+style miss { digits: 6 }
+style angles { digits: 2 }

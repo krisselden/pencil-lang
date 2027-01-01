@@ -1,0 +1,89 @@
+// How many digits Newton's method has right after each step, for a few Doyle spirals, starting
+// from the plain grid (μ, ν) = (0, 1). A bar is −log₁₀ of how far the two equations are from
+// zero, so "the digits about double with each step" is read off the bars' heights. They stop
+// at 16, all a 64-bit number holds, and no step is drawn after one that got there.
+//
+// The system is `028-doyle-flower`'s: F and G are zero when the neighbors along 1, ω and 1 + ω
+// all touch the circle at 1.
+doc digits_chart
+
+param spiral in {"p = 1, q = 3": (1, 3), "p = 2, q = 7": (2, 7), "p = 9, q = 25": (9, 25)}
+let p = spiral.x
+let q = spiral.y
+// The most steps there's room for.
+let N = 6
+// The step the readout is about, and whose bar is solid.
+param pick "step" = 0 in 0..N step 1
+
+let omega = -1 / 2 + sqrt(3) / 2·i
+let A = -p + (q - p)·omega
+
+fn to_turn(w) = 2·π·i·w / A
+fn skewed(t, m, s) = s·real(t) / (1 - i·m) + i·imag(t)
+fn center(w, v) = exp(skewed(to_turn(w), v.x, v.y))
+fn tangency(w, v) = abs(center(w, v) - 1)² / (abs(center(w, v)) + 1)²
+fn F(v) = tangency(omega, v) - tangency(1 + omega, v)
+fn G(v) = tangency(1, v) - tangency(1 + omega, v)
+
+// Newton's steps, each with what it's worked out from. `off` is how far the equations are from
+// zero at a step, never less than a 64-bit number can tell from it, and `digits` is that as a
+// count of digits. `before` is the least any earlier step was off by, and `steps` counts the
+// steps taken before one got as near as it gets.
+let exact = 1e-14
+fn taken(least) = (sign(least - exact) + 1) / 2
+sequence v_0 = (0, 1), before_0 = 1, steps_0 = 0,
+  f_j = F(v_j), g_j = G(v_j), df_j = ∇F(v_j), dg_j = ∇G(v_j),
+  off_j = max(abs((f_j, g_j)), 1e-16),
+  digits_j = min(16, -ln(off_j) / ln(10)),
+  v_{j+1} = v_j - (det((f_j, g_j), (df_j.y, dg_j.y)), det((df_j.x, dg_j.x), (f_j, g_j))) / det(df_j, dg_j),
+  before_{j+1} = min(before_j, off_j),
+  steps_{j+1} = steps_j + taken(before_{j+1})
+  for j in 0..N
+let last = steps_N
+// A step past the last one taken reads as the last.
+let shown = min(pick, last)
+
+// Sixteen digits in a view that's 7.8 wide would be a sliver, so a digit is drawn this tall: the
+// chart's own vertical scale, which its guides say.
+let tall = 0.19
+viewport { x: -1.2..6.6, y: -0.43..3.47 }
+
+// Guides every four digits, and the limit.
+fn level(d) = (0, d·tall)
+segment guide_4 = (-0.5, 0) + level(4), (6.5, 0) + level(4) tag guide
+segment guide_8 = (-0.5, 0) + level(8), (6.5, 0) + level(8) tag guide
+segment guide_12 = (-0.5, 0) + level(12), (6.5, 0) + level(12) tag guide
+segment limit = (-0.5, 0) + level(16), (6.5, 0) + level(16)
+segment floor_line = (-0.5, 0), (6.5, 0)
+label tick_0 = "0" at (-0.55, 0) away (-1, 0) tag tick
+label tick_4 = "4" at (-0.55, 0) + level(4) away (-1, 0) tag tick
+label tick_8 = "8" at (-0.55, 0) + level(8) away (-1, 0) tag tick
+label tick_12 = "12" at (-0.55, 0) + level(12) away (-1, 0) tag tick
+label limit_name = "64-bit limit" at (5.6, 0) + level(16) away (0, 1) tag note
+
+// A step's bar is a line as wide as a bar, from the floor to its digits. One that was never
+// taken has no height, so nothing of it is drawn: the square root has a value only for a step that
+// was.
+fn top(d, least) = max(d, 0.12)·tall + 0·sqrt(least - exact)
+curves bars = parametric (t): (j, t·top(digits_j, before_j)) for t in 0..1 for j in 0..N
+// The picked step's bar again, solid.
+curve chosen = parametric (t): (shown, t·top(digits_shown, 1)) for t in 0..1
+
+// Each bar's digits over it and its number under it. A group can't read a term by its own
+// argument yet, so each use hands it its step's. A label can't be left out for one use of its
+// group either, so a step that was never taken has its labels far off the chart, to the right.
+group column(j, d, least) {
+  let x = j + 100·(1 - taken(least))
+  label value = "{d}" at (x, max(d, 0.12)·tall) away (0, 1) tag tick, values
+  label number = "step {j}" at (x, 0) away (0, -1) tag tick, numbers
+}
+use column(0, digits_0, before_0) as s0
+use column(1, digits_1, before_1) as s1
+use column(2, digits_2, before_2) as s2
+use column(3, digits_3, before_3) as s3
+use column(4, digits_4, before_4) as s4
+use column(5, digits_5, before_5) as s5
+use column(6, digits_6, before_6) as s6
+
+label about = "step {shown}: off by $10^(-{digits_shown})$, {digits_shown} correct digits"
+label count = "{last} steps to as exact as it gets"

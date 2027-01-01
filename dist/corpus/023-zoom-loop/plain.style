@@ -1,0 +1,38 @@
+// The site's look: two square panels side by side. The spiral's circles each in their arm's hue,
+// filled lightly with a thin rim in the ink. The chart's axes muted, the line with no reset in the
+// ink, a float32's limit dashed in red, and the sawtooth and its now in the accent.
+style panels { columns: 2; gap: 12px; title: 26px }
+style panel { width: 400px; height: 400px }
+
+fn arm_hue(r) = hue(r / q)
+style spiral_circles { stroke: ink; width: 0.75px }
+style spiral_circles::inside { fill: arm_hue(arm) }
+style spiral_circles { fill_opacity: 0.55 }
+
+style time_axis, doubling_axis { stroke: muted; width: 1.25px }
+style float_limit { stroke: red; width: 1.5px; dash: 6px; gap: 5px }
+style no_reset { stroke: ink; width: 2.5px }
+style sawtooth { stroke: accent; width: 2.5px }
+style saw_band { fill: accent; fill_opacity: 0.6 }
+style no_reset_now { fill: ink; radius: 4px }
+style reset_now { fill: accent; radius: 4px }
+
+// Every label stays where it's put: the ticks under the axis, and each note beside what it names.
+// A dot passes each one, and none should move for it.
+style label { place: fixed }
+style label.tick { fill: muted; size: 0.82em }
+style limit_note { fill: red; size: 0.88em }
+style reset_note { fill: accent; size: 0.88em }
+style no_reset_note { size: 0.88em; distance: 2.3em }
+style black_note { size: 0.88em; distance: 1.6em }
+
+// Ticks within the axis, the teeth while they're wide enough to see and the band after, and
+// "black" once the line with no reset has gone.
+style tick_1 { show: axis - 60·every + 0.5 }
+style tick_2 { show: axis - 120·every + 0.5 }
+style tick_3 { show: axis - 180·every + 0.5 }
+style tick_4 { show: axis - 240·every + 0.5 }
+style tick_5 { show: axis - 300·every + 0.5 }
+style sawtooth { show: first_axis - axis + 1 }
+style saw_band { show: axis - first_axis }
+style black_note { show: time - limit_time }

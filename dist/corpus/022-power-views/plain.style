@@ -1,0 +1,76 @@
+// The site's look. The steps' real parts in blue and their imaginary parts in green, the first
+// step strong and the rest softer; in the other views blue is length and green is direction,
+// which become log z's real and imaginary parts. z, |z| and log z in the accent, the circles in
+// red, and what's behind them muted. Points are as big as the site draws them, its radius and
+// half its 3.5 px stroke.
+//
+// The wide strip over the pair, as the site lays them out: two panels of 360 by 340, 12 px apart,
+// and the strip across both at 5:2.
+style panels { columns: 2; gap: 12px; title: 26px }
+style panel { width: 360px; height: 340px }
+style panel.steps { span: 2; height: (2·360px + 12px)/2.5 }
+style formula { fill: muted }
+
+// Both views of the plane.
+style real_axis, imag_axis { stroke: muted; width: 1px }
+style unit { stroke: muted; width: 1.25px; dash: 10px; gap: 8px }
+style power_dots { fill: ink; radius: 4.25px }
+// The handle, a ring as the site draws one.
+style z { fill: paper_color; stroke: accent; width: 4px; radius: 6px }
+style name_z { fill: accent }
+
+// Each step. A head is 14 px, and no more than half its arrow, as the site's are.
+style first_real, first_imag, real_steps, imag_steps, modulus, log_step, log_first_run, log_first_rise {
+  head: 14px; head_span: 5/6
+}
+style first_real { stroke: blue; width: 2.5px }
+style first_imag { stroke: green; width: 2.5px }
+style real_steps { stroke: blue_soft; width: 1.5px }
+style imag_steps { stroke: green_soft; width: 1.5px }
+style chain_line { stroke: ink; width: 1.5px; cap: round }
+// The powers' names straight out from 0, where the site puts them. Settling, the ones near 0 go
+// in among the steps' heads.
+style name_one, name_z_2, name_z_m1, name_z_m2 { distance: 14px; place: fixed }
+// z² and z⁻² once there are two steps each way.
+style name_z_2, name_z_m2 { show: n - 1 }
+style name_a { fill: blue; distance: 18px }
+style name_bi { fill: green }
+
+// Circles on the powers.
+style rings { stroke: muted; width: 0.75px; opacity: 0.6 }
+// The circle at 1 a little heavier.
+style chain_circles { stroke: red; width: 1.25px + 0.75px·max(0, 1 - abs(p)); fill_opacity: 0.12 }
+style chain_circles::inside { fill: red }
+style spiral { stroke: ink; width: 1.5px }
+style modulus, log_step { stroke: accent; width: 2px }
+style tangent { stroke: accent; width: 1px; opacity: 0.7 }
+style angle_arc { stroke: green; width: 1.25px }
+style lengths, log_lengths { fill: blue; radius: 2.5px }
+style directions, log_angles { fill: green; radius: 2.5px }
+style log_name, modulus_name { fill: accent }
+style angle_name { fill: green; distance: 38px }
+
+// As log length and angle.
+style log_rings { stroke: muted; width: 0.75px; opacity: 0.6 }
+style log_real { stroke: muted; width: 1px }
+style log_imag { stroke: muted; width: 1.25px; dash: 10px; gap: 8px }
+style turn_lines { stroke: muted; width: 1px; dash: 10px; gap: 8px }
+style label.tick { distance: 1.9em }
+style turn_up_2, turn_down_2 { show: turns - 1 }
+style turn_up_3, turn_down_3 { show: turns - 2 }
+style turn_up_4, turn_down_4 { show: turns - 3 }
+style turn_up_5, turn_down_5 { show: turns - 4 }
+style turn_up_6, turn_down_6 { show: turns - 5 }
+style turn_up_1, turn_down_1 { show: turns }
+style log_line { stroke: ink; width: 1.5px }
+style log_first_run { stroke: blue; width: 2.5px }
+style log_first_rise { stroke: green; width: 2.5px }
+style log_runs { stroke: blue_soft; width: 1.25px }
+style log_rises { stroke: green_soft; width: 1.25px }
+style log_powers { fill: ink; radius: 4.25px }
+style log_run_name { fill: blue }
+style log_rise_name { fill: green }
+style log_z { fill: accent; radius: 6.25px }
+style log_z_name { fill: accent }
+
+style say_z { format: complex }

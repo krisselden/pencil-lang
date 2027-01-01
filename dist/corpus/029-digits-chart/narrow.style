@@ -1,0 +1,8 @@
+// The same chart for a phone, after `plain.style`: about as big as a phone draws it, so a pixel
+// here is about a pixel there. A bar is still 0.64 of a step, which is 327px / 7.8 now.
+style figure { width: 327px; height: 164px }
+style label { size: 0.8em }
+style bars, chosen { width: 26.8px }
+style limit { dash: 5px; gap: 4px }
+style .values { distance: 0.7em }
+style .numbers { distance: 0.6em }

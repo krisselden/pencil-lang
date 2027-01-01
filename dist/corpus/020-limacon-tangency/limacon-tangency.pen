@@ -1,0 +1,73 @@
+// Every circle in a Doyle spiral has radius k times its distance from 0, so the circle at z, of
+// radius k|z|, touches the circle at 1, of radius k, when the distance between their centers is the
+// sum of their radii: |z − 1| = k|z| + k. In the triangle 0, 1, z, the side opposite 0 is k times
+// the other two together.
+//
+// Those z make a limaçon about 1. With z = 1 + r·e^(iθ), |z − 1| is r and |z|² is 1 + 2r cos θ + r²,
+// so squaring r/k − 1 = |z| gives r²(1 − k²)/k² = 2r(1/k + cos θ), and
+//   r(θ) = 2k(1 + k cos θ)/(1 − k²).
+// Squaring adds nothing: r/k − 1 = |z| needs r ≥ k, and r ≥ k comes to |1 + k·e^(iθ)|² ≥ 0. The
+// curve crosses the real axis at θ = 0, (1 + k)/(1 − k), and at θ = π, its reciprocal. It meets the
+// unit circle where |z − 1| = 2k, the chord of an angle φ with sin(φ/2) = k: at e^(±iφ).
+doc limacon_tangency
+
+// The site's slider, and where it starts.
+param k = 0.665 in 0.05..0.92 step 0.005
+// z's angle about 1, which a drag sets. Nothing else does, so as k changes z keeps its angle and
+// rides the curve.
+param angle = 1.2 in -π..π
+
+// The curve, 0 and the circle at 1, refit as k changes. None of them reads the angle, so a drag
+// leaves the view as it is.
+viewport { fit: limacon zero circle_1, pad: 0.075 }
+
+fn dir(t) = (cos(t), sin(t))
+fn r(t) = 2·k·(1 + k·cos(t)) / (1 - k²)
+fn on_limacon(t) = 1 + r(t)·dir(t)
+
+let zero = (0, 0)
+let one = (1, 0)
+let z = on_limacon(angle)
+// Where the two circles touch: k from 1 toward z.
+let touch = one + k·(z - one) / abs(z - one)
+// Where the curve crosses the real axis.
+let far = (1 + k) / (1 - k)
+let far_point = (far, 0)
+let near_point = (1 / far, 0)
+// And the unit circle.
+let phi = 2·asin(k)
+
+// The unit circle. A circle on it is as big as the one at 1, and inside it, smaller.
+curve unit = circle(zero, one)
+curve limacon = parametric (t): on_limacon(t) for t in 0..2·π
+curve circle_1 = circle(one, one + k)
+curve circle_z = circle(z, z + k·abs(z))
+
+// The triangle 0, 1, z, its side from z to 1 the two radii end to end.
+segment side_1 = zero, one
+segment side_z = zero, z
+segment radius_z = z, touch
+segment radius_1 = touch, one
+
+// The four lengths in (|z| + 1)/|z − 1|: the two sides from 0, and the two radii that make the side
+// across from it. Each sits beside the middle of its side, out of the triangle: square to the side,
+// away from the corner across from it.
+fn square_to(v, d) = v - (dot(v, d) / dot(d, d))·d
+fn outward(p, q, o) = square_to(midpoint(p, q) - o, q - p)
+label length_k = "$k$" at midpoint(touch, one) away outward(touch, one, zero) tag note
+label length_kz = "$k|z|$" at midpoint(z, touch) away outward(z, touch, zero) tag note
+label length_z = "$|z|$" at midpoint(zero, z) away outward(zero, z, one) tag note
+label length_1 = "$1$" at midpoint(zero, one) away outward(zero, one, z) tag note
+
+label name_0 = "0" at zero away (-1, 0)
+label name_1 = "1" at one away (0.6, -1)
+dot zero, one, far_point, near_point
+dots crossings = (cos(phi), ±sin(phi))
+label far_value = "{far}" at far_point away (1, -1) tag tick
+
+dot z
+label name_z = "z" at z away (1, 1)
+handle z sets angle = atan2(pointer.y, pointer.x - 1)
+
+// Read from z, (|z| + 1)/|z − 1| is 1/k wherever z is on the curve.
+label ratio = "$(|z| + 1)∕|z - 1| = {abs(z) + 1}∕{abs(z - 1)} = {(abs(z) + 1) / abs(z - 1)} = 1∕k$"

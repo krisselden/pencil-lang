@@ -1,0 +1,14 @@
+// The same figure for a phone, after `plain.style`: one column, about as big as a phone draws it,
+// so a pixel here is about a pixel there, with its lines, dots and heads smaller to match.
+style panels { columns: 1; gap: 10px; title: 22px }
+style panel { width: 343px; height: 270px }
+style panel.plane { span: 1; height: 270px }
+style title { size: 0.85em }
+style label { size: 0.85em }
+style zero_F, zero_G { width: 2.5px }
+style line_F, line_G { width: 1.75px }
+style line_F.height_F, line_G.height_G { width: 2.5px }
+style step { width: 2.25px; head: 11px }
+style .normals { width: 2px; head: 10px }
+style rise { width: 1.5px }
+style from, to, base, landing, top { radius: 3.5px }

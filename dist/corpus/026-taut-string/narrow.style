@@ -1,0 +1,7 @@
+// The same figure for a phone, after `plain.style`: about as big as a phone draws it, so a pixel
+// here is about a pixel there, with its names and lines smaller to match.
+style figure { width: 327px; height: 164px }
+style label { size: 0.8em }
+style string { width: 1.75px }
+style O, B { radius: 2.5px }
+style A { radius: 4.5px }

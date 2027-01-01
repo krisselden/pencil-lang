@@ -1,0 +1,158 @@
+// The powers of one complex number z, three ways, all from the same z, which a reader drags in
+// either view of the plane.
+//   1. Each step: zᵖ⁺¹ = a·zᵖ + b·(i·zᵖ) for z = a + bi, the same right triangle every step, scaled
+//      and turned. Toward z⁻ⁿ each step is built the same way from 1/z.
+//   2. Circles on the powers, of radius k|zᵖ| with k = |z − 1|/(|z| + 1), so that each touches the
+//      next: one arm of a spiral, zᵗ = exp(t·log z). Its velocity at t = 0 is log z, so log z is
+//      its tangent at 1. Behind them, each power pulled apart: the faint circle about 0 through it
+//      swings it down to its length on the real axis, and it points through the unit circle at
+//      its direction.
+//   3. The same powers as log length and angle: log zᵖ = p·log z, evenly spaced on a straight line
+//      through 0, each step log|z| across and arg z up. The faint circles are vertical lines here
+//      and the unit circle is the vertical axis, since log 1 = 0. The angle keeps counting past
+//      the whole turns the plane wraps, marked across. Framed to fit, so fewer steps zoom in.
+doc power_views
+
+param n "steps each way" = 4 in 1..10 step 1
+// z, where the site starts it, in a rectangle 0.2 inside the plane's view.
+param zx = 0.94 in 0.2 - X..X - 0.2
+param zy = 0.83 in 0.2 - Y..Y - 0.2
+
+// The site's views: 360 by 340, and the plane 2.6 either side of 0 across.
+let A = 340 / 360
+let X = 2.6
+let Y = X·A
+
+let zero = 0
+let one = 1
+let z = zx + zy·i
+let log_z = ln(z)
+// zᵗ for any t, whole or not.
+fn power(t) = exp(t·log_z)
+let k = abs(z - 1) / (abs(z) + 1)
+
+// A drag keeps z away from 0, where it has no length, and from 1, where a step goes nowhere: a
+// pointer inside either disk goes out to its edge along the radius. One right on a center has no
+// radius, and goes out along 1.
+fn radius(d) = d + max(0, 1e-12 - abs(d))
+fn out(p, c, r) = c + radius(p - c)·max(1, r / abs(radius(p - c)))
+fn kept(p) = out(out(p, zero, 0.25), one, 0.1)
+
+// The plane, in both views of it.
+group plane() {
+  curve real_axis = line(zero, one)
+  curve imag_axis = line(zero, i)
+  curve unit = circle(zero, one)
+}
+
+group powers_of_z() {
+  dots power_dots = power(p) for p in -n..n
+}
+
+group drag() {
+  dot z
+  label name_z = "z" at z away (1, 1)
+  handle z sets zx = real(kept(pointer)), zy = imag(kept(pointer))
+}
+
+panel steps "Each step" "a·(this) + bi·(this)" {
+  viewport { x: -2.5·Y..2.5·Y, y: -Y..Y }
+  use plane()
+  // The first step, from 1 to z: a copies of 1, then b copies of i.
+  curve first_real = parametric (t): t·zx for t in 0..1
+  curve first_imag = parametric (t): zx + t·zy·i for t in 0..1
+  // The others, outward from 1 both ways: from w = zʲ toward zⁿ each multiplies by m = z, and from
+  // w = z⁻ʲ toward z⁻ⁿ by m = 1/z, as real(m) copies of w, then imag(m) copies of i·w.
+  curves real_steps = parametric (t): t·real(m)·w for t in 0..1 for s in {1, -1}, j in (1 + s) / 2..n - 1 with m = power(s), w = power(s·j)
+  curves imag_steps = parametric (t): real(m)·w + t·imag(m)·i·w for t in 0..1 for s in {1, -1}, j in (1 + s) / 2..n - 1 with m = power(s), w = power(s·j)
+  curves chain_line = parametric (t): power(p) + t·(power(p + 1) - power(p)) for t in 0..1 for p in -n..n - 1
+  use powers_of_z()
+  // The powers near 1 are named here, where they're built, pushed out from 0. z is the handle.
+  label name_one = "$1$" at one away one
+  label name_z_2 = "$z^2$" at power(2) away power(2)
+  label name_z_m1 = "$z^-1$" at power(-1) away power(-1)
+  label name_z_m2 = "$z^-2$" at power(-2) away power(-2)
+  label name_a = "$a$" at zx away (0, -1) tag note
+  label name_bi = "$bi$" at zx + zy / 2·i away (1, 0) tag note
+  use drag()
+}
+
+panel chain "Circles on the powers" "center zⁿ, radius k·|zⁿ|" {
+  viewport { x: -X..X, y: -Y..Y }
+  use plane()
+  circles rings = circle(zero, abs(power(±j))) for j in 1..n
+  circles chain_circles = circle(c, c + k·abs(c)) for p in -n..n with c = power(p)
+  curve spiral = parametric (t): power(t) for t in -n..n
+  // z as a length and an angle: |z| along it, arg z from the real axis.
+  curve modulus = parametric (t): t·z for t in 0..1
+  // The spiral's tangent at 1, along log z: the same run and rise as the log view's first step.
+  curve tangent = line(one, one + log_z)
+  curve log_step = parametric (t): one + t·log_z for t in 0..1
+  curve angle_arc = parametric (t): arc_radius·exp(t·i) for t in 0..arg(z)
+  dots lengths = abs(power(p)) for p in -n..n
+  dots directions = power(p) / abs(power(p)) for p in -n..n
+  use powers_of_z()
+  label log_name = "$log z$" at one + log_z away (1, -1.75)
+  label modulus_name = "$|z|$" at z / 2 away i·z tag note
+  label angle_name = "$arg z$" at zero away exp(arg(z) / 2·i) tag note
+  use drag()
+}
+
+// 20 px at the site's size.
+let arc_radius = 2·X / 360·20
+
+// The log view: the line from z⁻ⁿ to zⁿ with a fifth of it again around, and at least 0.36 either
+// side of 0, at the views' shape, as the site frames it.
+let run = real(log_z)
+let rise = imag(log_z)
+let half = 1.2·max(n·max(abs(run), abs(rise) / A), 0.3)
+let tall = A·half
+let log_low = -half - tall·i
+let log_high = half + tall·i
+// How many whole turns the view reaches, either way: none to six.
+let turns = floor(tall / (2·π))
+
+panel log_view "As log length and angle" "n·log z" {
+  viewport { fit: log_low log_high, pad: 0 }
+  curves log_rings = parametric (t): ±j·run + t·i for t in -tall..tall for j in 1..n
+  segment log_real = -half, half
+  segment log_imag = -tall·i, tall·i
+  curves turn_lines = parametric (t): t ± 2·π·m·i for t in -half..half for m in 1..turns
+  // At the view's left edge, for as many as there can be. The sheet shows those in view.
+  label turn_up_1 = "+1 turn" at -half + 2·π·i away (3, 1) tag tick
+  label turn_up_2 = "+2 turns" at -half + 4·π·i away (3, 1) tag tick
+  label turn_up_3 = "+3 turns" at -half + 6·π·i away (3, 1) tag tick
+  label turn_up_4 = "+4 turns" at -half + 8·π·i away (3, 1) tag tick
+  label turn_up_5 = "+5 turns" at -half + 10·π·i away (3, 1) tag tick
+  label turn_up_6 = "+6 turns" at -half + 12·π·i away (3, 1) tag tick
+  label turn_down_1 = "−1 turn" at -half - 2·π·i away (3, 1) tag tick
+  label turn_down_2 = "−2 turns" at -half - 4·π·i away (3, 1) tag tick
+  label turn_down_3 = "−3 turns" at -half - 6·π·i away (3, 1) tag tick
+  label turn_down_4 = "−4 turns" at -half - 8·π·i away (3, 1) tag tick
+  label turn_down_5 = "−5 turns" at -half - 10·π·i away (3, 1) tag tick
+  label turn_down_6 = "−6 turns" at -half - 12·π·i away (3, 1) tag tick
+  segment log_line = -n·log_z, n·log_z
+  // Each step from p·log z to (p + 1)·log z: log|z| across, then arg z up. The first one stronger.
+  curve log_first_run = parametric (t): t·run for t in 0..1
+  curve log_first_rise = parametric (t): run + t·rise·i for t in 0..1
+  curves log_runs = parametric (t): p·log_z + t·run for t in 0..1 for s in {1, -1}, j in 1..n - (1 + s) / 2 with p = s·j
+  curves log_rises = parametric (t): p·log_z + run + t·rise·i for t in 0..1 for s in {1, -1}, j in 1..n - (1 + s) / 2 with p = s·j
+  // Length and direction on their own axes, as the dots are in the plane.
+  dots log_lengths = p·run for p in -n..n
+  dots log_angles = p·rise·i for p in -n..n
+  dots log_powers = p·log_z for p in -n..n
+  label log_run_name = "$log|z|$" at run / 2 away (0, -1) tag note
+  label log_rise_name = "$arg z$" at run + rise / 2·i away (1, 0) tag note
+  dot log_z
+  label log_z_name = "$log z$" at log_z away (1, 0.8)
+}
+
+// The log view's line through 0 and log z crosses x = 1 at its slope, arg z / log|z|. Where |z|
+// is 1 it's upright, along x = 0, and has none.
+let at_one_across = intersect(line(zero, log_z), line(one, one + i))
+let slope = at_one_across.y
+
+label say_z = "$z = {z}$"
+label say_length = "$|z| = {abs(z)}$"
+label say_angle = "$arg z = {round(arg(z) / Degrees)}° = {arg(z)}$"
+label say_slope = "slope $= arg z∕log|z| = {slope}$"

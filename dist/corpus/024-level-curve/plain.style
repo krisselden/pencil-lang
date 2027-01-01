@@ -1,0 +1,13 @@
+// The surface on the site's paper.
+style figure { width: 520px; height: 420px }
+
+style floor { stroke: muted; width: 1px }
+style shadow { stroke: accent; width: 1.5px; dash: 6px; gap: 5px }
+style zero, one { fill: ink; radius: 3.5px }
+style .mesh { stroke: red; width: 1px }
+// The plane is seen from above, so it covers what's below it and is covered by what's above.
+style .below { opacity: 0.75·(1 - smoothstep(-0.01, 0.01, self.z - plane_z)) }
+style .above { opacity: 0.75·smoothstep(-0.01, 0.01, self.z - plane_z) }
+style plane { stroke: muted; width: 1px; fill: muted; fill_opacity: 0.22 }
+style level { stroke: accent; width: 3.5px }
+style name_plane { fill: muted }
